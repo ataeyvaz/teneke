@@ -16,6 +16,9 @@ import { attachShortcuts, tabDigitOf, type ShortcutAction } from '../app/shortcu
 import { guardWebContentNavigation } from '../app/navigation-guard'
 import { classifyWebNavigation, searchUrl, type AddressInput } from '../app/url-policy'
 import type { DualSearchTemplates } from '../app/dual-search-config'
+import { BROWSER_WORLD_ID } from '../app/isolated-world'
+import { collectCompareReport } from '../compare/collect'
+import type { CompareReport } from '@shared/compare'
 import type { NavigationTarget } from '../ipc/IpcRouter'
 import { isActivatingInput, PopupGate } from './popup-gate'
 import {
@@ -505,6 +508,24 @@ export class TabManager implements NavigationTarget {
   }
 
   /**
+   * Compares the two panes of the dual search on screen (only on request).
+   * Null when no dual search pair is shown.
+   */
+  async dualSearchReport(): Promise<CompareReport | null> {
+    const split = this.split
+    if (!split?.dualSearch) return null
+    const left = this.find(split.leftId)
+    const right = this.find(split.rightId)
+    if (!left || !right || !isAlive(left) || !isAlive(right)) return null
+    const templates = this.options.dualSearchTemplates
+    return collectCompareReport(
+      { contents: left.view.webContents, template: templates.left },
+      { contents: right.view.webContents, template: templates.right },
+      this.options.contentSession
+    )
+  }
+
+  /**
    * DuckDuckGo results in the active tab (left), Google results in the tab
    * next to it (right). A new search while a dual search pair is on screen
    * reuses both of its tabs.
@@ -817,9 +838,6 @@ function isAlive(tab: Tab): boolean {
   const contents = tab.view.webContents as Electron.WebContents | undefined
   return contents !== undefined && !contents.isDestroyed()
 }
-
-/** Isolated JS world for the few fixed scripts the browser itself runs in a page. */
-const BROWSER_WORLD_ID = 1001
 
 /**
  * Asks the page to leave HTML fullscreen. Runs a fixed script (no page or user
