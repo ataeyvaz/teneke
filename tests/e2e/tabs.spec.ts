@@ -117,6 +117,138 @@ test('tab strip: "+" opens, click switches, drag reorders, ✕ and middle click 
   await expect(tabs).toHaveCount(1)
 })
 
+/** The web content page (Playwright) whose address starts with `url`. */
+async function pageAt(url: string): Promise<Page> {
+  await expect.poll(() => app.windows().some((page) => page.url().startsWith(url))).toBe(true)
+  const page = app.windows().find((p) => p.url().startsWith(url))
+  if (!page) throw new Error(`no page at ${url}`)
+  return page
+}
+
+/**
+ * Real input, delivered like the operating system does (Playwright's own
+ * mouse and keyboard go through CDP and skip Electron's input events, which
+ * the pop-up blocker and the shortcuts rely on).
+ */
+async function sendInput(urlPrefix: string, events: Record<string, unknown>[]): Promise<void> {
+  await app.evaluate(
+    ({ webContents }, { urlPrefix, events }) => {
+      const target = webContents.getAllWebContents().find((w) => w.getURL().startsWith(urlPrefix))
+      if (!target) throw new Error(`no web contents at ${urlPrefix}`)
+      target.focus()
+      for (const event of events) target.sendInputEvent(event as never)
+    },
+    { urlPrefix, events }
+  )
+}
+
+async function realClick(page: Page, selector: string, button = 'left'): Promise<void> {
+  const box = await page.locator(selector).boundingBox()
+  if (!box) throw new Error(`${selector} is not visible`)
+  const x = Math.round(box.x + box.width / 2)
+  const y = Math.round(box.y + box.height / 2)
+  await sendInput(page.url(), [
+    { type: 'mouseDown', x, y, button, clickCount: 1 },
+    { type: 'mouseUp', x, y, button, clickCount: 1 }
+  ])
+}
+
+function keyPress(keyCode: string, modifiers: string[]): Record<string, unknown>[] {
+  return [
+    { type: 'keyDown', keyCode, modifiers },
+    { type: 'keyUp', keyCode, modifiers }
+  ]
+}
+
+test('pop-ups open as tabs next to their opener; window.opener works; spam is blocked', async () => {
+  const opener = `${site.origin}/opener`
+  await typeAddress(ui, opener)
+  const openerPage = await pageAt(opener)
+
+  // A click on a button that calls window.open(): new active tab, and the
+  // pop-up can talk back to its opener (sign-in pop-ups need this).
+  await realClick(openerPage, '#open')
+  await expect.poll(tabUrls).toEqual([opener, `${site.origin}/child`])
+  await expect.poll(activeUrl).toBe(`${site.origin}/child`)
+  await expect
+    .poll(() => openerPage.evaluate(() => (window as unknown as { received?: string }).received))
+    .toBe('hello-from-child')
+  // The pop-up is as locked down as any other tab.
+  const child = await pageAt(`${site.origin}/child`)
+  expect(
+    await child.evaluate(() => {
+      const g = globalThis as Record<string, unknown>
+      return [typeof g['require'], typeof g['process'], typeof g['teneke']]
+    })
+  ).toEqual(['undefined', 'undefined', 'undefined'])
+
+  // Middle click on a target=_blank link: opens behind, after the first child.
+  const list = await tabList()
+  const openerId = list?.tabs[0]?.id
+  if (openerId === undefined) throw new Error('no opener tab')
+  await ui.evaluate((id) => window.teneke.activateTab(id), openerId)
+  await realClick(openerPage, '#blank', 'middle')
+  await expect.poll(tabUrls).toEqual([opener, `${site.origin}/child`, `${site.origin}/second`])
+  await expect.poll(activeUrl).toBe(opener)
+
+  // A page opening pop-ups by itself on load gets none.
+  await typeAddress(ui, `${site.origin}/popup-auto`)
+  await expect.poll(activeUrl).toBe(`${site.origin}/popup-auto`)
+  await new Promise((resolve) => setTimeout(resolve, 1000))
+  expect(await tabUrls()).toHaveLength(3)
+
+  // Closing the opener keeps the tabs it opened.
+  await ui.evaluate((id) => window.teneke.closeTab(id), openerId)
+  await expect.poll(tabUrls).toEqual([`${site.origin}/child`, `${site.origin}/second`])
+})
+
+test('tab keyboard shortcuts work from the page and from the toolbar', async () => {
+  await typeAddress(ui, `${site.origin}/`)
+  await openTestTab('/second')
+  await openTestTab('/opener')
+  const urls = [`${site.origin}/`, `${site.origin}/second`, `${site.origin}/opener`]
+  await expect.poll(tabUrls).toEqual(urls)
+
+  await sendInput(urls[2] ?? '', keyPress('1', ['control']))
+  await expect.poll(activeUrl).toBe(urls[0])
+  await sendInput(urls[0] ?? '', keyPress('Tab', ['control']))
+  await expect.poll(activeUrl).toBe(urls[1])
+  await sendInput(urls[1] ?? '', keyPress('Tab', ['control', 'shift']))
+  await expect.poll(activeUrl).toBe(urls[0])
+  await sendInput(urls[0] ?? '', keyPress('PageUp', ['control']))
+  await expect.poll(activeUrl).toBe(urls[2])
+  await sendInput(urls[2] ?? '', keyPress('9', ['control']))
+  await expect.poll(activeUrl).toBe(urls[2])
+
+  // Ctrl+W closes the active tab, Ctrl+Shift+T brings it back.
+  await sendInput(urls[2] ?? '', keyPress('W', ['control']))
+  await expect.poll(tabUrls).toEqual(urls.slice(0, 2))
+  await sendInput('app://', keyPress('T', ['control', 'shift']))
+  await expect.poll(tabUrls).toEqual(urls)
+
+  // Ctrl+T from the toolbar: new tab with the cursor in the address bar.
+  await sendInput('app://', keyPress('T', ['control']))
+  await expect.poll(async () => (await tabUrls()).length).toBe(4)
+  await expect(ui.getByLabel('Adres çubuğu')).toBeFocused()
+})
+
+test('switching away from a fullscreen video takes the page out of fullscreen', async () => {
+  await typeAddress(ui, `${site.origin}/`)
+  await openTestTab('/permissions')
+  const page = await pageAt(`${site.origin}/permissions`)
+  await page.click('#fullscreen')
+  await expect
+    .poll(() => app.evaluate(({ BaseWindow }) => BaseWindow.getAllWindows()[0]?.isFullScreen()))
+    .toBe(true)
+
+  await sendInput(`${site.origin}/permissions`, keyPress('1', ['control']))
+  await expect.poll(activeUrl).toBe(`${site.origin}/`)
+  await expect
+    .poll(() => app.evaluate(({ BaseWindow }) => BaseWindow.getAllWindows()[0]?.isFullScreen()))
+    .toBe(false)
+  await expect.poll(() => page.evaluate(() => document.fullscreenElement === null)).toBe(true)
+})
+
 test('closing the last tab closes the window', async () => {
   await typeAddress(ui, `${site.origin}/`)
   await expect.poll(activeUrl).toBe(`${site.origin}/`)

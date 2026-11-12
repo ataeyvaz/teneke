@@ -18,6 +18,8 @@ export interface ContextMenuActions {
   reload: () => void
   copyText: (text: string) => void
   saveImage: (url: string) => void
+  /** Omitted where tabs make no sense (the browser UI's own menu). */
+  openLinkInNewTab?: (url: string) => void
 }
 
 /** Only plain web addresses may be copied or downloaded from a page menu. */
@@ -44,14 +46,23 @@ export function buildContextMenu(
   const sections: MenuItemConstructorOptions[][] = []
 
   if (isWebUrl(input.linkURL)) {
-    sections.push([
-      {
-        label: 'Bağlantı adresini kopyala',
+    const linkItems: MenuItemConstructorOptions[] = []
+    const openInNewTab = actions.openLinkInNewTab
+    if (openInNewTab) {
+      linkItems.push({
+        label: 'Bağlantıyı yeni sekmede aç',
         click: () => {
-          actions.copyText(input.linkURL)
+          openInNewTab(input.linkURL)
         }
+      })
+    }
+    linkItems.push({
+      label: 'Bağlantı adresini kopyala',
+      click: () => {
+        actions.copyText(input.linkURL)
       }
-    ])
+    })
+    sections.push(linkItems)
   }
 
   if (input.mediaType === 'image' && isWebUrl(input.srcURL)) {

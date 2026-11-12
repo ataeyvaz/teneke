@@ -89,7 +89,7 @@ test.describe('security', () => {
     }
   })
 
-  test('pop-ups never create new windows', async () => {
+  test('pop-ups to local files or without a user click are blocked', async () => {
     const pagesBefore = app.windows().length
     await content.evaluate(() => {
       window.open('file:///C:/Windows/win.ini')
@@ -97,12 +97,13 @@ test.describe('security', () => {
     await content.waitForTimeout(500)
     expect(app.windows()).toHaveLength(pagesBefore)
 
-    // Phase 1: an allowed pop-up opens in the current tab instead.
+    // A script opening a pop-up on its own (no click) is blocked too.
     await content.evaluate((url) => {
       window.open(url)
     }, `${site.origin}/second`)
-    await expect(content).toHaveURL(`${site.origin}/second`)
+    await content.waitForTimeout(500)
     expect(app.windows()).toHaveLength(pagesBefore)
+    expect(await tabUrl(app)).toBe(`${site.origin}/`)
   })
 
   test('permissions are denied by default', async () => {

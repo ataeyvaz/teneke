@@ -19,6 +19,28 @@ const PAGES: Record<string, { title: string; body: string }> = {
     body: `<script>addEventListener('beforeunload', (e) => { e.preventDefault(); e.returnValue = '' })</script>
       <input id="field"><p>has unsaved changes</p>`
   },
+  // Opens pop-ups as soon as it loads, without any click (pop-up spam).
+  '/popup-auto': {
+    title: 'Popup Auto',
+    body: `<script>for (let i = 0; i < 5; i++) window.open('/second?n=' + i)</script>`
+  },
+  // Pop-ups opened by the user: links with target=_blank and window.open().
+  '/opener': {
+    title: 'Opener',
+    body: `
+      <a id="blank" href="/second" target="_blank">blank</a>
+      <a id="noopener" href="/second?noopener" target="_blank" rel="noopener">noopener</a>
+      <button id="open">open</button>
+      <script>
+        document.getElementById('open').onclick = () => { window.open('/child') }
+        addEventListener('message', (e) => { window.received = e.data })
+      </script>`
+  },
+  // Talks back to the page that opened it (sign-in pop-ups work like this).
+  '/child': {
+    title: 'Child',
+    body: `<script>window.opener && window.opener.postMessage('hello-from-child', '*')</script>`
+  },
   // Buttons give Chromium a real user gesture (required by these permissions).
   '/permissions': {
     title: 'Permissions',
@@ -42,7 +64,7 @@ const PAGES: Record<string, { title: string; body: string }> = {
 
 export async function startTestSite(): Promise<TestSite> {
   const server: Server = createServer((req, res) => {
-    const page = PAGES[req.url ?? '/']
+    const page = PAGES[(req.url ?? '/').split('?')[0] ?? '/']
     if (!page) {
       res.writeHead(404).end('not found')
       return

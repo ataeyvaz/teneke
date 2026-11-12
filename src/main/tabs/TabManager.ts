@@ -10,11 +10,19 @@ import {
 import type { LoadPhase, TabList, TabLoadError, TabState, TabSummary } from '@shared/ipc'
 import { contentWebPreferences } from '../app/web-preferences'
 import { buildContextMenu } from '../app/context-menu'
-import { attachShortcuts, type ShortcutAction } from '../app/shortcuts'
+import { attachShortcuts, tabDigitOf, type ShortcutAction } from '../app/shortcuts'
 import { guardWebContentNavigation } from '../app/navigation-guard'
 import { classifyWebNavigation } from '../app/url-policy'
 import type { NavigationTarget } from '../ipc/IpcRouter'
-import { activeAfterClose, ClosedTabStack, moveTo } from './tab-order'
+import { isActivatingInput, PopupGate } from './popup-gate'
+import {
+  activeAfterClose,
+  ClosedTabStack,
+  cycle,
+  idForNumberKey,
+  insertIndexForChild,
+  moveTo
+} from './tab-order'
 
 interface Tab {
   id: number
@@ -27,6 +35,16 @@ interface Tab {
   closeRequested: boolean
   /** Stage of the current main-page load (toolbar load indicator). */
   phase: LoadPhase
+  /** Tab this one was opened from (link, pop-up), for placing it next to it. */
+  openerId: number | null
+  /** Allows pop-ups only right after the user clicked or typed in the page. */
+  popupGate: PopupGate
+}
+
+/** Where a new tab goes and whether it becomes the active one. */
+interface TabPlacement {
+  background: boolean
+  openerId: number | null
 }
 
 export interface TabManagerOptions {
@@ -79,23 +97,76 @@ export class TabManager implements NavigationTarget {
     }
   }
 
-  /** Opens `url` (an already-validated http(s) URL) in a new active tab. */
-  openTab(url: string): number {
+  /**
+   * Opens `url` (an already-validated http(s) URL) in a new tab, active unless
+   * `background` (link opened from the context menu).
+   */
+  openTab(url: string, placement: TabPlacement = { background: false, openerId: null }): number {
     const view = new WebContentsView({
       webPreferences: { ...contentWebPreferences(), session: this.options.contentSession }
     })
+    const tab = this.addTab(view, url, placement)
+    this.load(view, url)
+    return tab.id
+  }
+
+  /**
+   * A page asked for a pop-up (target=_blank link, window.open). It becomes a
+   * tab next to its opener, never a native window. Without a recent click or
+   * key press in the opener the pop-up is blocked (Electron has no blocker).
+   */
+  private handlePopup(
+    opener: Tab,
+    url: string,
+    disposition: Electron.HandlerDetails['disposition']
+  ): Electron.WindowOpenHandlerResponse {
+    if (this.closingAll || this.window.isDestroyed()) return { action: 'deny' }
+    if (!opener.popupGate.tryOpen(Date.now())) {
+      console.warn('[tabs] Blocked pop-up without a user click:', url)
+      return { action: 'deny' }
+    }
+    return {
+      action: 'allow',
+      // Closing a tab must not close the tabs opened from it (Chrome behaviour).
+      outlivesOpener: true,
+      // Explicit, even though Chromium copies the opener's settings: the new
+      // page gets exactly the locked-down web content preferences, no preload.
+      overrideBrowserWindowOptions: { webPreferences: contentWebPreferences() },
+      createWindow: (options) => {
+        // Electron passes the pop-up's own web contents (already tied to the
+        // opener's session and to window.opener, which sign-in pop-ups need)
+        // and loads `url` into it itself. Measured 2026-11-12, Electron 45.
+        const guest = (options as { webContents?: Electron.WebContents }).webContents
+        if (!guest) throw new Error('Pop-up has no web contents to adopt')
+        const view = new WebContentsView({ webContents: guest })
+        this.addTab(view, url, {
+          background: disposition === 'background-tab',
+          openerId: opener.id
+        })
+        return guest
+      }
+    }
+  }
+
+  /** Wires a web content view up as a tab and puts it into the strip. */
+  private addTab(view: WebContentsView, url: string, placement: TabPlacement): Tab {
     const tab: Tab = {
       id: this.nextId++,
       view,
       error: null,
       lastUrl: url,
       closeRequested: false,
-      phase: 'idle'
+      phase: 'idle',
+      openerId: placement.openerId,
+      popupGate: new PopupGate()
     }
 
-    // Phase 3 part 3 opens pop-ups in a new tab; until then they load here.
-    guardWebContentNavigation(view.webContents, (popupUrl) => {
-      this.load(view, popupUrl)
+    guardWebContentNavigation(view.webContents, (popupUrl, disposition) =>
+      this.handlePopup(tab, popupUrl, disposition)
+    )
+    // Clicks and key presses in the page allow one pop-up shortly after.
+    view.webContents.on('input-event', (_event, input) => {
+      if (isActivatingInput(input.type)) tab.popupGate.noteActivation(Date.now())
     })
 
     const changed = (): void => {
@@ -216,6 +287,11 @@ export class TabManager implements NavigationTarget {
           },
           saveImage: (url) => {
             contents.downloadURL(url)
+          },
+          // Like Chrome: the link opens behind, next to this tab.
+          openLinkInNewTab: (url) => {
+            if (classifyWebNavigation(url) !== 'allow') return
+            this.openTab(url, { background: true, openerId: tab.id })
           }
         })
       )
@@ -234,11 +310,20 @@ export class TabManager implements NavigationTarget {
       this.removeTab(tab)
     })
 
-    this.tabs.push(tab)
+    const index =
+      placement.openerId === null
+        ? this.tabs.length
+        : insertIndexForChild(this.tabs, placement.openerId)
+    this.tabs.splice(index, 0, tab)
     this.window.contentView.addChildView(view)
-    this.activate(tab.id)
-    this.load(view, url)
-    return tab.id
+    view.setBounds(this.contentBounds)
+    if (placement.background && this.activeTabId !== null) {
+      view.setVisible(false)
+      this.emitList()
+    } else {
+      this.activate(tab.id)
+    }
+    return tab
   }
 
   /** New tab with the home page; the address bar gets the focus (Ctrl+T, "+"). */
@@ -316,6 +401,26 @@ export class TabManager implements NavigationTarget {
       case 'focusAddress':
         this.options.onFocusAddress()
         break
+      case 'newTab':
+        this.newTab()
+        break
+      case 'closeTab':
+        if (this.activeTabId !== null) this.closeTab(this.activeTabId)
+        break
+      case 'reopenClosedTab':
+        this.reopenClosedTab()
+        break
+      case 'nextTab':
+      case 'previousTab': {
+        const id = cycle(this.ids(), this.activeTabId, action === 'nextTab' ? 1 : -1)
+        if (id !== null && id !== this.activeTabId) this.activateTab(id)
+        break
+      }
+      default: {
+        const digit = tabDigitOf(action)
+        const id = digit === null ? null : idForNumberKey(this.ids(), digit)
+        if (id !== null && id !== this.activeTabId) this.activateTab(id)
+      }
     }
   }
 
@@ -408,9 +513,12 @@ export class TabManager implements NavigationTarget {
     this.activeTabId = id
     for (const tab of this.tabs) tab.view.setBounds(this.contentBounds)
     this.applyVisibility()
-    // Leaving a tab that is in HTML fullscreen: give the toolbar back.
+    // Leaving a tab that is in HTML fullscreen (e.g. Ctrl+Tab during a video):
+    // give the toolbar back and take the page out of fullscreen, like Chrome.
     if (previous !== id && previous !== null && previous === this.fullscreenTabId) {
       this.options.onHtmlFullscreenChange(false)
+      const contents = this.find(previous)?.view.webContents
+      if (contents && !contents.isDestroyed()) exitPageFullscreen(contents)
     }
     const active = this.activeTab()
     if (active) this.emitIfActive(active)
@@ -483,6 +591,23 @@ export class TabManager implements NavigationTarget {
       console.warn('[tabs] Load failed:', url, error)
     })
   }
+}
+
+/** Isolated JS world for the few fixed scripts the browser itself runs in a page. */
+const BROWSER_WORLD_ID = 1001
+
+/**
+ * Asks the page to leave HTML fullscreen. Runs a fixed script (no page or user
+ * input) in an isolated world, so the page cannot replace exitFullscreen.
+ */
+function exitPageFullscreen(contents: Electron.WebContents): void {
+  contents
+    .executeJavaScriptInIsolatedWorld(BROWSER_WORLD_ID, [
+      { code: 'if (document.fullscreenElement) document.exitFullscreen().catch(() => {})' }
+    ])
+    .catch((error: unknown) => {
+      console.warn('[tabs] Could not leave page fullscreen:', error)
+    })
 }
 
 function stateOf(tab: Tab): TabState {

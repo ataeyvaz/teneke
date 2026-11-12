@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { shortcutOf, type ShortcutInput } from '../../src/main/app/shortcuts'
+import { shortcutOf, tabDigitOf, type ShortcutInput } from '../../src/main/app/shortcuts'
 import { completeWithCom } from '../../src/renderer/src/lib/address'
 
 function press(key: string, mods: Partial<ShortcutInput> = {}): ReturnType<typeof shortcutOf> {
@@ -26,7 +26,18 @@ describe('shortcutOf', () => {
     ['L', { control: true }, 'focusAddress'],
     ['d', { alt: true }, 'focusAddress'],
     ['F6', {}, 'focusAddress'],
-    ['Escape', {}, 'stop']
+    ['Escape', {}, 'stop'],
+    ['t', { control: true }, 'newTab'],
+    ['w', { control: true }, 'closeTab'],
+    ['F4', { control: true }, 'closeTab'],
+    ['T', { control: true, shift: true }, 'reopenClosedTab'],
+    ['Tab', { control: true }, 'nextTab'],
+    ['PageDown', { control: true }, 'nextTab'],
+    ['Tab', { control: true, shift: true }, 'previousTab'],
+    ['PageUp', { control: true }, 'previousTab'],
+    ['1', { control: true }, 'selectTab1'],
+    ['8', { control: true }, 'selectTab8'],
+    ['9', { control: true }, 'selectTab9']
   ] as const)('%s with %j -> %s', (key, mods, action) => {
     expect(press(key, mods)).toBe(action)
   })
@@ -39,9 +50,21 @@ describe('shortcutOf', () => {
     ['l', { control: true, shift: true }],
     ['F5', { alt: true }],
     ['r', { control: true, meta: true }],
-    ['Escape', { shift: true }]
+    ['Escape', { shift: true }],
+    ['t', {}],
+    ['Tab', {}],
+    ['Tab', { shift: true }],
+    ['w', { control: true, shift: true }],
+    ['0', { control: true }],
+    ['1', { control: true, alt: true }],
+    ['t', { alt: true }]
   ] as const)('ignores %s with %j', (key, mods) => {
     expect(press(key, mods)).toBeNull()
+  })
+
+  it('reads the digit of tab-number shortcuts', () => {
+    expect(tabDigitOf('selectTab3')).toBe(3)
+    expect(tabDigitOf('newTab')).toBeNull()
   })
 
   it('ignores key releases', () => {

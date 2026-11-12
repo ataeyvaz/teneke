@@ -46,6 +46,22 @@ export function idForNumberKey(ids: readonly number[], digit: number): number | 
   return ids[digit - 1] ?? null
 }
 
+/**
+ * Where a tab opened from `openerId` goes: right after the opener and after
+ * the tabs it already opened (so links opened one by one stay in order).
+ * Returns the insert position; the end when the opener is gone.
+ */
+export function insertIndexForChild(
+  tabs: readonly { id: number; openerId: number | null }[],
+  openerId: number
+): number {
+  const openerIndex = tabs.findIndex((tab) => tab.id === openerId)
+  if (openerIndex === -1) return tabs.length
+  let index = openerIndex + 1
+  while (index < tabs.length && tabs[index]?.openerId === openerId) index++
+  return index
+}
+
 /** Small stack of recently closed tab addresses (Ctrl+Shift+T). */
 export class ClosedTabStack {
   private readonly urls: string[] = []

@@ -92,6 +92,19 @@ describe('context menu', () => {
     ])
   })
 
+  it('offers "open in new tab" for web links when tabs are available', () => {
+    const open = vi.fn()
+    const a = actions({ openLinkInNewTab: open })
+    const items = buildContextMenu({ ...base, linkURL: 'https://a.com/x' }, a)
+    expect(items.map((i) => i.label)).toEqual([
+      'Bağlantıyı yeni sekmede aç',
+      'Bağlantı adresini kopyala'
+    ])
+    ;(items[0]?.click as () => void)()
+    expect(open).toHaveBeenCalledWith('https://a.com/x')
+    expect(labels({ linkURL: 'javascript:alert(1)' }, a)).toEqual(['Geri', 'İleri', 'Yenile'])
+  })
+
   it('wires clicks to the browser actions', () => {
     const a = actions()
     const items = buildContextMenu({ ...base, linkURL: 'https://a.com/' }, a)

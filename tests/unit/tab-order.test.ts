@@ -4,6 +4,7 @@ import {
   ClosedTabStack,
   cycle,
   idForNumberKey,
+  insertIndexForChild,
   moveTo
 } from '../../src/main/tabs/tab-order'
 
@@ -69,6 +70,28 @@ describe('idForNumberKey', () => {
     expect(idForNumberKey(ids, 5)).toBeNull()
     expect(idForNumberKey(ids, 0)).toBeNull()
     expect(idForNumberKey(ids, 10)).toBeNull()
+  })
+})
+
+describe('insertIndexForChild', () => {
+  const t = (
+    id: number,
+    openerId: number | null = null
+  ): { id: number; openerId: number | null } => ({
+    id,
+    openerId
+  })
+
+  it('puts the first child right after its opener', () => {
+    expect(insertIndexForChild([t(1), t(2), t(3)], 2)).toBe(2)
+  })
+
+  it('keeps children of the same opener in the order they were opened', () => {
+    expect(insertIndexForChild([t(1), t(2), t(4, 2), t(5, 2), t(3)], 2)).toBe(4)
+  })
+
+  it('appends at the end when the opener is gone', () => {
+    expect(insertIndexForChild([t(1), t(2)], 9)).toBe(2)
   })
 })
 

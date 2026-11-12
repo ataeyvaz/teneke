@@ -1,8 +1,22 @@
 import type { Input, WebContents } from 'electron'
 
+type TabDigit = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9
+
 /** Browser actions reachable by keyboard, whichever view has the focus. */
 export type ShortcutAction =
-  'back' | 'forward' | 'reload' | 'reloadIgnoringCache' | 'stop' | 'focusAddress'
+  | 'back'
+  | 'forward'
+  | 'reload'
+  | 'reloadIgnoringCache'
+  | 'stop'
+  | 'focusAddress'
+  | 'newTab'
+  | 'closeTab'
+  | 'reopenClosedTab'
+  | 'nextTab'
+  | 'previousTab'
+  /** Ctrl+1..8: that tab; Ctrl+9: the last tab. */
+  | `selectTab${TabDigit}`
 
 /** The parts of Electron's keyboard Input we look at (keeps this testable). */
 export type ShortcutInput = Pick<Input, 'type' | 'key' | 'control' | 'alt' | 'shift' | 'meta'>
@@ -23,7 +37,17 @@ export function shortcutOf(input: ShortcutInput): ShortcutAction | null {
   if (input.control) {
     if (key === 'r' || key === 'f5')
       return input.shift || key === 'f5' ? 'reloadIgnoringCache' : 'reload'
-    if (key === 'l' && !input.shift) return 'focusAddress'
+    if (input.shift) {
+      if (key === 't') return 'reopenClosedTab'
+      if (key === 'tab') return 'previousTab'
+      return null
+    }
+    if (key === 'l') return 'focusAddress'
+    if (key === 't') return 'newTab'
+    if (key === 'w' || key === 'f4') return 'closeTab'
+    if (key === 'tab' || key === 'pagedown') return 'nextTab'
+    if (key === 'pageup') return 'previousTab'
+    if (/^[1-9]$/.test(key)) return `selectTab${key}` as `selectTab${TabDigit}`
     return null
   }
 
@@ -33,6 +57,18 @@ export function shortcutOf(input: ShortcutInput): ShortcutAction | null {
   if (key === 'escape') return 'stop'
   return null
 }
+
+/** The digit of a `selectTabN` action, or null for other actions. */
+export function tabDigitOf(action: ShortcutAction): number | null {
+  const match = /^selectTab([1-9])$/.exec(action)
+  return match ? Number(match[1]) : null
+}
+
+/**
+ * Actions that must not repeat while the key is held down: holding Ctrl+W
+ * would otherwise close tab after tab.
+ */
+const NO_REPEAT = new Set<ShortcutAction>(['newTab', 'closeTab', 'reopenClosedTab'])
 
 /**
  * Handles shortcuts for a view before the page sees the key. Keys that are not
@@ -48,6 +84,7 @@ export function attachShortcuts(
     if (!action) return
     if (action === 'stop' && !contents.isLoading()) return
     event.preventDefault()
+    if (input.isAutoRepeat && NO_REPEAT.has(action)) return
     run(action)
   })
 }

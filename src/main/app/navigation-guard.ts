@@ -15,13 +15,23 @@ export function openExternalSafely(url: string): void {
 }
 
 /**
+ * Decides what happens to a pop-up whose address is allowed. It returns the
+ * window-open response: deny, or allow with `createWindow` hosting the new
+ * page as a tab (never as a native window).
+ */
+export type PopupRequestHandler = (
+  url: string,
+  disposition: Electron.HandlerDetails['disposition']
+) => Electron.WindowOpenHandlerResponse
+
+/**
  * Web content: only http(s)/about:blank load in the tab, mailto: goes to the
- * OS, everything else is blocked. Pop-ups never create native windows; they
- * are handed to `onOpenRequest` (opened as a tab).
+ * OS, everything else is blocked. Pop-ups never create native windows; allowed
+ * ones are handed to `onPopup` (opened as a tab).
  */
 export function guardWebContentNavigation(
   contents: WebContents,
-  onOpenRequest: (url: string) => void
+  onPopup: PopupRequestHandler
 ): void {
   const onNavigate = (event: Electron.Event, url: string): void => {
     const decision = classifyWebNavigation(url)
@@ -34,10 +44,10 @@ export function guardWebContentNavigation(
   contents.on('will-navigate', onNavigate)
   contents.on('will-redirect', onNavigate)
 
-  contents.setWindowOpenHandler(({ url }) => {
+  contents.setWindowOpenHandler(({ url, disposition }) => {
     const decision = classifyWebNavigation(url)
-    if (decision === 'allow') onOpenRequest(url)
-    else if (decision === 'external') openExternalSafely(url)
+    if (decision === 'allow') return onPopup(url, disposition)
+    if (decision === 'external') openExternalSafely(url)
     else console.warn('[navigation] Blocked pop-up to:', url)
     return { action: 'deny' }
   })
