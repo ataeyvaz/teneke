@@ -3,6 +3,8 @@ import { MAX_PLACE_QUERY_LENGTH } from '@shared/ipc'
 import {
   SEARCH_ENGINES,
   SECURE_DNS_PROVIDERS,
+  TAB_SLEEP_MINUTES,
+  type TabSleepMinutes,
   type SecureDnsChoice,
   type Settings,
   type WeatherPlace
@@ -203,6 +205,30 @@ export function SettingsPanel({ settings, onClose }: SettingsPanelProps): React.
               </ul>
             </div>
           )}
+        </Section>
+
+        <Section
+          title="Sekme uyutma"
+          description="Uzun süre bakmadığın sekmeler belleği boşaltır; tıklayınca kaldığı yerden yeniden yüklenir. Ses çalan ya da içine yazı yazdığın sekmeler uyutulmaz."
+        >
+          <label className="flex items-center gap-3 text-sm">
+            Kullanılmayan sekmeleri uyut:
+            <select
+              aria-label="Sekme uyutma süresi"
+              value={settings.tabSleepMinutes}
+              onChange={(event) => {
+                const minutes = Number(event.target.value) as TabSleepMinutes
+                run('setSetting', window.teneke.setSetting('tabSleepMinutes', minutes))
+              }}
+              className="rounded-lg bg-neutral-800 px-3 py-1.5 text-neutral-100 focus-visible:outline-2 focus-visible:outline-sky-500"
+            >
+              {TAB_SLEEP_MINUTES.map((minutes) => (
+                <option key={minutes} value={minutes}>
+                  {minutes === 0 ? 'Hiçbir zaman' : `${String(minutes)} dakika sonra`}
+                </option>
+              ))}
+            </select>
+          </label>
         </Section>
 
         <Section

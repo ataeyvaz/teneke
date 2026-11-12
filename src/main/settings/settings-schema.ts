@@ -4,6 +4,7 @@ import {
   MAX_ADBLOCK_EXCEPTIONS,
   SEARCH_ENGINES,
   SECURE_DNS_PROVIDERS,
+  TAB_SLEEP_MINUTES,
   type Settings,
   type SettingKey
 } from '@shared/settings'
@@ -90,7 +91,13 @@ export const SETTING_SCHEMAS = {
   hideGoogleAi: z.boolean(),
   secureDns,
   httpsOnly: z.boolean(),
-  adBlocker
+  adBlocker,
+  tabSleepMinutes: z.union(
+    TAB_SLEEP_MINUTES.map((m) => z.literal(m)) as [
+      z.ZodLiteral<Settings['tabSleepMinutes']>,
+      ...z.ZodLiteral<Settings['tabSleepMinutes']>[]
+    ]
+  )
 } satisfies { [K in SettingKey]: z.ZodType<Settings[K]> }
 
 export function isSettingKey(value: unknown): value is SettingKey {

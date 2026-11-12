@@ -18,6 +18,7 @@ import { classifyWebNavigation, searchUrl, type AddressInput } from '../app/url-
 import type { DualSearchTemplates } from '../app/dual-search-config'
 import type { NavigationTarget } from '../ipc/IpcRouter'
 import { isActivatingInput, PopupGate } from './popup-gate'
+import { isTypingInput, shouldSleep } from './tab-sleep'
 import {
   activeAfterClose,
   ClosedTabStack,
@@ -44,6 +45,22 @@ interface Tab {
   popupGate: PopupGate
   /** HTTPS-only: the http:// address offered after a failed upgrade. */
   httpFallbackUrl: string | null
+  /** Tab sleeping: set while the page is unloaded to free memory. */
+  asleep: SleepingPage | null
+  /** On screen at the last layout (active tab or a split pane). */
+  shown: boolean
+  /** When the tab was last on screen (or opened), ms since epoch. */
+  lastShownAt: number
+  /** The user typed into the page since it loaded (never put it to sleep). */
+  typedInto: boolean
+}
+
+/** What a sleeping tab keeps to come back exactly where it was. */
+interface SleepingPage {
+  entries: Electron.NavigationEntry[]
+  index: number
+  title: string
+  url: string
 }
 
 /** HTTPS-only mode hooks (HttpsUpgrader). */
@@ -88,6 +105,8 @@ export interface TabManagerOptions {
    * blocker is off or the page is not a website.
    */
   siteAdBlock?: (pageUrl: string) => { blocked: boolean; setBlocked: (on: boolean) => void } | null
+  /** Tab sleeping: hidden tabs are unloaded after this many ms (0 = never). */
+  sleepAfterMs?: () => number
 }
 
 const noop = (): void => undefined
@@ -112,6 +131,7 @@ export class TabManager implements NavigationTarget {
    * no web page (a native View, not a WebContentsView).
    */
   private focusRing: View | null = null
+  private sleepTimer: NodeJS.Timeout | null = null
   private readonly window: BaseWindow
   private readonly options: Required<TabManagerOptions>
 
@@ -126,8 +146,10 @@ export class TabManager implements NavigationTarget {
       userAgentFor: (): string => '',
       httpsFallback: { fallbackFor: () => null, allowHttp: noop, forget: noop },
       siteAdBlock: () => null,
+      sleepAfterMs: () => 0,
       ...options
     }
+    this.scheduleSleepCheck()
   }
 
   /**
@@ -135,9 +157,7 @@ export class TabManager implements NavigationTarget {
    * `background` (link opened from the context menu).
    */
   openTab(url: string, placement: TabPlacement = { background: false, openerId: null }): number {
-    const view = new WebContentsView({
-      webPreferences: { ...contentWebPreferences(), session: this.options.contentSession }
-    })
+    const view = this.createContentView()
     const tab = this.addTab(view, url, placement)
     this.load(view, url)
     return tab.id
@@ -192,9 +212,46 @@ export class TabManager implements NavigationTarget {
       phase: 'idle',
       openerId: placement.openerId,
       popupGate: new PopupGate(),
-      httpFallbackUrl: null
+      httpFallbackUrl: null,
+      asleep: null,
+      shown: false,
+      lastShownAt: Date.now(),
+      typedInto: false
     }
+    this.wireView(tab, view)
 
+    const index =
+      placement.openerId === null
+        ? this.tabs.length
+        : insertIndexForChild(this.tabs, placement.openerId)
+    this.tabs.splice(index, 0, tab)
+    this.window.contentView.addChildView(view)
+    view.setBounds(this.contentBounds)
+    if (placement.background && this.activeTabId !== null) {
+      view.setVisible(false)
+      this.emitList()
+    } else {
+      // A new foreground tab outside the split (Ctrl+T, a pop-up) leaves split view.
+      this.activate(tab.id)
+    }
+    return tab
+  }
+
+  private createContentView(): WebContentsView {
+    return new WebContentsView({
+      webPreferences: { ...contentWebPreferences(), session: this.options.contentSession }
+    })
+  }
+
+  /**
+   * All the page events a tab listens to. A tab's view is replaced when it
+   * wakes from sleep, so everything here refers to `view`, never `tab.view`
+   * at call time, and events of a replaced view are ignored.
+   */
+  private wireView(tab: Tab, view: WebContentsView): void {
+    view.webContents.on('before-input-event', (_event, input) => {
+      if (isTypingInput(input)) tab.typedInto = true
+    })
     guardWebContentNavigation(view.webContents, (popupUrl, disposition) =>
       this.handlePopup(tab, popupUrl, disposition)
     )
@@ -226,6 +283,7 @@ export class TabManager implements NavigationTarget {
     view.webContents.on('page-title-updated', changed)
     view.webContents.on('did-navigate', (_event, url) => {
       tab.lastUrl = url
+      tab.typedInto = false
       if (tab.phase === 'started') tab.phase = 'responded'
       changed()
     })
@@ -364,24 +422,10 @@ export class TabManager implements NavigationTarget {
     const webContentsId = view.webContents.id
     view.webContents.once('destroyed', () => {
       this.options.httpsFallback.forget(webContentsId)
+      // The page of a tab put to sleep: the tab itself stays.
+      if (tab.view !== view) return
       this.removeTab(tab)
     })
-
-    const index =
-      placement.openerId === null
-        ? this.tabs.length
-        : insertIndexForChild(this.tabs, placement.openerId)
-    this.tabs.splice(index, 0, tab)
-    this.window.contentView.addChildView(view)
-    view.setBounds(this.contentBounds)
-    if (placement.background && this.activeTabId !== null) {
-      view.setVisible(false)
-      this.emitList()
-    } else {
-      // A new foreground tab outside the split (Ctrl+T, a pop-up) leaves split view.
-      this.activate(tab.id)
-    }
-    return tab
   }
 
   /** New tab with the home page; the address bar gets the focus (Ctrl+T, "+"). */
@@ -725,6 +769,8 @@ export class TabManager implements NavigationTarget {
    * window.contentView would throw "Object has been destroyed").
    */
   destroyAll(): void {
+    if (this.sleepTimer !== null) clearTimeout(this.sleepTimer)
+    this.sleepTimer = null
     for (const tab of this.tabs) {
       if (!tab.view.webContents.isDestroyed()) tab.view.webContents.close()
     }
@@ -767,6 +813,13 @@ export class TabManager implements NavigationTarget {
         if (tab.id === split.leftId) bounds = layout.left
         if (tab.id === split.rightId) bounds = layout.right
       }
+      if (shown) {
+        tab.lastShownAt = Date.now()
+        this.wake(tab)
+      } else if (tab.shown) {
+        tab.lastShownAt = Date.now() // just went into the background
+      }
+      tab.shown = shown
       tab.view.setBounds(bounds)
       tab.view.setVisible(shown && tab.error === null && !this.settingsPanelOpen)
     }
@@ -846,6 +899,83 @@ export class TabManager implements NavigationTarget {
     else this.emitList()
   }
 
+  /** Checks now and then (more often for short test thresholds) for tabs to put to sleep. */
+  private scheduleSleepCheck(): void {
+    const threshold = this.options.sleepAfterMs()
+    const delay = threshold > 0 ? Math.min(60_000, Math.max(250, threshold / 4)) : 60_000
+    this.sleepTimer = setTimeout(() => {
+      this.sleepTimer = null
+      if (this.window.isDestroyed()) return
+      this.sleepIdleTabs()
+      this.scheduleSleepCheck()
+    }, delay)
+    this.sleepTimer.unref()
+  }
+
+  private sleepIdleTabs(): void {
+    if (this.closingAll) return
+    const afterMs = this.options.sleepAfterMs()
+    const now = Date.now()
+    for (const tab of this.tabs) {
+      if (tab.asleep !== null || !isAlive(tab)) continue
+      const contents = tab.view.webContents
+      const candidate = {
+        shown: tab.shown,
+        hiddenSince: tab.lastShownAt,
+        audible: contents.isCurrentlyAudible(),
+        fullscreen: this.fullscreenTabId === tab.id,
+        hasError: tab.error !== null,
+        loading: contents.isLoading(),
+        typedInto: tab.typedInto,
+        url: contents.getURL()
+      }
+      if (shouldSleep(candidate, now, afterMs)) this.sleep(tab)
+    }
+  }
+
+  /**
+   * Frees a hidden tab's memory: its history is kept, its page is closed and
+   * an empty view (no page, no renderer process) takes its place. The tab
+   * stays in the strip; showing it again restores the page (wake).
+   */
+  private sleep(tab: Tab): void {
+    const old = tab.view
+    const contents = old.webContents
+    const history = contents.navigationHistory
+    tab.asleep = {
+      entries: history.getAllEntries(),
+      index: history.getActiveIndex(),
+      title: contents.getTitle(),
+      url: contents.getURL()
+    }
+    const fresh = this.createContentView()
+    tab.view = fresh
+    this.wireView(tab, fresh)
+    this.window.contentView.addChildView(fresh)
+    fresh.setBounds(this.contentBounds)
+    fresh.setVisible(false)
+    this.window.contentView.removeChildView(old)
+    // No beforeunload question: tabs the user typed into never sleep.
+    contents.close()
+    console.info(`[tabs] Tab ${String(tab.id)} put to sleep`)
+    this.emitList()
+  }
+
+  /** Shows a sleeping tab's page again, where it was (history, forms, scroll). */
+  private wake(tab: Tab): void {
+    const page = tab.asleep
+    if (page === null) return
+    tab.asleep = null
+    const contents = tab.view.webContents
+    this.applyUserAgent(contents, page.url)
+    contents.navigationHistory
+      .restore({ entries: page.entries, index: page.index })
+      .catch((error: unknown) => {
+        // A failed load shows the error page through the usual events.
+        console.warn(`[tabs] Waking tab ${String(tab.id)} did not load cleanly:`, error)
+      })
+  }
+
   private find(id: number): Tab | undefined {
     return this.tabs.find((tab) => tab.id === id)
   }
@@ -914,6 +1044,18 @@ function exitPageFullscreen(contents: Electron.WebContents): void {
 
 function stateOf(tab: Tab): TabState {
   const contents = tab.view.webContents
+  if (tab.asleep) {
+    return {
+      id: tab.id,
+      url: tab.asleep.url,
+      title: tab.asleep.title,
+      isLoading: false,
+      loadPhase: 'idle',
+      canGoBack: tab.asleep.index > 0,
+      canGoForward: tab.asleep.index < tab.asleep.entries.length - 1,
+      error: null
+    }
+  }
   const history = contents.navigationHistory
   return {
     id: tab.id,
@@ -929,14 +1071,26 @@ function stateOf(tab: Tab): TabState {
 
 function summaryOf(tab: Tab): TabSummary {
   const contents = tab.view.webContents
+  if (tab.asleep) {
+    const { url, title } = tab.asleep
+    return { id: tab.id, url, title, isLoading: false, hasError: false, asleep: true }
+  }
   if (contents.isDestroyed()) {
-    return { id: tab.id, url: tab.lastUrl, title: '', isLoading: false, hasError: false }
+    return {
+      id: tab.id,
+      url: tab.lastUrl,
+      title: '',
+      isLoading: false,
+      hasError: false,
+      asleep: false
+    }
   }
   return {
     id: tab.id,
     url: contents.getURL() || tab.lastUrl,
     title: contents.getTitle(),
     isLoading: contents.isLoading(),
-    hasError: tab.error !== null
+    hasError: tab.error !== null,
+    asleep: false
   }
 }

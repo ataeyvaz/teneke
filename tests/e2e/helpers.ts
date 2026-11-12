@@ -32,6 +32,8 @@ const PAGES: Record<string, { title: string; body: string }> = {
     body: `<script>addEventListener('beforeunload', (e) => { e.preventDefault(); e.returnValue = '' })</script>
       <input id="field"><p>has unsaved changes</p>`
   },
+  // A plain form without a "leave page?" question (tab sleeping).
+  '/form': { title: 'Form', body: '<input id="field">' },
   // Opens pop-ups as soon as it loads, without any click (pop-up spam).
   '/popup-auto': {
     title: 'Popup Auto',

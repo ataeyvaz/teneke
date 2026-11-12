@@ -64,7 +64,13 @@ export interface Settings {
    * subdomains) where the user turned it off.
    */
   adBlocker: { enabled: boolean; allowedSites: string[] }
+  /** Hidden tabs are put to sleep after this many minutes (0 = never). */
+  tabSleepMinutes: TabSleepMinutes
 }
+
+/** Choices for tab sleeping, in minutes (0 = never). */
+export const TAB_SLEEP_MINUTES = [0, 15, 30, 60, 120] as const
+export type TabSleepMinutes = (typeof TAB_SLEEP_MINUTES)[number]
 
 /** Upper bound for the ad blocker's site exceptions. */
 export const MAX_ADBLOCK_EXCEPTIONS = 1000
@@ -84,7 +90,9 @@ export const DEFAULT_SETTINGS: Settings = {
   hideGoogleAi: true,
   secureDns: 'automatic',
   httpsOnly: true,
-  adBlocker: { enabled: true, allowedSites: [] }
+  adBlocker: { enabled: true, allowedSites: [] },
+  // The owner's computer has 7.9 GB of memory; 30 minutes like Chrome's saver.
+  tabSleepMinutes: 30
 }
 
 /** Search URL template of an engine ("%s" is the encoded query). */

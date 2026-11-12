@@ -106,7 +106,10 @@ function TabItem({
       role="tab"
       aria-selected={active}
       tabIndex={active ? 0 : -1}
-      title={tab.url === '' ? label : `${label}\n${tab.url}`}
+      title={`${tab.url === '' ? label : `${label}\n${tab.url}`}${
+        tab.asleep ? '\nUyuyor: bellek boşaltıldı, tıklayınca yeniden yüklenir' : ''
+      }`}
+      data-asleep={tab.asleep ? 'true' : undefined}
       draggable
       onClick={activate}
       onKeyDown={(event) => {
@@ -146,7 +149,7 @@ function TabItem({
         active
           ? 'bg-neutral-900 text-neutral-100'
           : 'text-neutral-400 hover:bg-neutral-800 hover:text-neutral-200'
-      } ${dragging ? 'opacity-50' : ''} ${inSplit ? 'border-t-2 border-sky-500' : ''}`}
+      } ${dragging || tab.asleep ? 'opacity-50' : ''} ${inSplit ? 'border-t-2 border-sky-500' : ''}`}
       data-split={inSplit ? 'true' : undefined}
     >
       <TabIcon tab={tab} />

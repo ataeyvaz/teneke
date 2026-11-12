@@ -10,6 +10,7 @@ import type { IpcRouter } from '../ipc/IpcRouter'
 import type { SessionManager } from '../sessions/SessionManager'
 import type { SettingsStore } from '../settings/SettingsStore'
 import { TabManager } from '../tabs/TabManager'
+import { sleepThresholdMs } from '../tabs/tab-sleep'
 import type { WeatherService } from '../weather/WeatherService'
 import { buildWindowTitle, msUntilNextMinute } from './title-bar'
 import { buildContextMenu } from './context-menu'
@@ -152,7 +153,9 @@ export function createMainWindow(
     },
     userAgentFor: (url) => sessions.userAgentFor(url),
     httpsFallback,
-    siteAdBlock
+    siteAdBlock,
+    sleepAfterMs: () =>
+      sleepThresholdMs(settings.get().tabSleepMinutes, app.isPackaged, process.env)
   })
   attachShortcuts(uiView.webContents, (action) => {
     tabs.runShortcut(action)

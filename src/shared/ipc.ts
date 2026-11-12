@@ -71,6 +71,8 @@ export interface TabSummary {
   isLoading: boolean
   /** The main page failed to load (shown with an error mark). */
   hasError: boolean
+  /** Put to sleep to free memory; its page reloads when it is opened. */
+  asleep: boolean
 }
 
 /** Two tabs shown side by side; the active tab is the focused one of them. */
