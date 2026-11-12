@@ -1,5 +1,6 @@
 import { join } from 'node:path'
-import { BaseWindow, Menu, WebContentsView } from 'electron'
+import { app, BaseWindow, Menu, WebContentsView } from 'electron'
+import { resolveDualSearchTemplates } from './dual-search-config'
 import {
   BROWSER_UI_HEIGHT,
   DEFAULT_HOMEPAGE,
@@ -133,6 +134,7 @@ export function createMainWindow(
     window: win,
     contentSession: sessions.contentSession,
     homepage: DEFAULT_HOMEPAGE,
+    dualSearchTemplates: resolveDualSearchTemplates(app.isPackaged, process.env),
     onActiveStateChange: sendTabState,
     onTabListChange: sendTabList,
     onHtmlFullscreenChange: setHtmlFullscreen,

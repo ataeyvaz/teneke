@@ -47,6 +47,9 @@ const PAGES: Record<string, { title: string; body: string }> = {
         addEventListener('message', (e) => { window.received = e.data })
       </script>`
   },
+  // Offline stand-ins for the two dual search engines.
+  '/fake-ddg': { title: 'Fake DDG', body: '<h1>ddg results</h1>' },
+  '/fake-google': { title: 'Fake Google', body: '<h1>google results</h1>' },
   // Talks back to the page that opened it (sign-in pop-ups work like this).
   '/child': {
     title: 'Child',
@@ -103,9 +106,17 @@ export async function startTestSite(): Promise<TestSite> {
  * owner's real browsing data (cookies, logins), and they do not collide with
  * a Teneke the owner has open (the single-instance lock is per profile).
  */
-export async function launchApp(): Promise<ElectronApplication> {
+export async function launchApp(
+  options: { env?: Record<string, string> } = {}
+): Promise<ElectronApplication> {
   const profile = mkdtempSync(join(tmpdir(), 'teneke-e2e-'))
-  const app = await electron.launch({ args: ['.', `--user-data-dir=${profile}`], timeout: 20_000 })
+  const env: Record<string, string> = {}
+  for (const [key, value] of Object.entries(process.env)) if (value !== undefined) env[key] = value
+  const app = await electron.launch({
+    args: ['.', `--user-data-dir=${profile}`],
+    env: { ...env, ...options.env },
+    timeout: 20_000
+  })
   // 'close' fires after the app process exited, so no file is locked any more.
   // Synchronous on purpose: the test runner may exit right after the last test.
   app.once('close', () => {

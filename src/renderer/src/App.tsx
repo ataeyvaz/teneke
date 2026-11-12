@@ -19,7 +19,7 @@ const EMPTY_STATE: TabState = {
   error: null
 }
 
-const EMPTY_LIST: TabList = { tabs: [], activeId: null, split: null }
+const EMPTY_LIST: TabList = { tabs: [], activeId: null, split: null, dualSearchEnabled: false }
 
 /** Follows the operating system's "connected to a network" state. */
 function useOnline(): boolean {
@@ -101,6 +101,22 @@ export function App(): React.JSX.Element {
         )}
         <LoadIndicator phase={tab.loadPhase} online={online} />
         <AddressBar url={tab.url} focusToken={focusToken} />
+        <NavButton
+          label="İkili arama"
+          title={
+            tabList.dualSearchEnabled
+              ? 'İkili arama açık: aramalar solda DuckDuckGo, sağda Google ile açılır (kapatmak için tıkla)'
+              : 'İkili arama kapalı. Açılınca aramalar DuckDuckGo ve Google ile yan yana açılır; aramalar Google’a da gider'
+          }
+          pressed={tabList.dualSearchEnabled}
+          onClick={() => {
+            run('setDualSearch', window.teneke.setDualSearch(!tabList.dualSearchEnabled))
+          }}
+        >
+          <circle cx="9" cy="10" r="5" />
+          <path d="m13 14 3 3" />
+          <path d="M19 5v14" />
+        </NavButton>
         <NavButton
           label="Yan yana"
           title={

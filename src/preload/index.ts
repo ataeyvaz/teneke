@@ -31,6 +31,7 @@ const api = {
   reopenClosedTab: (): Promise<void> => invoke(IpcChannel.reopenClosedTab),
   showTabMenu: (id: number): Promise<void> => invoke(IpcChannel.tabMenu, id),
   toggleSplit: (): Promise<void> => invoke(IpcChannel.toggleSplit),
+  setDualSearch: (enabled: boolean): Promise<void> => invoke(IpcChannel.setDualSearch, enabled),
 
   /** Subscribe to tab strip updates (all tabs, in order). */
   onTabList: (listener: (list: TabList) => void): (() => void) => {

@@ -1,13 +1,14 @@
 import { ipcMain, type IpcMainInvokeEvent, type WebContents } from 'electron'
 import type { z } from 'zod'
 import { IpcChannel } from '@shared/ipc'
-import { resolveAddressInput } from '../app/url-policy'
-import { moveTabArgs, navigateArgs, noArgs, tabIdArgs } from './schemas'
+import { analyzeAddressInput, type AddressInput } from '../app/url-policy'
+import { booleanArgs, moveTabArgs, navigateArgs, noArgs, tabIdArgs } from './schemas'
 import { isTrustedSender } from './sender'
 
 /** What a UI view can control. Implemented by TabManager. */
 export interface NavigationTarget {
-  navigateActive(url: string): void
+  /** Address bar input, already turned into a safe URL (or a search). */
+  navigateInput(input: AddressInput): void
   goBack(): void
   goForward(): void
   reload(): void
@@ -22,6 +23,7 @@ export interface NavigationTarget {
   showTabMenu(id: number): boolean
   /** Enters split view with the active tab and its neighbour, or leaves it. */
   toggleSplit(): void
+  setDualSearch(enabled: boolean): void
 }
 
 /**
@@ -42,7 +44,7 @@ export class IpcRouter {
   /** Register channel handlers once, after app 'ready'. */
   register(): void {
     this.handle(IpcChannel.navigate, navigateArgs, (target, [input]) => {
-      target.navigateActive(resolveAddressInput(input, this.searchTemplate))
+      target.navigateInput(analyzeAddressInput(input, this.searchTemplate))
     })
     this.handle(IpcChannel.back, noArgs, (target) => {
       target.goBack()
@@ -64,6 +66,9 @@ export class IpcRouter {
     })
     this.handle(IpcChannel.toggleSplit, noArgs, (target) => {
       target.toggleSplit()
+    })
+    this.handle(IpcChannel.setDualSearch, booleanArgs, (target, [enabled]) => {
+      target.setDualSearch(enabled)
     })
     this.handle(IpcChannel.tabMenu, tabIdArgs, (target, [id]) => {
       if (!target.showTabMenu(id)) warnUnknownTab(IpcChannel.tabMenu, id)

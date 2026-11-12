@@ -14,7 +14,8 @@ import { contentWebPreferences } from '../app/web-preferences'
 import { buildContextMenu } from '../app/context-menu'
 import { attachShortcuts, tabDigitOf, type ShortcutAction } from '../app/shortcuts'
 import { guardWebContentNavigation } from '../app/navigation-guard'
-import { classifyWebNavigation } from '../app/url-policy'
+import { classifyWebNavigation, searchUrl, type AddressInput } from '../app/url-policy'
+import type { DualSearchTemplates } from '../app/dual-search-config'
 import type { NavigationTarget } from '../ipc/IpcRouter'
 import { isActivatingInput, PopupGate } from './popup-gate'
 import {
@@ -54,6 +55,8 @@ export interface TabManagerOptions {
   contentSession: Session
   /** Address a new tab (Ctrl+T, "+") opens. */
   homepage: string
+  /** The two engines of dual search (left, right). */
+  dualSearchTemplates: DualSearchTemplates
   onActiveStateChange: (state: TabState) => void
   /** The tab strip changed (a tab opened, closed, moved, or its title/loading changed). */
   onTabListChange?: (list: TabList) => void
@@ -89,6 +92,8 @@ export class TabManager implements NavigationTarget {
    * no web page (a native View, not a WebContentsView).
    */
   private focusRing: View | null = null
+  /** Dual search switch (off by default; not remembered across restarts yet). */
+  private dualSearchEnabled = false
 
   private readonly window: BaseWindow
   private readonly options: Required<TabManagerOptions>
@@ -457,8 +462,7 @@ export class TabManager implements NavigationTarget {
   }
 
   private enterSplit(a: number, b: number, focusId: number): void {
-    const pair = orderPair(this.ids(), a, b)
-    this.split = pair
+    this.split = { ...orderPair(this.ids(), a, b), dualSearch: false }
     // Lays out both panes and makes the focused one the active tab.
     this.activate(focusId)
   }
@@ -482,6 +486,48 @@ export class TabManager implements NavigationTarget {
   navigateActive(url: string): void {
     const tab = this.activeTab()
     if (tab) this.load(tab.view, url)
+  }
+
+  /**
+   * Address bar input. A search goes to both engines side by side while dual
+   * search is on; everything else loads in the active tab as usual.
+   */
+  navigateInput(input: AddressInput): void {
+    if (input.kind === 'search' && this.dualSearchEnabled) this.dualSearch(input.query)
+    else this.navigateActive(input.url)
+  }
+
+  /** Toolbar "İkili arama" switch. Turning it off keeps what is on screen. */
+  setDualSearch(enabled: boolean): void {
+    if (this.dualSearchEnabled === enabled) return
+    this.dualSearchEnabled = enabled
+    this.emitList()
+  }
+
+  /**
+   * DuckDuckGo results in the active tab (left), Google results in the tab
+   * next to it (right). A new search while a dual search pair is on screen
+   * reuses both of its tabs.
+   */
+  private dualSearch(query: string): void {
+    const templates = this.options.dualSearchTemplates
+    const leftUrl = searchUrl(templates.left, query)
+    const rightUrl = searchUrl(templates.right, query)
+    const split = this.split
+    const left = split?.dualSearch ? this.find(split.leftId) : undefined
+    const right = split?.dualSearch ? this.find(split.rightId) : undefined
+    if (left && right) {
+      this.load(left.view, leftUrl)
+      this.load(right.view, rightUrl)
+      return
+    }
+    const active = this.activeTab()
+    if (!active) return
+    this.split = null
+    this.load(active.view, leftUrl)
+    const rightId = this.openTab(rightUrl, { background: true, openerId: active.id })
+    this.split = { leftId: active.id, rightId, dualSearch: true }
+    this.activate(active.id)
   }
 
   /** Keyboard shortcut dispatch (from the page or from the toolbar). */
@@ -567,7 +613,8 @@ export class TabManager implements NavigationTarget {
     return {
       tabs: this.tabs.map(summaryOf),
       activeId: this.activeTabId,
-      split: this.split ? { ...this.split } : null
+      split: this.split ? { ...this.split } : null,
+      dualSearchEnabled: this.dualSearchEnabled
     }
   }
 

@@ -20,6 +20,15 @@ export const DEFAULT_HOMEPAGE = 'https://duckduckgo.com'
  */
 export const DEFAULT_SEARCH_TEMPLATE = 'https://duckduckgo.com/?q=%s'
 
+/**
+ * Dual search (owner request 2026-11-12, off by default for privacy: when on,
+ * every search also goes to Google): DuckDuckGo on the left, Google on the right.
+ */
+export const DUAL_SEARCH_TEMPLATES = {
+  left: 'https://duckduckgo.com/?q=%s',
+  right: 'https://www.google.com/search?q=%s'
+} as const
+
 /** Session partitions. The UI never shares a session with web content. */
 export const UI_PARTITION = 'teneke-ui'
 export const CONTENT_PARTITION = 'persist:default'

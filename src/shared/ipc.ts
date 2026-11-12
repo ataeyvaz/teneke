@@ -19,6 +19,8 @@ export const IpcChannel = {
   tabMenu: 'tab:menu',
   /** Toolbar "Yan yana" button: enter or leave split view. */
   toggleSplit: 'split:toggle',
+  /** Toolbar "İkili arama" switch: on/off (boolean). */
+  setDualSearch: 'dual-search:set',
   /** main -> UI: state of the active tab. */
   tabState: 'tab:state',
   /** main -> UI: every tab of the window, in order (tab strip). */
@@ -47,6 +49,8 @@ export interface TabSummary {
 export interface SplitPair {
   leftId: number
   rightId: number
+  /** The pair was opened by dual search (DuckDuckGo left, Google right). */
+  dualSearch: boolean
 }
 
 /** All tabs of a window, pushed from main to the UI on every change. */
@@ -55,6 +59,8 @@ export interface TabList {
   activeId: number | null
   /** Set while split view is on. */
   split: SplitPair | null
+  /** Dual search switch: searches open DuckDuckGo and Google side by side. */
+  dualSearchEnabled: boolean
 }
 
 /** Why the main page of a tab failed to load (Chromium net error). */

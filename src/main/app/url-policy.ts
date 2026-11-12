@@ -74,25 +74,47 @@ const HOST_LIKE = new RegExp(
  *    file:, becomes a search query. Input is never executed.
  */
 export function resolveAddressInput(rawInput: string, searchTemplate: string): string {
+  return analyzeAddressInput(rawInput, searchTemplate).url
+}
+
+/** What the address bar input turned out to be (see resolveAddressInput). */
+export type AddressInput =
+  | { kind: 'url'; url: string }
+  /** `query` is the trimmed text; `url` the search on the default engine. */
+  | { kind: 'search'; url: string; query: string }
+
+/** Same rules as resolveAddressInput, but also says whether it is a search. */
+export function analyzeAddressInput(rawInput: string, searchTemplate: string): AddressInput {
   const input = rawInput.trim()
-  const search = (): string => searchTemplate.replace('%s', encodeURIComponent(input))
+  const search = (): AddressInput => ({
+    kind: 'search',
+    url: searchUrl(searchTemplate, input),
+    query: input
+  })
 
   if (input === '' || /\s/.test(input)) return search()
-  if (input === 'about:blank') return input
+  if (input === 'about:blank') return { kind: 'url', url: input }
 
   if (/^https?:\/\//i.test(input)) {
     const url = parseUrl(input)
-    return url && classifyWebNavigation(url.href) === 'allow' ? url.href : search()
+    return url && classifyWebNavigation(url.href) === 'allow'
+      ? { kind: 'url', url: url.href }
+      : search()
   }
 
   const hostMatch = HOST_LIKE.exec(input)
   if (hostMatch) {
     const scheme = hostMatch[1] ? 'http' : 'https'
     const url = parseUrl(`${scheme}://${input}`)
-    if (url && classifyWebNavigation(url.href) === 'allow') return url.href
+    if (url && classifyWebNavigation(url.href) === 'allow') return { kind: 'url', url: url.href }
   }
 
   return search()
+}
+
+/** A search URL from a template such as "https://duckduckgo.com/?q=%s". */
+export function searchUrl(template: string, query: string): string {
+  return template.replace('%s', encodeURIComponent(query))
 }
 
 /**

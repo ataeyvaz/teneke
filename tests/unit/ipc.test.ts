@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { MAX_ADDRESS_INPUT_LENGTH, MAX_TAB_INDEX } from '../../src/shared/ipc'
-import { moveTabArgs, navigateArgs, noArgs, tabIdArgs } from '../../src/main/ipc/schemas'
+import {
+  booleanArgs,
+  moveTabArgs,
+  navigateArgs,
+  noArgs,
+  tabIdArgs
+} from '../../src/main/ipc/schemas'
 import { isTrustedSender, type SenderInfo } from '../../src/main/ipc/sender'
 
 const UI_ORIGIN = 'app://ui'
@@ -94,6 +100,14 @@ describe('IPC argument schemas', () => {
     ['too many arguments', [1, 2]]
   ])('rejects a tab id that is %s', (_label, args) => {
     expect(tabIdArgs.safeParse(args).success).toBe(false)
+  })
+
+  it('accepts only a single boolean for switches', () => {
+    expect(booleanArgs.safeParse([true]).success).toBe(true)
+    expect(booleanArgs.safeParse([false]).success).toBe(true)
+    for (const bad of [[], ['true'], [1], [null], [true, true]]) {
+      expect(booleanArgs.safeParse(bad).success).toBe(false)
+    }
   })
 
   it('accepts a tab move and rejects bad positions', () => {
