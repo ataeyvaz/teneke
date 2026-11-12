@@ -15,6 +15,10 @@ export const IpcChannel = {
   activateTab: 'tab:activate',
   moveTab: 'tab:move',
   reopenClosedTab: 'tab:reopen-closed',
+  /** Right-click on a tab: main shows the native tab menu. */
+  tabMenu: 'tab:menu',
+  /** Toolbar "Yan yana" button: enter or leave split view. */
+  toggleSplit: 'split:toggle',
   /** main -> UI: state of the active tab. */
   tabState: 'tab:state',
   /** main -> UI: every tab of the window, in order (tab strip). */
@@ -39,10 +43,18 @@ export interface TabSummary {
   hasError: boolean
 }
 
+/** Two tabs shown side by side; the active tab is the focused one of them. */
+export interface SplitPair {
+  leftId: number
+  rightId: number
+}
+
 /** All tabs of a window, pushed from main to the UI on every change. */
 export interface TabList {
   tabs: TabSummary[]
   activeId: number | null
+  /** Set while split view is on. */
+  split: SplitPair | null
 }
 
 /** Why the main page of a tab failed to load (Chromium net error). */

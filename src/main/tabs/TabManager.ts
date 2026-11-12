@@ -2,12 +2,14 @@ import {
   clipboard,
   dialog,
   Menu,
+  View,
   WebContentsView,
   type BaseWindow,
   type Rectangle,
   type Session
 } from 'electron'
-import type { LoadPhase, TabList, TabLoadError, TabState, TabSummary } from '@shared/ipc'
+import type { LoadPhase, SplitPair, TabList, TabLoadError, TabState, TabSummary } from '@shared/ipc'
+import { orderPair, splitLayout } from './split-layout'
 import { contentWebPreferences } from '../app/web-preferences'
 import { buildContextMenu } from '../app/context-menu'
 import { attachShortcuts, tabDigitOf, type ShortcutAction } from '../app/shortcuts'
@@ -80,6 +82,13 @@ export class TabManager implements NavigationTarget {
   private nextId = 1
   private contentBounds: Rectangle = { x: 0, y: 0, width: 0, height: 0 }
   private readonly closedTabs = new ClosedTabStack()
+  /** Two tabs side by side; the active tab is the focused one of them. */
+  private split: SplitPair | null = null
+  /**
+   * Plain coloured view behind the focused pane, visible as its ring. It holds
+   * no web page (a native View, not a WebContentsView).
+   */
+  private focusRing: View | null = null
 
   private readonly window: BaseWindow
   private readonly options: Required<TabManagerOptions>
@@ -167,6 +176,8 @@ export class TabManager implements NavigationTarget {
     // Clicks and key presses in the page allow one pop-up shortly after.
     view.webContents.on('input-event', (_event, input) => {
       if (isActivatingInput(input.type)) tab.popupGate.noteActivation(Date.now())
+      // Split view: clicking into a pane makes it the one the toolbar controls.
+      if (input.type === 'mouseDown') this.focusPane(tab.id)
     })
 
     const changed = (): void => {
@@ -210,7 +221,7 @@ export class TabManager implements NavigationTarget {
       tab.error = { code, description, url: failedUrl }
       tab.lastUrl = failedUrl
       tab.phase = 'failed'
-      this.applyVisibility()
+      this.applyLayout()
       changed()
     })
     // Any new main-frame navigation (retry, back, forward, typing) clears the
@@ -221,7 +232,7 @@ export class TabManager implements NavigationTarget {
       setPhase('started')
       if (tab.error === null) return
       tab.error = null
-      this.applyVisibility()
+      this.applyLayout()
     })
     view.webContents.on('render-process-gone', (_event, details) => {
       console.error(`[tabs] Renderer of tab ${String(tab.id)} gone:`, details.reason)
@@ -321,6 +332,7 @@ export class TabManager implements NavigationTarget {
       view.setVisible(false)
       this.emitList()
     } else {
+      // A new foreground tab outside the split (Ctrl+T, a pop-up) leaves split view.
       this.activate(tab.id)
     }
     return tab
@@ -372,6 +384,98 @@ export class TabManager implements NavigationTarget {
       return
     }
     this.openTab(url)
+  }
+
+  /**
+   * Toolbar "Yan yana": shows the active tab next to its neighbour in the
+   * strip (a new tab when it is the only one), or leaves split view.
+   */
+  toggleSplit(): void {
+    if (this.split) {
+      this.exitSplit()
+      return
+    }
+    const active = this.activeTab()
+    if (!active) return
+    const ids = this.ids()
+    const index = ids.indexOf(active.id)
+    const partner = ids[index + 1] ?? ids[index - 1]
+    if (partner !== undefined) {
+      this.enterSplit(active.id, partner, active.id)
+      return
+    }
+    // Only one tab: the right side gets a new tab, ready for an address.
+    const newId = this.openTab(this.options.homepage, { background: true, openerId: null })
+    this.enterSplit(active.id, newId, newId)
+    this.options.onFocusAddress()
+  }
+
+  /** Right-click on a tab in the strip: Chrome-like native menu. */
+  showTabMenu(id: number): boolean {
+    const tab = this.find(id)
+    if (!tab || this.window.isDestroyed()) return false
+    const split = this.split
+    const inSplit = split !== null && (split.leftId === id || split.rightId === id)
+    const items: Electron.MenuItemConstructorOptions[] = []
+    if (inSplit) {
+      items.push({
+        label: 'Yan yana görünümden çık',
+        click: () => {
+          this.exitSplit()
+        }
+      })
+    } else if (this.tabs.length > 1 || id === this.activeTabId) {
+      items.push({
+        label: 'Yan yana göster',
+        click: () => {
+          this.splitWithTab(id)
+        }
+      })
+    }
+    items.push(
+      { type: 'separator' },
+      {
+        label: 'Sekmeyi kapat',
+        click: () => {
+          this.closeTab(id)
+        }
+      }
+    )
+    Menu.buildFromTemplate(items).popup({ window: this.window })
+    return true
+  }
+
+  /** Shows tab `id` next to the active tab (from the tab menu). */
+  private splitWithTab(id: number): void {
+    const active = this.activeTab()
+    if (!active || id === active.id) {
+      if (!this.split) this.toggleSplit()
+      return
+    }
+    if (!this.find(id)) return
+    this.enterSplit(active.id, id, active.id)
+  }
+
+  private enterSplit(a: number, b: number, focusId: number): void {
+    const pair = orderPair(this.ids(), a, b)
+    this.split = pair
+    // Lays out both panes and makes the focused one the active tab.
+    this.activate(focusId)
+  }
+
+  private exitSplit(): void {
+    if (!this.split) return
+    this.split = null
+    this.applyLayout()
+    this.emitList()
+  }
+
+  /** Split view: the clicked pane becomes the active tab (toolbar follows it). */
+  private focusPane(id: number): void {
+    const split = this.split
+    if (!split || id === this.activeTabId) return
+    if (split.leftId !== id && split.rightId !== id) return
+    this.activate(id)
   }
 
   /** Loads an already-validated http(s) URL in the active tab. */
@@ -442,8 +546,13 @@ export class TabManager implements NavigationTarget {
     this.activeTab()?.view.webContents.stop()
   }
 
-  /** True while the active tab shows the error page instead of the website. */
+  /**
+   * True while the active tab shows the full-window error page instead of the
+   * website. Not in split view: there a failed pane just stays empty (its tab
+   * shows the red mark), so the other pane stays usable.
+   */
   activeHasError(): boolean {
+    if (this.splitShown()) return false
     return this.activeTab()?.error != null
   }
 
@@ -455,7 +564,11 @@ export class TabManager implements NavigationTarget {
 
   /** All tabs in strip order. */
   tabList(): TabList {
-    return { tabs: this.tabs.map(summaryOf), activeId: this.activeTabId }
+    return {
+      tabs: this.tabs.map(summaryOf),
+      activeId: this.activeTabId,
+      split: this.split ? { ...this.split } : null
+    }
   }
 
   /**
@@ -479,7 +592,7 @@ export class TabManager implements NavigationTarget {
 
   setBounds(bounds: Rectangle): void {
     this.contentBounds = bounds
-    for (const tab of this.tabs) tab.view.setBounds(bounds)
+    this.positionViews()
   }
 
   /**
@@ -499,20 +612,66 @@ export class TabManager implements NavigationTarget {
     return this.onAllClosed !== null
   }
 
-  /** Only the active tab is visible, and not while it shows the error page. */
-  private applyVisibility(): void {
-    for (const tab of this.tabs) {
-      if (tab.view.webContents.isDestroyed()) continue
-      tab.view.setVisible(tab.id === this.activeTabId && tab.error === null)
-    }
+  /** Split view is on and not covered by a page in HTML fullscreen. */
+  private splitShown(): boolean {
+    return this.split !== null && this.fullscreenTabId === null
+  }
+
+  /** Positions the views, then lets the window re-check the error page layout. */
+  private applyLayout(): void {
+    this.positionViews()
     this.options.onErrorPageChange()
+  }
+
+  /**
+   * Single tab: only the active tab is visible, full size. Split view: both
+   * tabs of the pair, half size each, with a ring behind the focused one.
+   * A tab showing the error page is never visible (the UI draws the page).
+   */
+  private positionViews(): void {
+    if (this.window.isDestroyed()) return
+    const split = this.splitShown() ? this.split : null
+    const layout = split
+      ? splitLayout(this.contentBounds, this.activeTabId === split.rightId ? 'right' : 'left')
+      : null
+    for (const tab of this.tabs) {
+      if (!isAlive(tab)) continue
+      let bounds: Rectangle = this.contentBounds
+      let shown = tab.id === this.activeTabId
+      if (split && layout) {
+        shown = tab.id === split.leftId || tab.id === split.rightId
+        if (tab.id === split.leftId) bounds = layout.left
+        if (tab.id === split.rightId) bounds = layout.right
+      }
+      tab.view.setBounds(bounds)
+      tab.view.setVisible(shown && tab.error === null)
+    }
+    this.placeFocusRing(layout?.ring ?? null)
+  }
+
+  private placeFocusRing(bounds: Rectangle | null): void {
+    if (this.window.isDestroyed()) return
+    if (bounds === null) {
+      this.focusRing?.setVisible(false)
+      return
+    }
+    if (!this.focusRing) {
+      this.focusRing = new View()
+      this.focusRing.setBackgroundColor('#0ea5e9') // Tailwind sky-500, like focus outlines
+      // Index 0: behind every other view, so only its edge shows around the pane.
+      this.window.contentView.addChildView(this.focusRing, 0)
+    }
+    this.focusRing.setBounds(bounds)
+    this.focusRing.setVisible(true)
   }
 
   private activate(id: number): void {
     const previous = this.activeTabId
     this.activeTabId = id
-    for (const tab of this.tabs) tab.view.setBounds(this.contentBounds)
-    this.applyVisibility()
+    // Switching to a tab outside the pair leaves split view.
+    const split = this.split
+    if (split && split.leftId !== id && split.rightId !== id) this.split = null
+    this.applyLayout()
     // Leaving a tab that is in HTML fullscreen (e.g. Ctrl+Tab during a video):
     // give the toolbar back and take the page out of fullscreen, like Chrome.
     if (previous !== id && previous !== null && previous === this.fullscreenTabId) {
@@ -526,9 +685,18 @@ export class TabManager implements NavigationTarget {
   }
 
   private removeTab(tab: Tab): void {
-    const next = activeAfterClose(this.ids(), tab.id)
+    let next = activeAfterClose(this.ids(), tab.id)
+    // The closed tab leaves the list first: its web contents are already gone,
+    // so no layout pass may look at it (regression: crash closing a split window).
     this.tabs = this.tabs.filter((t) => t.id !== tab.id)
     if (!this.window.isDestroyed()) this.window.contentView.removeChildView(tab.view)
+    // Closing one side of a split: back to a single tab, showing the other side.
+    const split = this.split
+    if (split && (split.leftId === tab.id || split.rightId === tab.id)) {
+      this.split = null
+      next = split.leftId === tab.id ? split.rightId : split.leftId
+      if (!this.closingAll && this.activeTabId !== tab.id) this.applyLayout()
+    }
     if (this.fullscreenTabId === tab.id) {
       this.fullscreenTabId = null
       if (this.activeTabId === tab.id) this.options.onHtmlFullscreenChange(false)
@@ -591,6 +759,16 @@ export class TabManager implements NavigationTarget {
       console.warn('[tabs] Load failed:', url, error)
     })
   }
+}
+
+/**
+ * The tab's page still exists. After it is destroyed Electron may already
+ * have detached it from the view (`view.webContents` reads undefined, measured
+ * 2026-11-12), so both cases count as gone.
+ */
+function isAlive(tab: Tab): boolean {
+  const contents = tab.view.webContents as Electron.WebContents | undefined
+  return contents !== undefined && !contents.isDestroyed()
 }
 
 /** Isolated JS world for the few fixed scripts the browser itself runs in a page. */

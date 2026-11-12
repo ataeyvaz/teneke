@@ -29,6 +29,8 @@ const api = {
   activateTab: (id: number): Promise<void> => invoke(IpcChannel.activateTab, id),
   moveTab: (id: number, toIndex: number): Promise<void> => invoke(IpcChannel.moveTab, id, toIndex),
   reopenClosedTab: (): Promise<void> => invoke(IpcChannel.reopenClosedTab),
+  showTabMenu: (id: number): Promise<void> => invoke(IpcChannel.tabMenu, id),
+  toggleSplit: (): Promise<void> => invoke(IpcChannel.toggleSplit),
 
   /** Subscribe to tab strip updates (all tabs, in order). */
   onTabList: (listener: (list: TabList) => void): (() => void) => {

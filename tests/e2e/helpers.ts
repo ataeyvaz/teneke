@@ -4,6 +4,17 @@ import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { _electron as electron, type ElectronApplication, type Page } from '@playwright/test'
+import type { TenekeApi } from '../../src/preload/index'
+import type { TabList } from '../../src/shared/ipc'
+
+// Inside ui.evaluate() the code runs in the browser UI, where the preload
+// exposes `window.teneke`; tests record pushed tab lists in `__tabList`.
+declare global {
+  interface Window {
+    teneke: TenekeApi
+    __tabList?: TabList
+  }
+}
 
 /** Tiny local website so tests never depend on the internet. */
 export interface TestSite {
@@ -138,6 +149,69 @@ export function tabUrl(app: ElectronApplication): Promise<string> {
     const tab = webContents.getAllWebContents().find((w) => !w.getURL().startsWith('app://'))
     return tab?.getURL() ?? ''
   })
+}
+
+/**
+ * Real input, delivered like the operating system does (Playwright's own
+ * mouse and keyboard go through CDP and skip Electron's input events, which
+ * the pop-up blocker, split view focus and the shortcuts rely on).
+ */
+export async function sendInput(
+  app: ElectronApplication,
+  urlPrefix: string,
+  events: Record<string, unknown>[]
+): Promise<void> {
+  await app.evaluate(
+    ({ webContents }, { urlPrefix, events }) => {
+      // Exact address first (".../" must not pick ".../opener").
+      const all = webContents.getAllWebContents()
+      const target =
+        all.find((w) => w.getURL() === urlPrefix) ??
+        all.find((w) => w.getURL().startsWith(urlPrefix))
+      if (!target) throw new Error(`no web contents at ${urlPrefix}`)
+      target.focus()
+      for (const event of events) target.sendInputEvent(event as never)
+    },
+    { urlPrefix, events }
+  )
+}
+
+/** A real mouse click in the middle of `selector` inside a web content page. */
+export async function realClick(
+  app: ElectronApplication,
+  page: Page,
+  selector: string,
+  button = 'left'
+): Promise<void> {
+  const box = await page.locator(selector).boundingBox()
+  if (!box) throw new Error(`${selector} is not visible`)
+  const x = Math.round(box.x + box.width / 2)
+  const y = Math.round(box.y + box.height / 2)
+  await sendInput(app, page.url(), [
+    { type: 'mouseDown', x, y, button, clickCount: 1 },
+    { type: 'mouseUp', x, y, button, clickCount: 1 }
+  ])
+}
+
+export function keyPress(keyCode: string, modifiers: string[]): Record<string, unknown>[] {
+  return [
+    { type: 'keyDown', keyCode, modifiers },
+    { type: 'keyUp', keyCode, modifiers }
+  ]
+}
+
+/**
+ * The web content page (Playwright) at `url`: an exact match first (".../"
+ * must not pick ".../opener"), else one whose address starts with `url`.
+ */
+export async function pageAt(app: ElectronApplication, url: string): Promise<Page> {
+  for (let attempt = 0; attempt < 100; attempt++) {
+    const pages = app.windows()
+    const page = pages.find((p) => p.url() === url) ?? pages.find((p) => p.url().startsWith(url))
+    if (page) return page
+    await new Promise((resolve) => setTimeout(resolve, 100))
+  }
+  throw new Error(`no page at ${url}`)
 }
 
 /** Types into the address bar like a user and presses Enter. */

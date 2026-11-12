@@ -18,6 +18,10 @@ export interface NavigationTarget {
   activateTab(id: number): boolean
   moveTab(id: number, toIndex: number): boolean
   reopenClosedTab(): void
+  /** Native right-click menu for a tab of the strip. */
+  showTabMenu(id: number): boolean
+  /** Enters split view with the active tab and its neighbour, or leaves it. */
+  toggleSplit(): void
 }
 
 /**
@@ -57,6 +61,12 @@ export class IpcRouter {
     })
     this.handle(IpcChannel.reopenClosedTab, noArgs, (target) => {
       target.reopenClosedTab()
+    })
+    this.handle(IpcChannel.toggleSplit, noArgs, (target) => {
+      target.toggleSplit()
+    })
+    this.handle(IpcChannel.tabMenu, tabIdArgs, (target, [id]) => {
+      if (!target.showTabMenu(id)) warnUnknownTab(IpcChannel.tabMenu, id)
     })
     // An unknown tab id is not an attack by itself (the UI may click a tab
     // that just closed), so it is logged and ignored rather than thrown.

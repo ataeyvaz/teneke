@@ -19,7 +19,7 @@ const EMPTY_STATE: TabState = {
   error: null
 }
 
-const EMPTY_LIST: TabList = { tabs: [], activeId: null }
+const EMPTY_LIST: TabList = { tabs: [], activeId: null, split: null }
 
 /** Follows the operating system's "connected to a network" state. */
 function useOnline(): boolean {
@@ -101,6 +101,21 @@ export function App(): React.JSX.Element {
         )}
         <LoadIndicator phase={tab.loadPhase} online={online} />
         <AddressBar url={tab.url} focusToken={focusToken} />
+        <NavButton
+          label="Yan yana"
+          title={
+            tabList.split
+              ? 'Yan yana görünümü kapat'
+              : 'Yan yana göster: bu sekme ile yanındaki sekme'
+          }
+          pressed={tabList.split !== null}
+          onClick={() => {
+            run('toggleSplit', window.teneke.toggleSplit())
+          }}
+        >
+          <rect x="3" y="4" width="18" height="16" rx="2" />
+          <path d="M12 4v16" />
+        </NavButton>
         {tab.isLoading && (
           <div
             role="progressbar"

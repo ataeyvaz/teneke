@@ -28,6 +28,9 @@ export function TabStrip({ list }: TabStripProps): React.JSX.Element {
             key={tab.id}
             tab={tab}
             active={tab.id === list.activeId}
+            inSplit={
+              list.split !== null && (list.split.leftId === tab.id || list.split.rightId === tab.id)
+            }
             dragging={tab.id === draggedId}
             onDragStart={() => {
               setDraggedId(tab.id)
@@ -71,6 +74,8 @@ export function TabStrip({ list }: TabStripProps): React.JSX.Element {
 interface TabItemProps {
   tab: TabSummary
   active: boolean
+  /** Shown side by side with another tab (split view). */
+  inSplit: boolean
   dragging: boolean
   acceptsDrop: boolean
   onDragStart: () => void
@@ -81,6 +86,7 @@ interface TabItemProps {
 function TabItem({
   tab,
   active,
+  inSplit,
   dragging,
   acceptsDrop,
   onDragStart,
@@ -116,6 +122,11 @@ function TabItem({
       onAuxClick={(event) => {
         if (event.button === 1) close()
       }}
+      // Right click: the browser's own tab menu (drawn natively by main).
+      onContextMenu={(event) => {
+        event.preventDefault()
+        run('showTabMenu', window.teneke.showTabMenu(tab.id))
+      }}
       onDragStart={(event) => {
         event.dataTransfer.effectAllowed = 'move'
         onDragStart()
@@ -135,7 +146,8 @@ function TabItem({
         active
           ? 'bg-neutral-900 text-neutral-100'
           : 'text-neutral-400 hover:bg-neutral-800 hover:text-neutral-200'
-      } ${dragging ? 'opacity-50' : ''}`}
+      } ${dragging ? 'opacity-50' : ''} ${inSplit ? 'border-t-2 border-sky-500' : ''}`}
+      data-split={inSplit ? 'true' : undefined}
     >
       <TabIcon tab={tab} />
       <span className="min-w-0 flex-1 truncate">{label}</span>

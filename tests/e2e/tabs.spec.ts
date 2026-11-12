@@ -1,16 +1,16 @@
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
-import type { TenekeApi } from '../../src/preload/index'
 import type { TabList } from '../../src/shared/ipc'
-import { launchApp, startTestSite, typeAddress, uiPage, type TestSite } from './helpers'
-
-// Inside ui.evaluate() the code runs in the browser UI, where the preload
-// exposes `window.teneke`.
-declare global {
-  interface Window {
-    teneke: TenekeApi
-    __tabList?: TabList
-  }
-}
+import {
+  keyPress,
+  launchApp,
+  pageAt as helperPageAt,
+  realClick as helperRealClick,
+  sendInput as helperSendInput,
+  startTestSite,
+  typeAddress,
+  uiPage,
+  type TestSite
+} from './helpers'
 
 let site: TestSite
 let app: ElectronApplication
@@ -117,48 +117,12 @@ test('tab strip: "+" opens, click switches, drag reorders, ✕ and middle click 
   await expect(tabs).toHaveCount(1)
 })
 
-/** The web content page (Playwright) whose address starts with `url`. */
-async function pageAt(url: string): Promise<Page> {
-  await expect.poll(() => app.windows().some((page) => page.url().startsWith(url))).toBe(true)
-  const page = app.windows().find((p) => p.url().startsWith(url))
-  if (!page) throw new Error(`no page at ${url}`)
-  return page
-}
-
-/**
- * Real input, delivered like the operating system does (Playwright's own
- * mouse and keyboard go through CDP and skip Electron's input events, which
- * the pop-up blocker and the shortcuts rely on).
- */
-async function sendInput(urlPrefix: string, events: Record<string, unknown>[]): Promise<void> {
-  await app.evaluate(
-    ({ webContents }, { urlPrefix, events }) => {
-      const target = webContents.getAllWebContents().find((w) => w.getURL().startsWith(urlPrefix))
-      if (!target) throw new Error(`no web contents at ${urlPrefix}`)
-      target.focus()
-      for (const event of events) target.sendInputEvent(event as never)
-    },
-    { urlPrefix, events }
-  )
-}
-
-async function realClick(page: Page, selector: string, button = 'left'): Promise<void> {
-  const box = await page.locator(selector).boundingBox()
-  if (!box) throw new Error(`${selector} is not visible`)
-  const x = Math.round(box.x + box.width / 2)
-  const y = Math.round(box.y + box.height / 2)
-  await sendInput(page.url(), [
-    { type: 'mouseDown', x, y, button, clickCount: 1 },
-    { type: 'mouseUp', x, y, button, clickCount: 1 }
-  ])
-}
-
-function keyPress(keyCode: string, modifiers: string[]): Record<string, unknown>[] {
-  return [
-    { type: 'keyDown', keyCode, modifiers },
-    { type: 'keyUp', keyCode, modifiers }
-  ]
-}
+// Shared real-input helpers, bound to this file's app.
+const pageAt = (url: string): Promise<Page> => helperPageAt(app, url)
+const sendInput = (urlPrefix: string, events: Record<string, unknown>[]): Promise<void> =>
+  helperSendInput(app, urlPrefix, events)
+const realClick = (page: Page, selector: string, button = 'left'): Promise<void> =>
+  helperRealClick(app, page, selector, button)
 
 test('pop-ups open as tabs next to their opener; window.opener works; spam is blocked', async () => {
   const opener = `${site.origin}/opener`
