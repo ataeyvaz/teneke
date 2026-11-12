@@ -33,7 +33,7 @@ describe('searchUrl', () => {
       'https://duckduckgo.com/?q=%C3%A7ay%20%26%20simit'
     )
     expect(searchUrl(DUAL_SEARCH_TEMPLATES.right, 'a/b?c')).toBe(
-      'https://www.google.com/search?q=a%2Fb%3Fc&udm=14'
+      'https://www.google.com/search?q=a%2Fb%3Fc'
     )
   })
 })

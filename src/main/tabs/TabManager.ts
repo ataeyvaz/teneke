@@ -53,8 +53,10 @@ interface TabPlacement {
 export interface TabManagerOptions {
   window: BaseWindow
   contentSession: Session
-  /** Address a new tab (Ctrl+T, "+") opens. */
-  homepage: string
+  /** Address a new tab (Ctrl+T, "+") opens (the home page setting). */
+  homepage: () => string
+  /** The dual search setting (searches open DuckDuckGo and Google side by side). */
+  isDualSearchEnabled: () => boolean
   /** The two engines of dual search (left, right). */
   dualSearchTemplates: DualSearchTemplates
   onActiveStateChange: (state: TabState) => void
@@ -92,9 +94,6 @@ export class TabManager implements NavigationTarget {
    * no web page (a native View, not a WebContentsView).
    */
   private focusRing: View | null = null
-  /** Dual search switch (off by default; not remembered across restarts yet). */
-  private dualSearchEnabled = false
-
   private readonly window: BaseWindow
   private readonly options: Required<TabManagerOptions>
 
@@ -345,8 +344,18 @@ export class TabManager implements NavigationTarget {
 
   /** New tab with the home page; the address bar gets the focus (Ctrl+T, "+"). */
   newTab(): void {
-    this.openTab(this.options.homepage)
+    this.openTab(this.options.homepage())
     this.options.onFocusAddress()
+  }
+
+  /** Window of these tabs (parent for dialogs). */
+  parentWindow(): BaseWindow {
+    return this.window
+  }
+
+  /** Re-sends the tab strip state (e.g. after a setting it shows changed). */
+  refreshList(): void {
+    this.emitList()
   }
 
   /** Closes a tab, giving the page its beforeunload ("unsaved changes?") chance. */
@@ -410,7 +419,7 @@ export class TabManager implements NavigationTarget {
       return
     }
     // Only one tab: the right side gets a new tab, ready for an address.
-    const newId = this.openTab(this.options.homepage, { background: true, openerId: null })
+    const newId = this.openTab(this.options.homepage(), { background: true, openerId: null })
     this.enterSplit(active.id, newId, newId)
     this.options.onFocusAddress()
   }
@@ -493,15 +502,8 @@ export class TabManager implements NavigationTarget {
    * search is on; everything else loads in the active tab as usual.
    */
   navigateInput(input: AddressInput): void {
-    if (input.kind === 'search' && this.dualSearchEnabled) this.dualSearch(input.query)
+    if (input.kind === 'search' && this.options.isDualSearchEnabled()) this.dualSearch(input.query)
     else this.navigateActive(input.url)
-  }
-
-  /** Toolbar "İkili arama" switch. Turning it off keeps what is on screen. */
-  setDualSearch(enabled: boolean): void {
-    if (this.dualSearchEnabled === enabled) return
-    this.dualSearchEnabled = enabled
-    this.emitList()
   }
 
   /**
@@ -614,7 +616,7 @@ export class TabManager implements NavigationTarget {
       tabs: this.tabs.map(summaryOf),
       activeId: this.activeTabId,
       split: this.split ? { ...this.split } : null,
-      dualSearchEnabled: this.dualSearchEnabled
+      dualSearchEnabled: this.options.isDualSearchEnabled()
     }
   }
 

@@ -11,14 +11,8 @@ export const TOOLBAR_HEIGHT = 48
 /** Height (px) of the whole browser UI strip above the web page. */
 export const BROWSER_UI_HEIGHT = TAB_STRIP_HEIGHT + TOOLBAR_HEIGHT
 
-/** Page opened in a new tab until the settings page exists (Phase 3). */
-export const DEFAULT_HOMEPAGE = 'https://duckduckgo.com'
-
-/**
- * Search engine used for non-URL address bar input. `%s` is replaced with the
- * URL-encoded query. Becomes a user setting in Phase 3.
- */
-export const DEFAULT_SEARCH_TEMPLATE = 'https://duckduckgo.com/?q=%s'
+// Home page, search engine and the weather place are user settings now:
+// see src/shared/settings.ts (defaults) and src/main/settings/.
 
 /**
  * Dual search (owner request 2026-11-12, off by default for privacy: when on,
@@ -26,10 +20,9 @@ export const DEFAULT_SEARCH_TEMPLATE = 'https://duckduckgo.com/?q=%s'
  */
 export const DUAL_SEARCH_TEMPLATES = {
   left: 'https://duckduckgo.com/?q=%s',
-  // udm=14: Google's plain "Web" results view, without the AI Overview box or
-  // AI Mode (owner decision 2026-11-12). An unofficial but widely used
-  // parameter; Google may change it.
-  right: 'https://www.google.com/search?q=%s&udm=14'
+  // Without AI answers when "Google'da yapay zeka özetini gizle" is on (the
+  // default): src/main/sessions/google-ai.ts adds udm=14 to every Google search.
+  right: 'https://www.google.com/search?q=%s'
 } as const
 
 /** Session partitions. The UI never shares a session with web content. */
@@ -43,10 +36,3 @@ export const SERVICES_PARTITION = 'teneke-services'
 
 /** Owner's motto, shown at the start of the window title (owner request 2026-11-12). */
 export const TITLE_MOTTO = 'Bana ne abi, en büyük Beşiktaş'
-
-/**
- * Where the title bar weather is for. A fixed city on purpose: only these
- * coordinates are sent to the weather service, never the user's IP-derived
- * or device location (owner decision 2026-11-12). Becomes a setting later.
- */
-export const WEATHER_LOCATION = { name: 'İstanbul', latitude: 41.01, longitude: 28.98 } as const

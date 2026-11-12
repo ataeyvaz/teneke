@@ -30,7 +30,7 @@ export class SettingsStore {
    */
   set(key: SettingKey, value: unknown): boolean {
     const parsed = parseSetting(key, value)
-    if (parsed === null) {
+    if (!parsed.ok) {
       console.warn(`[settings] Rejected invalid value for "${key}"`)
       return false
     }
@@ -38,8 +38,8 @@ export class SettingsStore {
       .prepare(
         'INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value'
       )
-      .run(key, JSON.stringify(parsed))
-    this.current = { ...this.current, [key]: parsed }
+      .run(key, JSON.stringify(parsed.value))
+    this.current = { ...this.current, [key]: parsed.value }
     const snapshot = this.get()
     for (const listener of this.listeners) listener(snapshot, key)
     return true
@@ -69,11 +69,11 @@ export class SettingsStore {
         value = undefined
       }
       const parsed = parseSetting(key, value)
-      if (parsed === null) {
+      if (!parsed.ok) {
         console.warn(`[settings] Stored value for "${key}" is invalid; using the default`)
         continue
       }
-      Object.assign(settings, { [key]: parsed })
+      Object.assign(settings, { [key]: parsed.value })
     }
     return settings
   }

@@ -1,8 +1,17 @@
-import { ipcMain, type IpcMainInvokeEvent, type WebContents } from 'electron'
+import { ipcMain, type BaseWindow, type IpcMainInvokeEvent, type WebContents } from 'electron'
 import type { z } from 'zod'
 import { IpcChannel } from '@shared/ipc'
+import type { Settings, SettingKey, WeatherPlace } from '@shared/settings'
 import { analyzeAddressInput, type AddressInput } from '../app/url-policy'
-import { booleanArgs, moveTabArgs, navigateArgs, noArgs, tabIdArgs } from './schemas'
+import {
+  booleanArgs,
+  moveTabArgs,
+  navigateArgs,
+  noArgs,
+  placeQueryArgs,
+  setSettingArgs,
+  tabIdArgs
+} from './schemas'
 import { isTrustedSender } from './sender'
 
 /** What a UI view can control. Implemented by TabManager. */
@@ -23,14 +32,27 @@ export interface NavigationTarget {
   showTabMenu(id: number): boolean
   /** Enters split view with the active tab and its neighbour, or leaves it. */
   toggleSplit(): void
-  setDualSearch(enabled: boolean): void
+  /** The window the UI belongs to (parent of dialogs such as the folder picker). */
+  parentWindow(): BaseWindow
+}
+
+/** App-wide services the UI may use (settings are shared by all windows). */
+export interface AppServices {
+  /** Search URL template of the engine chosen in the settings. */
+  searchTemplate(): string
+  settings(): Settings
+  /** Validates and stores one setting; false when the value is not acceptable. */
+  setSetting(key: SettingKey, value: unknown): boolean
+  /** OS folder dialog; stores the chosen folder as the download folder. */
+  chooseDownloadDirectory(parent: BaseWindow): Promise<void>
+  searchWeatherPlaces(query: string): Promise<WeatherPlace[]>
 }
 
 /**
  * Single entry point for all UI -> main IPC. Every message is:
  *  1. checked to come from a registered UI view's top frame on the UI origin,
  *  2. validated against a zod schema (type, length, argument count),
- *  3. only then dispatched to that window's NavigationTarget.
+ *  3. only then dispatched to that window's NavigationTarget (or the app services).
  * Rejected messages are logged and the renderer's promise rejects.
  */
 export class IpcRouter {
@@ -38,14 +60,30 @@ export class IpcRouter {
 
   constructor(
     private readonly uiOrigin: string,
-    private readonly searchTemplate: string
+    private readonly services: AppServices
   ) {}
 
   /** Register channel handlers once, after app 'ready'. */
   register(): void {
     this.handle(IpcChannel.navigate, navigateArgs, (target, [input]) => {
-      target.navigateInput(analyzeAddressInput(input, this.searchTemplate))
+      target.navigateInput(analyzeAddressInput(input, this.services.searchTemplate()))
     })
+    this.handle(IpcChannel.getSettings, noArgs, () => this.services.settings())
+    this.handle(IpcChannel.setSetting, setSettingArgs, (_target, [key, value]) => {
+      // The download folder is only ever chosen in the OS dialog (below); the UI
+      // may only clear it, never hand in a path.
+      if (key === 'downloadDirectory' && value !== null) {
+        console.warn('[ipc] Rejected a download folder path from the UI')
+        throw new Error('Invalid arguments')
+      }
+      return this.services.setSetting(key, value)
+    })
+    this.handle(IpcChannel.chooseDownloadDirectory, noArgs, (target) =>
+      this.services.chooseDownloadDirectory(target.parentWindow())
+    )
+    this.handle(IpcChannel.searchWeatherPlaces, placeQueryArgs, (_target, [query]) =>
+      this.services.searchWeatherPlaces(query)
+    )
     this.handle(IpcChannel.back, noArgs, (target) => {
       target.goBack()
     })
@@ -67,9 +105,9 @@ export class IpcRouter {
     this.handle(IpcChannel.toggleSplit, noArgs, (target) => {
       target.toggleSplit()
     })
-    this.handle(IpcChannel.setDualSearch, booleanArgs, (target, [enabled]) => {
-      target.setDualSearch(enabled)
-    })
+    this.handle(IpcChannel.setDualSearch, booleanArgs, (_target, [enabled]) =>
+      this.services.setSetting('dualSearch', enabled)
+    )
     this.handle(IpcChannel.tabMenu, tabIdArgs, (target, [id]) => {
       if (!target.showTabMenu(id)) warnUnknownTab(IpcChannel.tabMenu, id)
     })
@@ -98,7 +136,8 @@ export class IpcRouter {
   private handle<Args extends unknown[]>(
     channel: string,
     schema: z.ZodType<Args>,
-    run: (target: NavigationTarget, args: Args) => void
+    /** The return value (or the promise's value) is the renderer's answer. */
+    run: (target: NavigationTarget, args: Args) => unknown
   ): void {
     ipcMain.handle(channel, (event, ...args: unknown[]) => {
       const target = this.trustedTarget(event)
@@ -111,7 +150,7 @@ export class IpcRouter {
         console.warn(`[ipc] Rejected "${channel}" with invalid arguments:`, parsed.error.issues)
         throw new Error('Invalid arguments')
       }
-      run(target, parsed.data)
+      return run(target, parsed.data)
     })
   }
 

@@ -78,6 +78,15 @@ const PAGES: Record<string, { title: string; body: string }> = {
 
 export async function startTestSite(): Promise<TestSite> {
   const server: Server = createServer((req, res) => {
+    // A file download (the name tries to escape the download folder).
+    if (req.url === '/download.txt') {
+      res.writeHead(200, {
+        'Content-Type': 'text/plain; charset=utf-8',
+        'Content-Disposition': 'attachment; filename="..\\..\\teneke-indirme.txt"'
+      })
+      res.end('teneke e2e download')
+      return
+    }
     const page = PAGES[(req.url ?? '/').split('?')[0] ?? '/']
     if (!page) {
       res.writeHead(404).end('not found')

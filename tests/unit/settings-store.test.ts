@@ -90,6 +90,14 @@ describe('SettingsStore', () => {
     expect(listener).not.toHaveBeenCalled()
   })
 
+  it('accepts null where it is a real value ("ask every time" for downloads)', () => {
+    const store = new SettingsStore(memoryDb())
+    const folder = process.platform === 'win32' ? 'C:\\Indirmeler' : '/tmp/indirmeler'
+    expect(store.set('downloadDirectory', folder)).toBe(true)
+    expect(store.set('downloadDirectory', null)).toBe(true)
+    expect(store.get().downloadDirectory).toBeNull()
+  })
+
   it('returns copies, so callers cannot change the stored settings', () => {
     const store = new SettingsStore(memoryDb())
     const copy = store.get()
@@ -123,7 +131,7 @@ describe('setting rules', () => {
     ],
     ['hideGoogleAi', false]
   ] as const)('accepts %s = %j', (key, value) => {
-    expect(parseSetting(key, value)).toEqual(value)
+    expect(parseSetting(key, value)).toEqual({ ok: true, value })
   })
 
   it.each([
@@ -133,7 +141,7 @@ describe('setting rules', () => {
     ['weather', { enabled: true, place: { name: 'x', latitude: 91, longitude: 0 } }],
     ['weather', { enabled: true, place: { name: 'x\u0000', latitude: 0, longitude: 0 } }]
   ] as const)('rejects %s = %j', (key, value) => {
-    expect(parseSetting(key, value)).toBeNull()
+    expect(parseSetting(key, value)).toEqual({ ok: false })
   })
 
   it('has a search URL for every engine', () => {

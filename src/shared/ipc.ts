@@ -21,6 +21,16 @@ export const IpcChannel = {
   toggleSplit: 'split:toggle',
   /** Toolbar "İkili arama" switch: on/off (boolean). */
   setDualSearch: 'dual-search:set',
+  /** UI -> main: all current settings (returns Settings). */
+  getSettings: 'settings:get',
+  /** UI -> main: change one setting (key, value); returns whether it was accepted. */
+  setSetting: 'settings:set',
+  /** UI -> main: pick the download folder in the OS folder dialog. */
+  chooseDownloadDirectory: 'settings:choose-download-directory',
+  /** UI -> main: find places for the title bar weather (returns WeatherPlace[]). */
+  searchWeatherPlaces: 'weather:search-places',
+  /** main -> UI: settings changed (Settings). */
+  settingsChanged: 'settings:changed',
   /** main -> UI: state of the active tab. */
   tabState: 'tab:state',
   /** main -> UI: every tab of the window, in order (tab strip). */
@@ -31,6 +41,9 @@ export const IpcChannel = {
 
 /** Upper bound for anything typed into the address bar. */
 export const MAX_ADDRESS_INPUT_LENGTH = 2048
+
+/** Upper bound for a place name typed into the weather place search. */
+export const MAX_PLACE_QUERY_LENGTH = 100
 
 /** Upper bound for a tab position sent by the UI (drag and drop). */
 export const MAX_TAB_INDEX = 10_000

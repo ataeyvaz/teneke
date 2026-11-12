@@ -68,11 +68,18 @@ export function isSettingKey(value: unknown): value is SettingKey {
   return typeof value === 'string' && Object.hasOwn(SETTING_SCHEMAS, value)
 }
 
-/** Validates a value for `key`; null when it is not acceptable. */
-export function parseSetting<K extends SettingKey>(key: K, value: unknown): Settings[K] | null {
+/**
+ * Validates a value for `key`. The result says whether it is acceptable
+ * separately from the value, because null itself is a valid value of some
+ * settings (downloadDirectory: "ask every time").
+ */
+export function parseSetting<K extends SettingKey>(
+  key: K,
+  value: unknown
+): { ok: true; value: Settings[K] } | { ok: false } {
   // The map above is checked (`satisfies`) to pair every key with a schema of
   // that key's type, so the result has the key's type.
   const schema: z.ZodType = SETTING_SCHEMAS[key]
   const parsed = schema.safeParse(value)
-  return parsed.success ? (parsed.data as Settings[K]) : null
+  return parsed.success ? { ok: true, value: parsed.data as Settings[K] } : { ok: false }
 }

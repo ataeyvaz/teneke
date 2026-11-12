@@ -1,15 +1,11 @@
 import { join } from 'node:path'
 import { app, BaseWindow, Menu, WebContentsView } from 'electron'
 import { resolveDualSearchTemplates } from './dual-search-config'
-import {
-  BROWSER_UI_HEIGHT,
-  DEFAULT_HOMEPAGE,
-  TITLE_MOTTO,
-  WEATHER_LOCATION
-} from '@shared/constants'
+import { BROWSER_UI_HEIGHT, TITLE_MOTTO } from '@shared/constants'
 import { IpcChannel, type TabList, type TabState } from '@shared/ipc'
 import type { IpcRouter } from '../ipc/IpcRouter'
 import type { SessionManager } from '../sessions/SessionManager'
+import type { SettingsStore } from '../settings/SettingsStore'
 import { TabManager } from '../tabs/TabManager'
 import type { WeatherService } from '../weather/WeatherService'
 import { buildWindowTitle, msUntilNextMinute } from './title-bar'
@@ -36,7 +32,8 @@ export function createMainWindow(
   sessions: SessionManager,
   ipc: IpcRouter,
   ui: UiSource,
-  weather: WeatherService
+  weather: WeatherService,
+  settings: SettingsStore
 ): BaseWindow {
   const win = new BaseWindow({
     width: 1280,
@@ -82,8 +79,9 @@ export function createMainWindow(
       buildWindowTitle({
         motto: TITLE_MOTTO,
         now: new Date(),
-        place: WEATHER_LOCATION.name,
-        weather: weather.current(),
+        place: settings.get().weather.place.name,
+        // "Hava durumunu göster" off: no weather in the title.
+        weather: settings.get().weather.enabled ? weather.current() : null,
         pageTitle
       })
     )
@@ -133,7 +131,8 @@ export function createMainWindow(
   const tabs = new TabManager({
     window: win,
     contentSession: sessions.contentSession,
-    homepage: DEFAULT_HOMEPAGE,
+    homepage: () => settings.get().homepage,
+    isDualSearchEnabled: () => settings.get().dualSearch,
     dualSearchTemplates: resolveDualSearchTemplates(app.isPackaged, process.env),
     onActiveStateChange: sendTabState,
     onTabListChange: sendTabList,
@@ -179,7 +178,7 @@ export function createMainWindow(
   const openHomepage = (): void => {
     if (homepageOpened || win.isDestroyed()) return
     homepageOpened = true
-    tabs.openTab(DEFAULT_HOMEPAGE)
+    tabs.openTab(settings.get().homepage)
   }
   uiView.webContents.once('did-finish-load', () => {
     // The window may have been closed while the UI was still loading.
@@ -196,6 +195,17 @@ export function createMainWindow(
   })
   uiView.webContents.on('render-process-gone', (_event, details) => {
     console.error('[window] UI renderer gone:', details.reason)
+  })
+
+  // A setting changed (in this or another window): tell the UI, refresh what
+  // shows it (dual search switch, weather in the title).
+  const unsubscribeSettings = settings.subscribe((current) => {
+    if (win.isDestroyed()) return
+    if (!uiView.webContents.isDestroyed()) {
+      uiView.webContents.send(IpcChannel.settingsChanged, current)
+    }
+    tabs.refreshList()
+    updateTitle()
   })
   uiView.webContents.loadURL(ui.url).catch((error: unknown) => {
     // The window may already be closed (load aborted); never touch it then.
@@ -221,6 +231,7 @@ export function createMainWindow(
   win.on('closed', () => {
     if (clockTimer !== null) clearTimeout(clockTimer)
     unsubscribeWeather()
+    unsubscribeSettings()
     tabs.destroyAll()
     if (!uiView.webContents.isDestroyed()) uiView.webContents.close()
   })

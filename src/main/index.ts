@@ -1,6 +1,10 @@
 import { join } from 'node:path'
-import { app, BaseWindow, Menu } from 'electron'
-import { DEFAULT_SEARCH_TEMPLATE, UI_ORIGIN } from '@shared/constants'
+import { app, BaseWindow, dialog, Menu } from 'electron'
+import { UI_ORIGIN } from '@shared/constants'
+import { searchTemplateOf } from '@shared/settings'
+import { installDownloadLocation } from './downloads/download-location'
+import { installGoogleAiFilter } from './sessions/google-ai'
+import { searchPlaces } from './weather/geocoding'
 import { SettingsStore } from './settings/SettingsStore'
 import { openDatabase, type Database } from './storage/database'
 import { buildDevCsp } from './app/csp'
@@ -49,6 +53,22 @@ function openUserDatabase(): Database {
     console.error(`[storage] Could not open ${file}; using a temporary database:`, error)
     return openDatabase(':memory:')
   }
+}
+
+/**
+ * "İndirme klasörü" in the settings: the folder is picked in the OS dialog
+ * (the UI never sends a path), then stored like any other setting.
+ */
+async function chooseDownloadDirectory(parent: BaseWindow, settings: SettingsStore): Promise<void> {
+  const current = settings.get().downloadDirectory
+  const result = await dialog.showOpenDialog(parent, {
+    title: 'İndirme klasörünü seç',
+    ...(current === null ? {} : { defaultPath: current }),
+    properties: ['openDirectory', 'createDirectory']
+  })
+  const [folder] = result.filePaths
+  if (result.canceled || folder === undefined) return
+  settings.set('downloadDirectory', folder)
 }
 
 function resolveUiSource(): UiSource {
@@ -100,13 +120,29 @@ if (!app.requestSingleInstanceLock()) {
       if (process.platform !== 'darwin') Menu.setApplicationMenu(null)
       const ui = resolveUiSource()
       prepareUiSession(ui)
-      const ipc = new IpcRouter(ui.origin, DEFAULT_SEARCH_TEMPLATE)
-      ipc.register()
       const db = openUserDatabase()
       const settings = new SettingsStore(db)
       const place = settings.get().weather.place
       const weather = new WeatherService(sessions.servicesSession, place.latitude, place.longitude)
-      weather.start()
+      if (settings.get().weather.enabled) weather.start()
+      settings.subscribe((current, changed) => {
+        if (changed !== 'weather') return
+        weather.setPlace(current.weather.place.latitude, current.weather.place.longitude)
+        if (current.weather.enabled) weather.start()
+        else weather.pause()
+      })
+      // Settings that act on every website request.
+      installGoogleAiFilter(sessions.contentSession, () => settings.get().hideGoogleAi)
+      installDownloadLocation(sessions.contentSession, () => settings.get().downloadDirectory)
+
+      const ipc = new IpcRouter(ui.origin, {
+        searchTemplate: () => searchTemplateOf(settings.get().searchEngine),
+        settings: () => settings.get(),
+        setSetting: (key, value) => settings.set(key, value),
+        chooseDownloadDirectory: (parent) => chooseDownloadDirectory(parent, settings),
+        searchWeatherPlaces: (query) => searchPlaces(sessions.servicesSession, query)
+      })
+      ipc.register()
       app.on('will-quit', () => {
         weather.stop()
         try {
@@ -115,11 +151,13 @@ if (!app.requestSingleInstanceLock()) {
           console.warn('[storage] Closing the database failed:', error)
         }
       })
-      createMainWindow(sessions, ipc, ui, weather)
+      createMainWindow(sessions, ipc, ui, weather, settings)
 
       // macOS: re-create a window when the dock icon is clicked.
       app.on('activate', () => {
-        if (BaseWindow.getAllWindows().length === 0) createMainWindow(sessions, ipc, ui, weather)
+        if (BaseWindow.getAllWindows().length === 0) {
+          createMainWindow(sessions, ipc, ui, weather, settings)
+        }
       })
     })
     .catch((error: unknown) => {

@@ -21,23 +21,47 @@ export class WeatherService {
   private weather: Weather | null = null
   private fetchedAt = 0
   private timer: NodeJS.Timeout | null = null
+  private running = false
+  /** Bumped by every refresh and by stop(): late answers of older ones are dropped. */
+  private generation = 0
   private readonly listeners = new Set<Listener>()
 
   constructor(
     private readonly session: Session,
-    private readonly latitude: number,
-    private readonly longitude: number
+    private latitude: number,
+    private longitude: number
   ) {}
 
-  /** Starts the refresh loop (once). */
-  start(): void {
-    if (this.timer !== null) return
+  /** The user picked another place: forget the old reading and fetch at once. */
+  setPlace(latitude: number, longitude: number): void {
+    if (latitude === this.latitude && longitude === this.longitude) return
+    this.latitude = latitude
+    this.longitude = longitude
+    this.weather = null
+    this.notify()
+    if (!this.running) return
+    if (this.timer !== null) clearTimeout(this.timer)
+    this.timer = null
     void this.refresh()
   }
 
-  stop(): void {
+  /** Starts the refresh loop (once). */
+  start(): void {
+    if (this.running) return
+    this.running = true
+    void this.refresh()
+  }
+
+  /** "Hava durumunu göster" off: no more requests until start() again. */
+  pause(): void {
+    this.running = false
+    this.generation++
     if (this.timer !== null) clearTimeout(this.timer)
     this.timer = null
+  }
+
+  stop(): void {
+    this.pause()
     this.listeners.clear()
   }
 
@@ -56,6 +80,8 @@ export class WeatherService {
   }
 
   private async refresh(): Promise<void> {
+    // A newer refresh (another place was picked) makes this one obsolete.
+    const generation = ++this.generation
     let next = REFRESH_MS
     try {
       const response = await this.session.fetch(weatherRequestUrl(this.latitude, this.longitude), {
@@ -65,12 +91,15 @@ export class WeatherService {
       if (!response.ok) throw new Error(`HTTP ${String(response.status)}`)
       const weather = parseWeatherResponse(await response.json())
       if (!weather) throw new Error('Unexpected response format')
+      if (generation !== this.generation) return
       this.weather = weather
       this.fetchedAt = Date.now()
     } catch (error) {
+      if (generation !== this.generation) return
       console.warn('[weather] Could not update the weather:', error)
       next = RETRY_MS
     }
+    if (!this.running) return
     this.notify()
     this.timer = setTimeout(() => {
       void this.refresh()

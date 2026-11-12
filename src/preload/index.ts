@@ -1,5 +1,6 @@
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
 import { IpcChannel, type TabList, type TabState } from '@shared/ipc'
+import type { Settings, SettingKey, WeatherPlace } from '@shared/settings'
 
 /**
  * Narrow, typed API exposed to the browser UI only (never to websites:
@@ -12,6 +13,11 @@ import { IpcChannel, type TabList, type TabState } from '@shared/ipc'
  */
 function invoke(channel: string, ...args: unknown[]): Promise<void> {
   return ipcRenderer.invoke(channel, ...args).then(() => undefined)
+}
+
+/** For channels whose answer the UI needs (typed by the IPC contract). */
+function request<T>(channel: string, ...args: unknown[]): Promise<T> {
+  return ipcRenderer.invoke(channel, ...args) as Promise<T>
 }
 
 const api = {
@@ -32,6 +38,23 @@ const api = {
   showTabMenu: (id: number): Promise<void> => invoke(IpcChannel.tabMenu, id),
   toggleSplit: (): Promise<void> => invoke(IpcChannel.toggleSplit),
   setDualSearch: (enabled: boolean): Promise<void> => invoke(IpcChannel.setDualSearch, enabled),
+
+  /** Settings panel. Every value is re-validated by the main process. */
+  getSettings: (): Promise<Settings> => request<Settings>(IpcChannel.getSettings),
+  setSetting: <K extends SettingKey>(key: K, value: Settings[K]): Promise<boolean> =>
+    request<boolean>(IpcChannel.setSetting, key, value),
+  chooseDownloadDirectory: (): Promise<void> => invoke(IpcChannel.chooseDownloadDirectory),
+  searchWeatherPlaces: (query: string): Promise<WeatherPlace[]> =>
+    request<WeatherPlace[]>(IpcChannel.searchWeatherPlaces, query),
+  onSettings: (listener: (settings: Settings) => void): (() => void) => {
+    const handler = (_event: IpcRendererEvent, settings: Settings): void => {
+      listener(settings)
+    }
+    ipcRenderer.on(IpcChannel.settingsChanged, handler)
+    return () => {
+      ipcRenderer.removeListener(IpcChannel.settingsChanged, handler)
+    }
+  },
 
   /** Subscribe to tab strip updates (all tabs, in order). */
   onTabList: (listener: (list: TabList) => void): (() => void) => {
