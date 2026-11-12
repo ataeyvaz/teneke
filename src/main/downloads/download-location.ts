@@ -1,21 +1,25 @@
-import { existsSync, statSync } from 'node:fs'
+import { statSync } from 'node:fs'
 import { basename, extname, join } from 'node:path'
-import type { Session } from 'electron'
 
 /**
- * Saves downloads straight into the folder chosen in the settings (when one
- * is set; otherwise Chromium asks with its own save dialog, as before).
- * The file name comes from the website, so it is cleaned first: no folders,
- * no characters Windows forbids, no reserved device names, and an existing
- * file is never overwritten ("x (1).pdf").
+ * Download file names come from the website, so they are cleaned first: no
+ * folders, no characters Windows forbids, no reserved device names, and an
+ * existing file is never overwritten ("x (1).pdf"). Used by DownloadManager.
  */
 
 const FORBIDDEN = /[<>:"/\\|?*\p{Cc}]/gu
+// Invisible format characters: a right-to-left override makes "fdp.exe" look
+// like "exe.pdf"; zero-width ones can hide inside the extension.
+const INVISIBLE = /\p{Cf}/gu
 const RESERVED = /^(?:con|prn|aux|nul|com\d|lpt\d)(?:\..*)?$/i
 const MAX_NAME_LENGTH = 200
 
 export function safeFileName(raw: string): string {
-  let name = basename(raw.replace(/\\/g, '/')).replace(FORBIDDEN, '_')
+  let name = basename(raw.replace(/\\/g, '/'))
+    .replace(INVISIBLE, '')
+    .replace(FORBIDDEN, '_')
+    // Long runs of spaces could push ".exe" out of sight in the question.
+    .replace(/\s+/gu, ' ')
   // Windows drops trailing dots and spaces; leading dots make hidden files.
   name = name.replace(/^[.\s]+/, '').replace(/[.\s]+$/, '')
   if (RESERVED.test(name)) name = `_${name}`
@@ -37,25 +41,10 @@ export function uniquePath(dir: string, name: string, exists: (path: string) => 
   return candidate
 }
 
-function isFolder(path: string): boolean {
+export function isFolder(path: string): boolean {
   try {
     return statSync(path).isDirectory()
   } catch {
     return false
   }
-}
-
-export function installDownloadLocation(
-  ses: Session,
-  downloadDirectory: () => string | null
-): void {
-  ses.on('will-download', (_event, item) => {
-    const dir = downloadDirectory()
-    if (dir === null) return // Chromium's save dialog asks the user
-    if (!isFolder(dir)) {
-      console.warn('[downloads] Download folder is missing; asking instead:', dir)
-      return
-    }
-    item.setSavePath(uniquePath(dir, safeFileName(item.getFilename()), existsSync))
-  })
 }

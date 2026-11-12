@@ -2,7 +2,8 @@ import { join } from 'node:path'
 import { app, BaseWindow, dialog, Menu } from 'electron'
 import { UI_ORIGIN } from '@shared/constants'
 import { searchTemplateOf } from '@shared/settings'
-import { installDownloadLocation } from './downloads/download-location'
+import { chooseSavePath, confirmKeepDangerous } from './downloads/download-dialogs'
+import { DownloadManager } from './downloads/DownloadManager'
 import { installGoogleAiFilter } from './sessions/google-ai'
 import { searchPlaces } from './weather/geocoding'
 import { SettingsStore } from './settings/SettingsStore'
@@ -133,7 +134,14 @@ if (!app.requestSingleInstanceLock()) {
       })
       // Settings that act on every website request.
       installGoogleAiFilter(sessions.contentSession, () => settings.get().hideGoogleAi)
-      installDownloadLocation(sessions.contentSession, () => settings.get().downloadDirectory)
+      const downloads = new DownloadManager({
+        session: sessions.contentSession,
+        pendingDirectory: join(app.getPath('userData'), 'Pending Downloads'),
+        downloadDirectory: () => settings.get().downloadDirectory,
+        confirmKeep: confirmKeepDangerous,
+        chooseSavePath
+      })
+      downloads.install()
 
       const ipc = new IpcRouter(ui.origin, {
         searchTemplate: () => searchTemplateOf(settings.get().searchEngine),
@@ -145,6 +153,7 @@ if (!app.requestSingleInstanceLock()) {
       ipc.register()
       app.on('will-quit', () => {
         weather.stop()
+        downloads.dispose()
         try {
           db.close()
         } catch (error) {

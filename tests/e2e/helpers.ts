@@ -87,6 +87,15 @@ export async function startTestSite(): Promise<TestSite> {
       res.end('teneke e2e download')
       return
     }
+    // A "program" (dangerous type): must wait for the user's Keep / Delete.
+    if (req.url === '/setup.exe') {
+      res.writeHead(200, {
+        'Content-Type': 'application/octet-stream',
+        'Content-Disposition': 'attachment; filename="setup.exe"'
+      })
+      res.end('teneke e2e program')
+      return
+    }
     const page = PAGES[(req.url ?? '/').split('?')[0] ?? '/']
     if (!page) {
       res.writeHead(404).end('not found')

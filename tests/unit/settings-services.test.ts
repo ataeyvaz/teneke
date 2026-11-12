@@ -82,7 +82,12 @@ describe('download file names', () => {
     ['CON', '_CON'],
     ['nul.txt', '_nul.txt'],
     ['  .gizli. ', 'gizli'],
-    ['', 'indirme']
+    ['', 'indirme'],
+    // Right-to-left override: would look like "faturaexe.pdf" on screen.
+    ['fatura‮fdp.exe', 'faturafdp.exe'],
+    ['set​up.e​xe', 'setup.exe'],
+    ['rapor.pdf' + ' '.repeat(80) + '.exe', 'rapor.pdf .exe'],
+    ['a 　b.txt', 'a b.txt']
   ])('cleans %j to %j', (raw, expected) => {
     expect(safeFileName(raw)).toBe(expected)
   })
