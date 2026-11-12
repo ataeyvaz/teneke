@@ -1,6 +1,11 @@
 import { isAbsolute } from 'node:path'
 import { z } from 'zod'
-import { SEARCH_ENGINES, type Settings, type SettingKey } from '@shared/settings'
+import {
+  SEARCH_ENGINES,
+  SECURE_DNS_PROVIDERS,
+  type Settings,
+  type SettingKey
+} from '@shared/settings'
 import { classifyWebNavigation } from '../app/url-policy'
 
 /**
@@ -55,13 +60,20 @@ const weather = z.object({
   })
 })
 
+const secureDns = z.enum([
+  'automatic',
+  'off',
+  ...SECURE_DNS_PROVIDERS.map((provider) => provider.id)
+] as [Settings['secureDns'], ...Settings['secureDns'][]])
+
 export const SETTING_SCHEMAS = {
   searchEngine,
   homepage,
   downloadDirectory,
   weather,
   dualSearch: z.boolean(),
-  hideGoogleAi: z.boolean()
+  hideGoogleAi: z.boolean(),
+  secureDns
 } satisfies { [K in SettingKey]: z.ZodType<Settings[K]> }
 
 export function isSettingKey(value: unknown): value is SettingKey {

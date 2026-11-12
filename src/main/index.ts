@@ -5,6 +5,7 @@ import { searchTemplateOf } from '@shared/settings'
 import { chooseSavePath, confirmKeepDangerous } from './downloads/download-dialogs'
 import { DownloadManager } from './downloads/DownloadManager'
 import { installGoogleAiFilter } from './sessions/google-ai'
+import { hostResolverOptions, secureDnsTestTemplate } from './sessions/secure-dns'
 import { searchPlaces } from './weather/geocoding'
 import { SettingsStore } from './settings/SettingsStore'
 import { openDatabase, type Database } from './storage/database'
@@ -131,6 +132,19 @@ if (!app.requestSingleInstanceLock()) {
         weather.setPlace(current.weather.place.latitude, current.weather.place.longitude)
         if (current.weather.enabled) weather.start()
         else weather.pause()
+      })
+      // Encrypted DNS: applied now and whenever the setting changes.
+      const dohTestTemplate = secureDnsTestTemplate(app.isPackaged, process.env)
+      const applySecureDns = (): void => {
+        try {
+          app.configureHostResolver(hostResolverOptions(settings.get().secureDns, dohTestTemplate))
+        } catch (error) {
+          console.error('[dns] Could not apply the encrypted DNS setting:', error)
+        }
+      }
+      applySecureDns()
+      settings.subscribe((_current, changed) => {
+        if (changed === 'secureDns') applySecureDns()
       })
       // Settings that act on every website request.
       installGoogleAiFilter(sessions.contentSession, () => settings.get().hideGoogleAi)

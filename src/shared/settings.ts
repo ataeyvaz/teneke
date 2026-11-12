@@ -13,6 +13,28 @@ export const SEARCH_ENGINES = [
 
 export type SearchEngineId = (typeof SEARCH_ENGINES)[number]['id']
 
+/** Encrypted DNS (DNS-over-HTTPS) providers the user can pick. */
+export const SECURE_DNS_PROVIDERS = [
+  {
+    id: 'cloudflare',
+    name: 'Cloudflare (1.1.1.1)',
+    template: 'https://cloudflare-dns.com/dns-query'
+  },
+  {
+    id: 'quad9',
+    name: 'Quad9 (zararlı siteleri de engeller)',
+    template: 'https://dns.quad9.net/dns-query'
+  },
+  { id: 'google', name: 'Google (8.8.8.8)', template: 'https://dns.google/dns-query' }
+] as const
+
+/**
+ * automatic: encrypted when the computer's DNS provider supports it, plain
+ * otherwise (Chromium's default). A provider: only that provider, always
+ * encrypted. off: plain DNS.
+ */
+export type SecureDnsChoice = 'automatic' | 'off' | (typeof SECURE_DNS_PROVIDERS)[number]['id']
+
 /** A place for the title bar weather (chosen by the user from a search). */
 export interface WeatherPlace {
   /** Shown in the title bar, e.g. "İstanbul" or "Kadıköy, İstanbul". */
@@ -33,6 +55,8 @@ export interface Settings {
   dualSearch: boolean
   /** Open every Google search in its plain "Web" view, without AI Overview / AI Mode. */
   hideGoogleAi: boolean
+  /** Encrypted DNS (DNS-over-HTTPS). */
+  secureDns: SecureDnsChoice
 }
 
 export type SettingKey = keyof Settings
@@ -47,7 +71,8 @@ export const DEFAULT_SETTINGS: Settings = {
   },
   dualSearch: false,
   // The owner asked for Google without AI answers (2026-11-12).
-  hideGoogleAi: true
+  hideGoogleAi: true,
+  secureDns: 'automatic'
 }
 
 /** Search URL template of an engine ("%s" is the encoded query). */

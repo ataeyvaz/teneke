@@ -1,6 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { MAX_PLACE_QUERY_LENGTH } from '@shared/ipc'
-import { SEARCH_ENGINES, type Settings, type WeatherPlace } from '@shared/settings'
+import {
+  SEARCH_ENGINES,
+  SECURE_DNS_PROVIDERS,
+  type SecureDnsChoice,
+  type Settings,
+  type WeatherPlace
+} from '@shared/settings'
 import { run } from '../lib/ipc'
 
 interface SettingsPanelProps {
@@ -147,10 +153,56 @@ export function SettingsPanel({ settings, onClose }: SettingsPanelProps): React.
             />
           </div>
         </Section>
+
+        <Section
+          title="Güvenli DNS"
+          description="Ziyaret ettiğin sitelerin adları şifreli sorulur; internet sağlayıcın ya da aynı ağdaki biri bunları göremez ve değiştiremez."
+        >
+          <div role="radiogroup" aria-label="Güvenli DNS" className="grid gap-2">
+            {SECURE_DNS_CHOICES.map((choice) => (
+              <label
+                key={choice.id}
+                className="flex cursor-pointer items-start gap-2 rounded-lg bg-neutral-800 px-3 py-2 hover:bg-neutral-700"
+              >
+                <input
+                  type="radio"
+                  name="secureDns"
+                  className="mt-1"
+                  checked={settings.secureDns === choice.id}
+                  onChange={() => {
+                    run('setSetting', window.teneke.setSetting('secureDns', choice.id))
+                  }}
+                />
+                <span>
+                  {choice.name}
+                  <span className="block text-xs text-neutral-400">{choice.hint}</span>
+                </span>
+              </label>
+            ))}
+          </div>
+        </Section>
       </div>
     </div>
   )
 }
+
+const SECURE_DNS_CHOICES: { id: SecureDnsChoice; name: string; hint: string }[] = [
+  {
+    id: 'automatic',
+    name: 'Otomatik (önerilen)',
+    hint: 'Bilgisayarının DNS sağlayıcısı destekliyorsa şifreli, desteklemiyorsa normal DNS kullanılır.'
+  },
+  ...SECURE_DNS_PROVIDERS.map((provider) => ({
+    id: provider.id,
+    name: provider.name,
+    hint: 'Her zaman şifreli, yalnızca bu sağlayıcı. Sağlayıcıya ulaşılamazsa siteler açılmaz.'
+  })),
+  {
+    id: 'off',
+    name: 'Kapalı',
+    hint: 'Normal, şifresiz DNS. Yalnızca şirket ağı gibi özel durumlarda gerekir.'
+  }
+]
 
 function Section({
   title,

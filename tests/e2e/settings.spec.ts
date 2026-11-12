@@ -176,3 +176,36 @@ test('weather place search answers with a list (empty offline)', async () => {
   )
   expect(rejected).toBe('rejected')
 })
+
+test('encrypted DNS: picking a provider makes every name lookup go through it', async () => {
+  // The test provider sits on port 9, which Chromium refuses to connect to:
+  // ERR_UNSAFE_PORT can only come from an attempt to use the provider, so it
+  // proves lookups go through it (and do not fall back to plain DNS).
+  await app.close()
+  app = await launchApp({ env: { TENEKE_E2E_DOH_TEMPLATE: 'https://127.0.0.1:9/dns-query' } })
+  ui = await uiPage(app)
+  const lookup = (): Promise<string> =>
+    app.evaluate(async ({ webContents }) => {
+      const tab = webContents.getAllWebContents().find((w) => !w.getURL().startsWith('app://'))
+      if (!tab) return 'no tab'
+      try {
+        await tab.session.resolveHost('teneke-e2e-dns-check.com', { cacheUsage: 'disallowed' })
+        return 'resolved'
+      } catch (error) {
+        return String(error)
+      }
+    })
+
+  // Default (automatic): the test provider is not used.
+  expect(await lookup()).not.toMatch(/ERR_UNSAFE_PORT/)
+  expect(await ui.evaluate(() => window.teneke.setSetting('secureDns', 'cloudflare'))).toBe(true)
+  await expect.poll(lookup).toMatch(/ERR_UNSAFE_PORT/)
+
+  // The panel shows the choice.
+  await ui.getByRole('button', { name: 'Ayarlar' }).click()
+  await expect(ui.getByRole('radio', { name: /Cloudflare/ })).toBeChecked()
+  await ui.getByRole('radio', { name: /Otomatik/ }).check()
+  await expect
+    .poll(() => ui.evaluate(() => window.teneke.getSettings().then((s) => s.secureDns)))
+    .toBe('automatic')
+})
