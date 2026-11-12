@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
-import { IpcChannel, type TabState } from '@shared/ipc'
+import { IpcChannel, type TabList, type TabState } from '@shared/ipc'
 
 /**
  * Narrow, typed API exposed to the browser UI only (never to websites:
@@ -23,6 +23,23 @@ const api = {
   forward: (): Promise<void> => invoke(IpcChannel.forward),
   reload: (): Promise<void> => invoke(IpcChannel.reload),
   stop: (): Promise<void> => invoke(IpcChannel.stop),
+
+  newTab: (): Promise<void> => invoke(IpcChannel.newTab),
+  closeTab: (id: number): Promise<void> => invoke(IpcChannel.closeTab, id),
+  activateTab: (id: number): Promise<void> => invoke(IpcChannel.activateTab, id),
+  moveTab: (id: number, toIndex: number): Promise<void> => invoke(IpcChannel.moveTab, id, toIndex),
+  reopenClosedTab: (): Promise<void> => invoke(IpcChannel.reopenClosedTab),
+
+  /** Subscribe to tab strip updates (all tabs, in order). */
+  onTabList: (listener: (list: TabList) => void): (() => void) => {
+    const handler = (_event: IpcRendererEvent, list: TabList): void => {
+      listener(list)
+    }
+    ipcRenderer.on(IpcChannel.tabList, handler)
+    return () => {
+      ipcRenderer.removeListener(IpcChannel.tabList, handler)
+    }
+  },
 
   /** Subscribe to "focus the address bar" requests (keyboard shortcuts). */
   onFocusAddress: (listener: () => void): (() => void) => {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { MAX_ADDRESS_INPUT_LENGTH } from '../../src/shared/ipc'
-import { navigateArgs, noArgs } from '../../src/main/ipc/schemas'
+import { MAX_ADDRESS_INPUT_LENGTH, MAX_TAB_INDEX } from '../../src/shared/ipc'
+import { moveTabArgs, navigateArgs, noArgs, tabIdArgs } from '../../src/main/ipc/schemas'
 import { isTrustedSender, type SenderInfo } from '../../src/main/ipc/sender'
 
 const UI_ORIGIN = 'app://ui'
@@ -75,5 +75,33 @@ describe('IPC argument schemas', () => {
   it('accepts no-argument calls and rejects extra arguments', () => {
     expect(noArgs.safeParse([]).success).toBe(true)
     expect(noArgs.safeParse(['unexpected']).success).toBe(false)
+  })
+
+  it('accepts a tab id', () => {
+    expect(tabIdArgs.safeParse([1]).success).toBe(true)
+    expect(tabIdArgs.safeParse([123456]).success).toBe(true)
+  })
+
+  it.each([
+    ['no arguments', []],
+    ['zero', [0]],
+    ['a negative id', [-1]],
+    ['a fraction', [1.5]],
+    ['a string', ['1']],
+    ['NaN', [Number.NaN]],
+    ['Infinity', [Number.POSITIVE_INFINITY]],
+    ['an unsafe integer', [Number.MAX_SAFE_INTEGER + 1]],
+    ['too many arguments', [1, 2]]
+  ])('rejects a tab id that is %s', (_label, args) => {
+    expect(tabIdArgs.safeParse(args).success).toBe(false)
+  })
+
+  it('accepts a tab move and rejects bad positions', () => {
+    expect(moveTabArgs.safeParse([3, 0]).success).toBe(true)
+    expect(moveTabArgs.safeParse([3, MAX_TAB_INDEX]).success).toBe(true)
+    expect(moveTabArgs.safeParse([3, -1]).success).toBe(false)
+    expect(moveTabArgs.safeParse([3, MAX_TAB_INDEX + 1]).success).toBe(false)
+    expect(moveTabArgs.safeParse([3, 1.5]).success).toBe(false)
+    expect(moveTabArgs.safeParse([3]).success).toBe(false)
   })
 })

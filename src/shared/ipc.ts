@@ -10,13 +10,40 @@ export const IpcChannel = {
   forward: 'nav:forward',
   reload: 'nav:reload',
   stop: 'nav:stop',
+  newTab: 'tab:new',
+  closeTab: 'tab:close',
+  activateTab: 'tab:activate',
+  moveTab: 'tab:move',
+  reopenClosedTab: 'tab:reopen-closed',
+  /** main -> UI: state of the active tab. */
   tabState: 'tab:state',
+  /** main -> UI: every tab of the window, in order (tab strip). */
+  tabList: 'tab:list',
   /** main -> UI: focus and select the address bar (Ctrl+L, F6, Alt+D). */
   focusAddress: 'ui:focus-address'
 } as const
 
 /** Upper bound for anything typed into the address bar. */
 export const MAX_ADDRESS_INPUT_LENGTH = 2048
+
+/** Upper bound for a tab position sent by the UI (drag and drop). */
+export const MAX_TAB_INDEX = 10_000
+
+/** One entry of the tab strip. */
+export interface TabSummary {
+  id: number
+  url: string
+  title: string
+  isLoading: boolean
+  /** The main page failed to load (shown with an error mark). */
+  hasError: boolean
+}
+
+/** All tabs of a window, pushed from main to the UI on every change. */
+export interface TabList {
+  tabs: TabSummary[]
+  activeId: number | null
+}
 
 /** Why the main page of a tab failed to load (Chromium net error). */
 export interface TabLoadError {

@@ -1,7 +1,7 @@
 import { join } from 'node:path'
 import { BaseWindow, Menu, WebContentsView } from 'electron'
 import { DEFAULT_HOMEPAGE, TOOLBAR_HEIGHT } from '@shared/constants'
-import { IpcChannel, type TabState } from '@shared/ipc'
+import { IpcChannel, type TabList, type TabState } from '@shared/ipc'
 import type { IpcRouter } from '../ipc/IpcRouter'
 import type { SessionManager } from '../sessions/SessionManager'
 import { TabManager } from '../tabs/TabManager'
@@ -87,17 +87,27 @@ export function createMainWindow(
     uiView.webContents.send(IpcChannel.focusAddress)
   }
 
-  const tabs = new TabManager(
-    win,
-    sessions.contentSession,
-    sendTabState,
-    setHtmlFullscreen,
-    () => {
+  const sendTabList = (list: TabList): void => {
+    if (win.isDestroyed() || uiView.webContents.isDestroyed()) return
+    uiView.webContents.send(IpcChannel.tabList, list)
+  }
+
+  const tabs = new TabManager({
+    window: win,
+    contentSession: sessions.contentSession,
+    homepage: DEFAULT_HOMEPAGE,
+    onActiveStateChange: sendTabState,
+    onTabListChange: sendTabList,
+    onHtmlFullscreenChange: setHtmlFullscreen,
+    onErrorPageChange: () => {
       layout()
     },
-    focusAddress,
-    (url) => sessions.userAgentFor(url)
-  )
+    onFocusAddress: focusAddress,
+    onLastTabClosed: () => {
+      if (!win.isDestroyed()) win.close()
+    },
+    userAgentFor: (url) => sessions.userAgentFor(url)
+  })
   attachShortcuts(uiView.webContents, (action) => {
     tabs.runShortcut(action)
   })
@@ -143,6 +153,7 @@ export function createMainWindow(
     if (win.isDestroyed()) return
     const state = tabs.activeState()
     if (state) sendTabState(state)
+    sendTabList(tabs.tabList())
   })
   uiView.webContents.on('render-process-gone', (_event, details) => {
     console.error('[window] UI renderer gone:', details.reason)

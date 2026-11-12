@@ -2,7 +2,7 @@ import { ipcMain, type IpcMainInvokeEvent, type WebContents } from 'electron'
 import type { z } from 'zod'
 import { IpcChannel } from '@shared/ipc'
 import { resolveAddressInput } from '../app/url-policy'
-import { navigateArgs, noArgs } from './schemas'
+import { moveTabArgs, navigateArgs, noArgs, tabIdArgs } from './schemas'
 import { isTrustedSender } from './sender'
 
 /** What a UI view can control. Implemented by TabManager. */
@@ -12,6 +12,12 @@ export interface NavigationTarget {
   goForward(): void
   reload(): void
   stop(): void
+  newTab(): void
+  /** The tab methods return false for ids that are not (or no longer) open. */
+  closeTab(id: number): boolean
+  activateTab(id: number): boolean
+  moveTab(id: number, toIndex: number): boolean
+  reopenClosedTab(): void
 }
 
 /**
@@ -45,6 +51,23 @@ export class IpcRouter {
     })
     this.handle(IpcChannel.stop, noArgs, (target) => {
       target.stop()
+    })
+    this.handle(IpcChannel.newTab, noArgs, (target) => {
+      target.newTab()
+    })
+    this.handle(IpcChannel.reopenClosedTab, noArgs, (target) => {
+      target.reopenClosedTab()
+    })
+    // An unknown tab id is not an attack by itself (the UI may click a tab
+    // that just closed), so it is logged and ignored rather than thrown.
+    this.handle(IpcChannel.closeTab, tabIdArgs, (target, [id]) => {
+      if (!target.closeTab(id)) warnUnknownTab(IpcChannel.closeTab, id)
+    })
+    this.handle(IpcChannel.activateTab, tabIdArgs, (target, [id]) => {
+      if (!target.activateTab(id)) warnUnknownTab(IpcChannel.activateTab, id)
+    })
+    this.handle(IpcChannel.moveTab, moveTabArgs, (target, [id, toIndex]) => {
+      if (!target.moveTab(id, toIndex)) warnUnknownTab(IpcChannel.moveTab, id)
     })
   }
 
@@ -90,6 +113,10 @@ export class IpcRouter {
     )
     return trusted ? (this.targets.get(event.sender.id) ?? null) : null
   }
+}
+
+function warnUnknownTab(channel: string, id: number): void {
+  console.warn(`[ipc] "${channel}" for unknown tab ${String(id)} ignored`)
 }
 
 function senderDescription(event: IpcMainInvokeEvent): string {
