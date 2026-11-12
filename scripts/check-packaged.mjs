@@ -7,8 +7,9 @@
 // fuse is off by design), so we connect over the Chromium debugging protocol.
 
 import { spawn } from 'node:child_process'
-import { existsSync } from 'node:fs'
+import { existsSync, mkdtempSync, rmSync } from 'node:fs'
 import { createServer } from 'node:net'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import asar from '@electron/asar'
 import { FuseState, FuseV1Options, getCurrentFuseWire } from '@electron/fuses'
@@ -101,9 +102,16 @@ async function main() {
 
   console.log('Runtime')
   const port = await freePort()
+  // Throw-away profile: the check never touches the owner's real browsing data.
+  const profile = mkdtempSync(join(tmpdir(), 'teneke-packaged-'))
   const child = spawn(
     EXE,
-    [`--remote-debugging-port=${port}`, '-e', 'process.stdout.write("RUN_AS_NODE_ACTIVE")'],
+    [
+      `--remote-debugging-port=${port}`,
+      `--user-data-dir=${profile}`,
+      '-e',
+      'process.stdout.write("RUN_AS_NODE_ACTIVE")'
+    ],
     {
       env: {
         ...process.env,
@@ -134,12 +142,30 @@ async function main() {
       urls.some((u) => u.startsWith('http')),
       `a web content view exists (${urls.filter((u) => u.startsWith('http')).join(', ') || 'none'})`
     )
+    // Built-in SQLite (node:sqlite) works in the packaged, fused app.
+    check(existsSync(join(profile, 'teneke.db')), 'settings database created in the profile')
+    check(!output.includes('[storage] Could not open'), 'database opened without falling back')
+    const ui = browser
+      .contexts()
+      .flatMap((c) => c.pages())
+      .find((p) => p.url() === 'app://ui/index.html')
+    const engine = await ui
+      // Runs inside the browser UI page (globalThis is its window).
+      ?.evaluate(() => globalThis.teneke.getSettings().then((s) => s.searchEngine))
+      .catch(() => null)
+    check(engine === 'duckduckgo', `settings readable through the UI API (${String(engine)})`)
     const cdp = await browser.newBrowserCDPSession()
     await cdp.send('Browser.close').catch(() => {})
     const exited = await waitForExit(child, 10_000)
     check(exited, 'app exits cleanly')
   } finally {
     if (child.exitCode === null) child.kill()
+    await waitForExit(child, 5_000)
+    try {
+      rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
+    } catch (error) {
+      console.warn(`Could not remove test profile ${profile}:`, error)
+    }
   }
 
   console.log(failures === 0 ? '\nPackaged app OK' : `\n${failures} check(s) FAILED`)
