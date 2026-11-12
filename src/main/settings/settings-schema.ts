@@ -1,0 +1,78 @@
+import { isAbsolute } from 'node:path'
+import { z } from 'zod'
+import { SEARCH_ENGINES, type Settings, type SettingKey } from '@shared/settings'
+import { classifyWebNavigation } from '../app/url-policy'
+
+/**
+ * One schema per setting. Used both when reading the database (a damaged or
+ * outdated value falls back to the default) and when the UI changes a
+ * setting over IPC (anything else is rejected).
+ */
+
+const noControlChars = (value: string): boolean => !/\p{Cc}/u.test(value)
+
+const searchEngine = z.enum(
+  SEARCH_ENGINES.map((engine) => engine.id) as [
+    Settings['searchEngine'],
+    ...Settings['searchEngine'][]
+  ]
+)
+
+/** A plain http(s) address a tab may load. */
+const homepage = z
+  .string()
+  .max(2048)
+  .refine(noControlChars)
+  .refine((value) => {
+    try {
+      const url = new URL(value)
+      return (
+        (url.protocol === 'https:' || url.protocol === 'http:') &&
+        url.username === '' &&
+        url.password === '' &&
+        classifyWebNavigation(url.href) === 'allow'
+      )
+    } catch {
+      return false
+    }
+  }, 'Must be an http(s) address')
+
+/** An absolute folder path (only ever chosen in the OS folder dialog). */
+const downloadDirectory = z
+  .string()
+  .min(1)
+  .max(1024)
+  .refine(noControlChars)
+  .refine((value) => isAbsolute(value), 'Must be an absolute path')
+  .nullable()
+
+const weather = z.object({
+  enabled: z.boolean(),
+  place: z.object({
+    name: z.string().trim().min(1).max(100).refine(noControlChars),
+    latitude: z.number().min(-90).max(90),
+    longitude: z.number().min(-180).max(180)
+  })
+})
+
+export const SETTING_SCHEMAS = {
+  searchEngine,
+  homepage,
+  downloadDirectory,
+  weather,
+  dualSearch: z.boolean(),
+  hideGoogleAi: z.boolean()
+} satisfies { [K in SettingKey]: z.ZodType<Settings[K]> }
+
+export function isSettingKey(value: unknown): value is SettingKey {
+  return typeof value === 'string' && Object.hasOwn(SETTING_SCHEMAS, value)
+}
+
+/** Validates a value for `key`; null when it is not acceptable. */
+export function parseSetting<K extends SettingKey>(key: K, value: unknown): Settings[K] | null {
+  // The map above is checked (`satisfies`) to pair every key with a schema of
+  // that key's type, so the result has the key's type.
+  const schema: z.ZodType = SETTING_SCHEMAS[key]
+  const parsed = schema.safeParse(value)
+  return parsed.success ? (parsed.data as Settings[K]) : null
+}

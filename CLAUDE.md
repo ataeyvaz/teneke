@@ -25,7 +25,7 @@ Windows için güvenli, uyumlu ve hızlı bir masaüstü web tarayıcısı. İle
 
 - Electron (en güncel kararlı sürüm) + TypeScript (`strict: true`)
 - electron-vite (derleme), React + Tailwind CSS (arayüz)
-- SQLite / better-sqlite3 (geçmiş, yer imleri, ayarlar — sadece main process'te)
+- SQLite — Electron'a yerleşik `node:sqlite` (geçmiş, yer imleri, ayarlar — sadece main process'te; yalnızca `src/main/storage/database.ts` üzerinden). Kullanıcı kararı 2026-11-12: yeni paket/derlenmiş modül yok; Node "deneysel" dediği için API değişirse yalnızca o dosya değişir (yedek seçenek: better-sqlite3)
 - @ghostery/adblocker-electron (reklam ve izleyici engelleme)
 - electron-builder + electron-updater (Windows NSIS kurulum dosyası, otomatik güncelleme)
 - Vitest (birim test), Playwright (Electron uçtan uca test)

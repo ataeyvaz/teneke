@@ -1,6 +1,8 @@
 import { join } from 'node:path'
 import { app, BaseWindow, Menu } from 'electron'
-import { DEFAULT_SEARCH_TEMPLATE, UI_ORIGIN, WEATHER_LOCATION } from '@shared/constants'
+import { DEFAULT_SEARCH_TEMPLATE, UI_ORIGIN } from '@shared/constants'
+import { SettingsStore } from './settings/SettingsStore'
+import { openDatabase, type Database } from './storage/database'
 import { buildDevCsp } from './app/csp'
 import { registerAppProtocol, registerAppSchemePrivileges } from './app/protocol'
 import { createMainWindow, type UiSource } from './app/window'
@@ -33,6 +35,21 @@ app.on('certificate-error', (_event, _contents, url, error) => {
 })
 
 const sessions = new SessionManager(new PermissionManager())
+
+/**
+ * The user's database in the profile folder. If it cannot be opened (damaged,
+ * locked), the browser still starts with a temporary in-memory one: settings
+ * then fall back to their defaults for this run, and the problem is logged.
+ */
+function openUserDatabase(): Database {
+  const file = join(app.getPath('userData'), 'teneke.db')
+  try {
+    return openDatabase(file)
+  } catch (error) {
+    console.error(`[storage] Could not open ${file}; using a temporary database:`, error)
+    return openDatabase(':memory:')
+  }
+}
 
 function resolveUiSource(): UiSource {
   const devServerUrl = process.env['ELECTRON_RENDERER_URL']
@@ -85,14 +102,18 @@ if (!app.requestSingleInstanceLock()) {
       prepareUiSession(ui)
       const ipc = new IpcRouter(ui.origin, DEFAULT_SEARCH_TEMPLATE)
       ipc.register()
-      const weather = new WeatherService(
-        sessions.servicesSession,
-        WEATHER_LOCATION.latitude,
-        WEATHER_LOCATION.longitude
-      )
+      const db = openUserDatabase()
+      const settings = new SettingsStore(db)
+      const place = settings.get().weather.place
+      const weather = new WeatherService(sessions.servicesSession, place.latitude, place.longitude)
       weather.start()
       app.on('will-quit', () => {
         weather.stop()
+        try {
+          db.close()
+        } catch (error) {
+          console.warn('[storage] Closing the database failed:', error)
+        }
       })
       createMainWindow(sessions, ipc, ui, weather)
 

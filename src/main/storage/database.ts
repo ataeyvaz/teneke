@@ -1,0 +1,56 @@
+import { DatabaseSync } from 'node:sqlite'
+
+/**
+ * The only place that talks to SQLite. Uses Electron's built-in `node:sqlite`
+ * (owner decision 2026-11-12: no extra package, no native module). Node still
+ * labels it "experimental": if its API changes, only this file changes (the
+ * fallback is the better-sqlite3 package, whose API is very similar).
+ */
+export type Database = DatabaseSync
+
+/**
+ * Schema changes, applied in order exactly once (tracked in PRAGMA
+ * user_version). Never edit a shipped entry; append a new one.
+ */
+const MIGRATIONS: readonly string[] = [
+  // 1: settings as key -> JSON value
+  `CREATE TABLE settings (
+     key   TEXT PRIMARY KEY,
+     value TEXT NOT NULL
+   ) STRICT`
+]
+
+/** Opens (or creates) the database file and brings its schema up to date. */
+export function openDatabase(file: string): Database {
+  const db = new DatabaseSync(file)
+  // WAL: readers never block the writer and a crash cannot corrupt the file.
+  db.exec('PRAGMA journal_mode = WAL')
+  db.exec('PRAGMA foreign_keys = ON')
+  migrate(db)
+  return db
+}
+
+export function schemaVersion(db: Database): number {
+  const row = db.prepare('PRAGMA user_version').get() as { user_version?: unknown } | undefined
+  return typeof row?.user_version === 'number' ? row.user_version : 0
+}
+
+function migrate(db: Database): void {
+  const current = schemaVersion(db)
+  if (current > MIGRATIONS.length) {
+    // Written by a newer Teneke: keep the data, do not touch the schema.
+    console.warn(`[storage] Database schema ${String(current)} is newer than this version`)
+    return
+  }
+  for (let index = current; index < MIGRATIONS.length; index++) {
+    db.exec('BEGIN')
+    try {
+      db.exec(MIGRATIONS[index] ?? '')
+      db.exec(`PRAGMA user_version = ${String(index + 1)}`)
+      db.exec('COMMIT')
+    } catch (error) {
+      db.exec('ROLLBACK')
+      throw error
+    }
+  }
+}

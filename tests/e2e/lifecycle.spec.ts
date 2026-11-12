@@ -1,3 +1,5 @@
+import { existsSync } from 'node:fs'
+import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import { contentPage, launchApp, startTestSite, tabUrl, typeAddress, uiPage } from './helpers'
 
@@ -21,6 +23,19 @@ test('closing the window quits the app without errors', async () => {
   await exited
 
   expect(errors).toEqual([])
+})
+
+// The settings database lives in the profile folder (and is not silently
+// replaced by the temporary in-memory fallback).
+test('creates the user database in the profile folder', async () => {
+  const app = await launchApp()
+  try {
+    await uiPage(app)
+    const userData = await app.evaluate(({ app: electronApp }) => electronApp.getPath('userData'))
+    await expect.poll(() => existsSync(join(userData, 'teneke.db'))).toBe(true)
+  } finally {
+    await app.close()
+  }
 })
 
 // A site with "unsaved changes" (beforeunload) must not silently block closing:
