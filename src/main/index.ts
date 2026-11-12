@@ -1,7 +1,15 @@
+import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { app, BaseWindow, dialog, Menu, shell } from 'electron'
 import { UI_ORIGIN } from '@shared/constants'
 import { searchTemplateOf } from '@shared/settings'
+import {
+  AdBlocker,
+  FILTERS_TEST_ENV,
+  hostnameOf,
+  isCoveredBy,
+  withSiteBlocking
+} from './blocker/AdBlocker'
 import { chooseSavePath, confirmKeepDangerous } from './downloads/download-dialogs'
 import { DownloadManager } from './downloads/DownloadManager'
 import { googleAiRule } from './sessions/google-ai'
@@ -73,6 +81,18 @@ async function chooseDownloadDirectory(parent: BaseWindow, settings: SettingsSto
   const [folder] = result.filePaths
   if (result.canceled || folder === undefined) return
   settings.set('downloadDirectory', folder)
+}
+
+/** e2e: a local filter list instead of downloading (ignored when packaged). */
+function testFilterList(): string | null {
+  const path = process.env[FILTERS_TEST_ENV]
+  if (app.isPackaged || path === undefined) return null
+  try {
+    return readFileSync(path, 'utf8')
+  } catch (error) {
+    console.warn('[blocker] Test filter list unreadable:', error)
+    return null
+  }
 }
 
 function resolveUiSource(): UiSource {
@@ -151,6 +171,19 @@ if (!app.requestSingleInstanceLock()) {
       // Settings that act on every website request.
       // One pipeline: Electron allows a single webRequest listener per session.
       const requests = new RequestPipeline()
+      const blocker = new AdBlocker({
+        isEnabled: () => settings.get().adBlocker.enabled,
+        isAllowedSite: (host) => isCoveredBy(host, settings.get().adBlocker.allowedSites),
+        cachePath: join(app.getPath('userData'), 'filter-lists.bin'),
+        fetch: (url) => sessions.servicesSession.fetch(url),
+        testFilters: testFilterList()
+      })
+      void blocker.load()
+      app.on('web-contents-created', (_event, contents) => {
+        if (contents.session === sessions.contentSession) blocker.attach(contents)
+      })
+      requests.addBeforeRequest('ad-blocker', blocker.rule)
+      requests.addHeadersReceived('ad-blocker', blocker.headersRule)
       const httpsUpgrader = new HttpsUpgrader(() => settings.get().httpsOnly)
       requests.addBeforeRequest('https-only', httpsUpgrader.rule)
       requests.addObserver('https-only', httpsUpgrader.observer)
@@ -171,6 +204,24 @@ if (!app.requestSingleInstanceLock()) {
         }
       })
       downloads.install()
+
+      // Right-click "turn the ad blocker off / on for this site".
+      const siteAdBlock = (
+        pageUrl: string
+      ): { blocked: boolean; setBlocked: (on: boolean) => void } | null => {
+        const host = hostnameOf(pageUrl)
+        if (host === null || !settings.get().adBlocker.enabled) return null
+        return {
+          blocked: !isCoveredBy(host, settings.get().adBlocker.allowedSites),
+          setBlocked: (on) => {
+            const current = settings.get().adBlocker
+            settings.set('adBlocker', {
+              ...current,
+              allowedSites: withSiteBlocking(current.allowedSites, host, on)
+            })
+          }
+        }
+      }
 
       const ipc = new IpcRouter(ui.origin, {
         searchTemplate: () => searchTemplateOf(settings.get().searchEngine),
@@ -194,12 +245,21 @@ if (!app.requestSingleInstanceLock()) {
           console.warn('[storage] Closing the database failed:', error)
         }
       })
-      createMainWindow(sessions, ipc, ui, weather, settings, downloads, httpsUpgrader)
+      createMainWindow(sessions, ipc, ui, weather, settings, downloads, httpsUpgrader, siteAdBlock)
 
       // macOS: re-create a window when the dock icon is clicked.
       app.on('activate', () => {
         if (BaseWindow.getAllWindows().length === 0) {
-          createMainWindow(sessions, ipc, ui, weather, settings, downloads, httpsUpgrader)
+          createMainWindow(
+            sessions,
+            ipc,
+            ui,
+            weather,
+            settings,
+            downloads,
+            httpsUpgrader,
+            siteAdBlock
+          )
         }
       })
     })

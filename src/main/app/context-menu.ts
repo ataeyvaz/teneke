@@ -20,6 +20,8 @@ export interface ContextMenuActions {
   saveImage: (url: string) => void
   /** Omitted where tabs make no sense (the browser UI's own menu). */
   openLinkInNewTab?: (url: string) => void
+  /** Ad blocker state of this page's site, with an on/off switch (web pages only). */
+  siteAdBlock?: { blocked: boolean; toggle: () => void }
 }
 
 /** Only plain web addresses may be copied or downloaded from a page menu. */
@@ -101,6 +103,17 @@ export function buildContextMenu(
       { label: 'İleri', enabled: actions.canGoForward, click: actions.goForward },
       { label: 'Yenile', click: actions.reload }
     ])
+    const adBlock = actions.siteAdBlock
+    if (adBlock) {
+      sections.push([
+        {
+          label: adBlock.blocked
+            ? 'Bu sitede reklam engelleyiciyi kapat'
+            : 'Bu sitede reklam engelleyiciyi aç',
+          click: adBlock.toggle
+        }
+      ])
+    }
   }
 
   return sections.flatMap((section, index) => (index === 0 ? section : [SEPARATOR, ...section]))

@@ -1,6 +1,7 @@
 import { isAbsolute } from 'node:path'
 import { z } from 'zod'
 import {
+  MAX_ADBLOCK_EXCEPTIONS,
   SEARCH_ENGINES,
   SECURE_DNS_PROVIDERS,
   type Settings,
@@ -66,6 +67,20 @@ const secureDns = z.enum([
   ...SECURE_DNS_PROVIDERS.map((provider) => provider.id)
 ] as [Settings['secureDns'], ...Settings['secureDns'][]])
 
+/** A site name like "example.com" (lower case, punycode for other alphabets). */
+const siteName = z
+  .string()
+  .max(253)
+  .regex(/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9-]{1,63}$/, 'Must be a site name')
+
+const adBlocker = z.object({
+  enabled: z.boolean(),
+  allowedSites: z
+    .array(siteName)
+    .max(MAX_ADBLOCK_EXCEPTIONS)
+    .refine((sites) => new Set(sites).size === sites.length, 'No duplicates')
+})
+
 export const SETTING_SCHEMAS = {
   searchEngine,
   homepage,
@@ -74,7 +89,8 @@ export const SETTING_SCHEMAS = {
   dualSearch: z.boolean(),
   hideGoogleAi: z.boolean(),
   secureDns,
-  httpsOnly: z.boolean()
+  httpsOnly: z.boolean(),
+  adBlocker
 } satisfies { [K in SettingKey]: z.ZodType<Settings[K]> }
 
 export function isSettingKey(value: unknown): value is SettingKey {

@@ -155,6 +155,57 @@ export function SettingsPanel({ settings, onClose }: SettingsPanelProps): React.
         </Section>
 
         <Section
+          title="Reklam ve izleyici engelleyici"
+          description="Reklamlar ve seni siteden siteye izleyen takip kodları yüklenmez. Sayfalar daha hızlı açılır."
+        >
+          <Toggle
+            label="Reklamları ve izleyicileri engelle"
+            hint="Bir site düzgün çalışmazsa sayfada sağ tıklayıp “Bu sitede reklam engelleyiciyi kapat” diyebilirsin."
+            checked={settings.adBlocker.enabled}
+            onChange={(enabled) => {
+              run(
+                'setSetting',
+                window.teneke.setSetting('adBlocker', { ...settings.adBlocker, enabled })
+              )
+            }}
+          />
+          {settings.adBlocker.allowedSites.length > 0 && (
+            <div className="mt-4">
+              <h3 className="mb-2 text-sm font-medium text-neutral-300">
+                Engelleyicinin kapalı olduğu siteler
+              </h3>
+              <ul aria-label="Engelleyicinin kapalı olduğu siteler" className="space-y-1">
+                {settings.adBlocker.allowedSites.map((site) => (
+                  <li
+                    key={site}
+                    className="flex items-center justify-between rounded-lg bg-neutral-800 px-3 py-1.5 text-sm"
+                  >
+                    <span className="break-all">{site}</span>
+                    <button
+                      type="button"
+                      aria-label={`${site} için engelleyiciyi yeniden aç`}
+                      title="Bu sitede engelleyiciyi yeniden aç"
+                      className="rounded-full px-2 text-neutral-400 hover:bg-neutral-700 hover:text-neutral-100 focus-visible:outline-2 focus-visible:outline-sky-500"
+                      onClick={() => {
+                        run(
+                          'setSetting',
+                          window.teneke.setSetting('adBlocker', {
+                            ...settings.adBlocker,
+                            allowedSites: settings.adBlocker.allowedSites.filter((s) => s !== site)
+                          })
+                        )
+                      }}
+                    >
+                      ✕
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </Section>
+
+        <Section
           title="Yalnızca HTTPS"
           description="Şifresiz (http://) adresler şifreli (https://) açılır. Site desteklemiyorsa önce uyarılırsın."
         >

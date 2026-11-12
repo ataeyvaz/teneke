@@ -49,6 +49,16 @@ const PAGES: Record<string, { title: string; body: string }> = {
         addEventListener('message', (e) => { window.received = e.data })
       </script>`
   },
+  // A page with an ad element and a third-party "tracker" script (ad blocker).
+  '/ads': {
+    title: 'Ads',
+    body: `<div class="ad-banner">AD</div><p class="content">content</p>
+      <script>
+        const s = document.createElement('script')
+        s.src = 'http://ads.test-site.com:' + location.port + '/tracker.js'
+        document.head.appendChild(s)
+      </script>`
+  },
   // Offline stand-ins for the two dual search engines.
   '/fake-ddg': { title: 'Fake DDG', body: '<h1>ddg results</h1>' },
   '/fake-google': { title: 'Fake Google', body: '<h1>google results</h1>' },
@@ -112,6 +122,11 @@ export async function startTestSite(): Promise<TestSite> {
       req.on('close', () => {
         clearInterval(timer)
       })
+      return
+    }
+    if (req.url === '/tracker.js') {
+      res.writeHead(200, { 'Content-Type': 'text/javascript' })
+      res.end('window.trackerRan = true')
       return
     }
     // A "program" (dangerous type): must wait for the user's Keep / Delete.

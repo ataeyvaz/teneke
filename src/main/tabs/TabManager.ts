@@ -83,6 +83,11 @@ export interface TabManagerOptions {
   userAgentFor?: (url: string) => string
   /** HTTPS-only mode: failed upgrades offer "continue over HTTP". */
   httpsFallback?: HttpsFallback
+  /**
+   * Ad blocker state for a page's site (right-click menu); null when the
+   * blocker is off or the page is not a website.
+   */
+  siteAdBlock?: (pageUrl: string) => { blocked: boolean; setBlocked: (on: boolean) => void } | null
 }
 
 const noop = (): void => undefined
@@ -120,6 +125,7 @@ export class TabManager implements NavigationTarget {
       onLastTabClosed: noop,
       userAgentFor: (): string => '',
       httpsFallback: { fallbackFor: () => null, allowHttp: noop, forget: noop },
+      siteAdBlock: () => null,
       ...options
     }
   }
@@ -305,8 +311,19 @@ export class TabManager implements NavigationTarget {
     view.webContents.on('context-menu', (_event, params) => {
       if (this.window.isDestroyed()) return
       const contents = view.webContents
+      const adBlock = this.options.siteAdBlock(contents.getURL())
       const menu = Menu.buildFromTemplate(
         buildContextMenu(params, {
+          ...(adBlock && {
+            siteAdBlock: {
+              blocked: adBlock.blocked,
+              // The page reloads so the change shows at once.
+              toggle: () => {
+                adBlock.setBlocked(!adBlock.blocked)
+                if (!contents.isDestroyed()) contents.reload()
+              }
+            }
+          }),
           canGoBack: contents.navigationHistory.canGoBack(),
           canGoForward: contents.navigationHistory.canGoForward(),
           goBack: () => {

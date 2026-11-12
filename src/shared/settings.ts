@@ -59,7 +59,15 @@ export interface Settings {
   secureDns: SecureDnsChoice
   /** Upgrade http:// pages to https://; warn when a site has no HTTPS. */
   httpsOnly: boolean
+  /**
+   * Ad and tracker blocker; `allowedSites` are sites ("example.com", covers
+   * subdomains) where the user turned it off.
+   */
+  adBlocker: { enabled: boolean; allowedSites: string[] }
 }
+
+/** Upper bound for the ad blocker's site exceptions. */
+export const MAX_ADBLOCK_EXCEPTIONS = 1000
 
 export type SettingKey = keyof Settings
 
@@ -75,7 +83,8 @@ export const DEFAULT_SETTINGS: Settings = {
   // The owner asked for Google without AI answers (2026-11-12).
   hideGoogleAi: true,
   secureDns: 'automatic',
-  httpsOnly: true
+  httpsOnly: true,
+  adBlocker: { enabled: true, allowedSites: [] }
 }
 
 /** Search URL template of an engine ("%s" is the encoded query). */
