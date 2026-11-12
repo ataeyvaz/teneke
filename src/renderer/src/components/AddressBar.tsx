@@ -6,17 +6,18 @@ import { run } from '../lib/ipc'
 
 interface AddressBarProps {
   url: string
-  title: string
   /** Changes whenever the main process asks to focus the address bar. */
   focusToken: number
 }
 
 /**
- * Shows the page title while idle; shows the full URL and lets the user type
- * while focused. Enter sends the text to the main process, which decides
- * whether it is a URL or a search (the UI never builds URLs itself).
+ * Shows the site (e.g. "example.com") while idle; shows the full URL and lets
+ * the user type while focused. Never shows the page title: a page can choose
+ * any title and pretend to be another site. Enter sends the text to the main
+ * process, which decides whether it is a URL or a search (the UI never builds
+ * URLs itself).
  */
-export function AddressBar({ url, title, focusToken }: AddressBarProps): React.JSX.Element {
+export function AddressBar({ url, focusToken }: AddressBarProps): React.JSX.Element {
   const inputRef = useRef<HTMLInputElement>(null)
   const [draft, setDraft] = useState<string | null>(null)
   const editing = draft !== null
@@ -62,11 +63,11 @@ export function AddressBar({ url, title, focusToken }: AddressBarProps): React.J
         autoComplete="off"
         maxLength={MAX_ADDRESS_INPUT_LENGTH}
         aria-label="Adres çubuğu"
-        // Hovering shows the full address while the bar displays the title.
+        // Hovering shows the full address while the bar displays the site.
         title={editing || url === '' ? undefined : url}
         placeholder="Ara ya da adres yaz"
         className="min-w-0 flex-1 bg-transparent text-sm text-neutral-100 outline-none placeholder:text-neutral-500"
-        value={editing ? draft : addressBarLabel(url, title)}
+        value={editing ? draft : addressBarLabel(url)}
         onFocus={(event) => {
           setDraft(url)
           event.currentTarget.select()

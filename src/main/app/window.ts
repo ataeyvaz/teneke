@@ -1,6 +1,6 @@
 import { join } from 'node:path'
 import { BaseWindow, Menu, WebContentsView } from 'electron'
-import { DEFAULT_HOMEPAGE, TOOLBAR_HEIGHT } from '@shared/constants'
+import { BROWSER_UI_HEIGHT, DEFAULT_HOMEPAGE } from '@shared/constants'
 import { IpcChannel, type TabList, type TabState } from '@shared/ipc'
 import type { IpcRouter } from '../ipc/IpcRouter'
 import type { SessionManager } from '../sessions/SessionManager'
@@ -122,13 +122,13 @@ export function createMainWindow(
     }
     // While a page failed to load, the UI view covers the whole window and
     // draws the error page below the toolbar (the tab view is hidden).
-    const uiHeight = tabs.activeHasError() ? height : TOOLBAR_HEIGHT
+    const uiHeight = tabs.activeHasError() ? height : BROWSER_UI_HEIGHT
     uiView.setBounds({ x: 0, y: 0, width, height: uiHeight })
     tabs.setBounds({
       x: 0,
-      y: TOOLBAR_HEIGHT,
+      y: BROWSER_UI_HEIGHT,
       width,
-      height: Math.max(0, height - TOOLBAR_HEIGHT)
+      height: Math.max(0, height - BROWSER_UI_HEIGHT)
     })
   }
   layout()

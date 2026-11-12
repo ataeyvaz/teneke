@@ -55,12 +55,22 @@ export interface TabLoadError {
   url: string
 }
 
+/**
+ * Stage of the current main-page load (drives the toolbar load indicator).
+ * Chromium reports no percentage, so these milestones stand in for progress:
+ * idle -> started (request sent) -> responded (server answered, page
+ * committed) -> ready (document parsed) -> done (everything loaded);
+ * failed when the page could not be loaded.
+ */
+export type LoadPhase = 'idle' | 'started' | 'responded' | 'ready' | 'done' | 'failed'
+
 /** State of the active tab, pushed from main to the UI. */
 export interface TabState {
   id: number
   url: string
   title: string
   isLoading: boolean
+  loadPhase: LoadPhase
   canGoBack: boolean
   canGoForward: boolean
   /** Set while the page failed to load; the UI then shows an error page. */

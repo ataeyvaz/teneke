@@ -3,6 +3,9 @@ import {
   addressBarLabel,
   formatDisplayUrl,
   securityOf,
+  siteOf,
+  tabInitial,
+  tabLabel,
   windowTitle
 } from '../../src/renderer/src/lib/display'
 
@@ -29,11 +32,44 @@ describe('formatDisplayUrl', () => {
   })
 })
 
+describe('siteOf', () => {
+  it.each([
+    ['https://www.example.com/a?b=1', 'example.com'],
+    ['https://mail.google.com/', 'mail.google.com'],
+    ['http://127.0.0.1:8080/x', '127.0.0.1:8080'],
+    ['about:blank', ''],
+    ['', ''],
+    ['not a url', '']
+  ])('%s -> %s', (input, expected) => {
+    expect(siteOf(input)).toBe(expected)
+  })
+})
+
 describe('addressBarLabel', () => {
-  it('prefers the page title, falls back to the short URL', () => {
-    expect(addressBarLabel('https://example.com/', 'Example Domain')).toBe('Example Domain')
-    expect(addressBarLabel('https://example.com/', '   ')).toBe('example.com')
-    expect(addressBarLabel('', '')).toBe('')
+  it('shows the site, never the page title', () => {
+    expect(addressBarLabel('https://www.example.com/login?next=/')).toBe('example.com')
+    expect(addressBarLabel('about:blank')).toBe('about:blank')
+    expect(addressBarLabel('')).toBe('')
+  })
+})
+
+describe('tabLabel', () => {
+  it('prefers the title, then the site, then "Yeni sekme"', () => {
+    expect(tabLabel(' Example Domain ', 'https://example.com/')).toBe('Example Domain')
+    expect(tabLabel('', 'https://www.example.com/')).toBe('example.com')
+    expect(tabLabel('', '')).toBe('Yeni sekme')
+  })
+})
+
+describe('tabInitial', () => {
+  it('uses the first letter of the site, upper-cased the Turkish way', () => {
+    expect(tabInitial('https://www.youtube.com/')).toBe('Y')
+    expect(tabInitial('https://ilan.example/')).toBe('İ')
+    // Non-ASCII domains stay in their punycode form (anti look-alike), so the
+    // letter comes from "xn--...".
+    expect(tabInitial('https://çiçek.example/')).toBe('X')
+    expect(siteOf('https://çiçek.example/')).toMatch(/^xn--/)
+    expect(tabInitial('about:blank')).toBe('•')
   })
 })
 

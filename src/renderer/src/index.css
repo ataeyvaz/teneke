@@ -35,3 +35,8 @@ body {
 input {
   user-select: text;
 }
+
+/* Many tabs: the strip scrolls sideways (mouse wheel / drag) without a scrollbar. */
+.tab-scroll {
+  scrollbar-width: none;
+}

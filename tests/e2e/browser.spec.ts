@@ -1,4 +1,5 @@
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
+import { BROWSER_UI_HEIGHT } from '../../src/shared/constants'
 import {
   contentPage,
   launchApp,
@@ -30,18 +31,24 @@ test('starts with the UI served from app:// and a web content view', async () =>
   await contentPage(app)
 })
 
-test('address bar navigates, shows the title, and back/forward work', async () => {
+test('address bar navigates, shows the site, and back/forward work', async () => {
   const content = await contentPage(app)
+  const address = ui.getByLabel('Adres çubuğu')
+  const activeTab = ui.getByRole('tab', { selected: true })
 
   await typeAddress(ui, `${site.origin}/`)
   await expect(content).toHaveURL(`${site.origin}/`)
-  await expect(ui.getByLabel('Adres çubuğu')).toHaveValue('Teneke Test Page')
+  // The idle address bar shows the site (never the page-chosen title, which
+  // could pretend to be another site); the title goes to the tab.
+  await expect(address).toHaveValue(new URL(site.origin).host)
+  await expect(activeTab).toContainText('Teneke Test Page')
   // Hover tooltip shows the full address.
-  await expect(ui.getByLabel('Adres çubuğu')).toHaveAttribute('title', `${site.origin}/`)
+  await expect(address).toHaveAttribute('title', `${site.origin}/`)
 
   await typeAddress(ui, `${site.origin}/second`)
   await expect(content).toHaveURL(`${site.origin}/second`)
-  await expect(ui.getByLabel('Adres çubuğu')).toHaveValue('Second Page')
+  await expect(address).toHaveAttribute('title', `${site.origin}/second`)
+  await expect(activeTab).toContainText('Second Page')
 
   await ui.getByLabel('Geri').click()
   await expect(content).toHaveURL(`${site.origin}/`)
@@ -153,7 +160,7 @@ test.describe('security', () => {
     await expect.poll(windowState).toEqual({ fullscreen: true, contentTop: 0 })
 
     await content.evaluate(() => document.exitFullscreen())
-    await expect.poll(windowState).toEqual({ fullscreen: false, contentTop: 48 })
+    await expect.poll(windowState).toEqual({ fullscreen: false, contentTop: BROWSER_UI_HEIGHT })
     await expect(ui.getByLabel('Adres çubuğu')).toBeVisible()
   })
 })

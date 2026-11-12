@@ -66,7 +66,8 @@ test('opens, switches, moves, closes and reopens tabs', async () => {
   if (!first || !second) throw new Error('expected two tabs')
   await ui.evaluate((id) => window.teneke.activateTab(id), first.id)
   await expect.poll(activeUrl).toBe(`${site.origin}/`)
-  await expect(ui.getByLabel('Adres çubuğu')).toHaveValue(/Teneke Test Page|127\.0\.0\.1/)
+  await expect(ui.getByLabel('Adres çubuğu')).toHaveAttribute('title', `${site.origin}/`)
+  await expect(ui.getByRole('tab', { selected: true })).toContainText('Teneke Test Page')
 
   // Drag the second tab to the front.
   await ui.evaluate((id) => window.teneke.moveTab(id, 0), second.id)
@@ -81,6 +82,39 @@ test('opens, switches, moves, closes and reopens tabs', async () => {
   await ui.evaluate(() => window.teneke.reopenClosedTab())
   await expect.poll(tabUrls).toEqual([`${site.origin}/second`, `${site.origin}/`])
   await expect.poll(activeUrl).toBe(`${site.origin}/`)
+})
+
+test('tab strip: "+" opens, click switches, drag reorders, ✕ and middle click close', async () => {
+  const tabs = ui.getByRole('tab')
+  await typeAddress(ui, `${site.origin}/`)
+  await expect(tabs).toHaveCount(1)
+  await expect(tabs.first()).toContainText('Teneke Test Page')
+
+  // "+" opens a new tab and puts the cursor in the address bar.
+  await ui.getByRole('button', { name: 'Yeni sekme' }).click()
+  await expect(tabs).toHaveCount(2)
+  await expect(ui.getByLabel('Adres çubuğu')).toBeFocused()
+  await typeAddress(ui, `${site.origin}/second`)
+  await expect(tabs.nth(1)).toContainText('Second Page')
+  await expect(tabs.nth(1)).toHaveAttribute('aria-selected', 'true')
+
+  // Clicking the first tab switches to it.
+  await tabs.first().click()
+  await expect(tabs.first()).toHaveAttribute('aria-selected', 'true')
+  await expect.poll(activeUrl).toBe(`${site.origin}/`)
+
+  // Dragging the second tab onto the first moves it to the front.
+  await tabs.nth(1).dragTo(tabs.first())
+  await expect(tabs.first()).toContainText('Second Page')
+  await expect.poll(tabUrls).toEqual([`${site.origin}/second`, `${site.origin}/`])
+
+  // ✕ closes a tab; middle click closes another.
+  await ui.getByRole('button', { name: 'Sekmeyi kapat: Second Page' }).click()
+  await expect(tabs).toHaveCount(1)
+  await ui.getByRole('button', { name: 'Yeni sekme' }).click()
+  await expect(tabs).toHaveCount(2)
+  await tabs.nth(1).click({ button: 'middle' })
+  await expect(tabs).toHaveCount(1)
 })
 
 test('closing the last tab closes the window', async () => {

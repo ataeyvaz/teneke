@@ -7,7 +7,7 @@ import {
   type Rectangle,
   type Session
 } from 'electron'
-import type { TabList, TabLoadError, TabState, TabSummary } from '@shared/ipc'
+import type { LoadPhase, TabList, TabLoadError, TabState, TabSummary } from '@shared/ipc'
 import { contentWebPreferences } from '../app/web-preferences'
 import { buildContextMenu } from '../app/context-menu'
 import { attachShortcuts, type ShortcutAction } from '../app/shortcuts'
@@ -25,6 +25,8 @@ interface Tab {
   lastUrl: string
   /** The user asked to close this tab (it may still be asking beforeunload). */
   closeRequested: boolean
+  /** Stage of the current main-page load (toolbar load indicator). */
+  phase: LoadPhase
 }
 
 export interface TabManagerOptions {
@@ -82,7 +84,14 @@ export class TabManager implements NavigationTarget {
     const view = new WebContentsView({
       webPreferences: { ...contentWebPreferences(), session: this.options.contentSession }
     })
-    const tab: Tab = { id: this.nextId++, view, error: null, lastUrl: url, closeRequested: false }
+    const tab: Tab = {
+      id: this.nextId++,
+      view,
+      error: null,
+      lastUrl: url,
+      closeRequested: false,
+      phase: 'idle'
+    }
 
     // Phase 3 part 3 opens pop-ups in a new tab; until then they load here.
     guardWebContentNavigation(view.webContents, (popupUrl) => {
@@ -93,15 +102,33 @@ export class TabManager implements NavigationTarget {
       this.emitIfActive(tab)
       this.emitList()
     }
-    view.webContents.on('did-start-loading', changed)
-    view.webContents.on('did-stop-loading', changed)
-    view.webContents.on('page-title-updated', changed)
-    const committed = (_event: Electron.Event, url: string): void => {
-      tab.lastUrl = url
+    const setPhase = (phase: LoadPhase): void => {
+      if (tab.phase === phase) return
+      tab.phase = phase
       changed()
     }
-    view.webContents.on('did-navigate', committed)
-    view.webContents.on('did-navigate-in-page', committed)
+    view.webContents.on('did-start-loading', changed)
+    view.webContents.on('did-stop-loading', () => {
+      // Stopped before the server answered (Stop button, blocked redirect):
+      // the old page is still shown, so the indicator goes back to neutral.
+      if (tab.error !== null) tab.phase = 'failed'
+      else if (tab.phase === 'started') tab.phase = 'idle'
+      else if (tab.phase !== 'idle') tab.phase = 'done'
+      changed()
+    })
+    view.webContents.on('page-title-updated', changed)
+    view.webContents.on('did-navigate', (_event, url) => {
+      tab.lastUrl = url
+      if (tab.phase === 'started') tab.phase = 'responded'
+      changed()
+    })
+    view.webContents.on('did-navigate-in-page', (_event, url, isMainFrame) => {
+      if (isMainFrame) tab.lastUrl = url
+      changed()
+    })
+    view.webContents.on('dom-ready', () => {
+      if (tab.phase === 'started' || tab.phase === 'responded') setPhase('ready')
+    })
     // A failed main-frame load shows our own error page (rendered by the
     // browser UI, never inside the web content view). ERR_ABORTED (-3) is not
     // an error: the user navigated again or a guard blocked a redirect.
@@ -111,6 +138,7 @@ export class TabManager implements NavigationTarget {
       if (this.closingAll || this.window.isDestroyed() || view.webContents.isDestroyed()) return
       tab.error = { code, description, url: failedUrl }
       tab.lastUrl = failedUrl
+      tab.phase = 'failed'
       this.applyVisibility()
       changed()
     })
@@ -119,12 +147,14 @@ export class TabManager implements NavigationTarget {
     view.webContents.on('did-start-navigation', (details) => {
       if (!details.isMainFrame || details.isSameDocument) return
       if (details.url.startsWith('chrome-error://')) return
+      setPhase('started')
       if (tab.error === null) return
       tab.error = null
       this.applyVisibility()
     })
     view.webContents.on('render-process-gone', (_event, details) => {
       console.error(`[tabs] Renderer of tab ${String(tab.id)} gone:`, details.reason)
+      tab.phase = 'failed'
       changed()
     })
     // A page with a beforeunload handler ("unsaved changes") would otherwise
@@ -463,6 +493,7 @@ function stateOf(tab: Tab): TabState {
     url: contents.getURL(),
     title: contents.getTitle(),
     isLoading: contents.isLoading(),
+    loadPhase: tab.phase,
     canGoBack: history.canGoBack(),
     canGoForward: history.canGoForward(),
     error: tab.error

@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react'
-import type { TabState } from '@shared/ipc'
+import type { TabList, TabState } from '@shared/ipc'
 import { AddressBar } from './components/AddressBar'
 import { ErrorPage } from './components/ErrorPage'
+import { LoadIndicator } from './components/LoadIndicator'
 import { NavButton } from './components/NavButton'
+import { TabStrip } from './components/TabStrip'
 import { windowTitle } from './lib/display'
 import { run } from './lib/ipc'
 
@@ -11,16 +13,39 @@ const EMPTY_STATE: TabState = {
   url: '',
   title: '',
   isLoading: false,
+  loadPhase: 'idle',
   canGoBack: false,
   canGoForward: false,
   error: null
 }
 
+const EMPTY_LIST: TabList = { tabs: [], activeId: null }
+
+/** Follows the operating system's "connected to a network" state. */
+function useOnline(): boolean {
+  const [online, setOnline] = useState(() => navigator.onLine)
+  useEffect(() => {
+    const update = (): void => {
+      setOnline(navigator.onLine)
+    }
+    window.addEventListener('online', update)
+    window.addEventListener('offline', update)
+    return () => {
+      window.removeEventListener('online', update)
+      window.removeEventListener('offline', update)
+    }
+  }, [])
+  return online
+}
+
 export function App(): React.JSX.Element {
   const [tab, setTab] = useState<TabState>(EMPTY_STATE)
+  const [tabList, setTabList] = useState<TabList>(EMPTY_LIST)
   const [focusToken, setFocusToken] = useState(0)
+  const online = useOnline()
 
   useEffect(() => window.teneke.onTabState(setTab), [])
+  useEffect(() => window.teneke.onTabList(setTabList), [])
   useEffect(
     () =>
       window.teneke.onFocusAddress(() => {
@@ -35,6 +60,7 @@ export function App(): React.JSX.Element {
 
   return (
     <div className="flex h-screen flex-col bg-neutral-900">
+      <TabStrip list={tabList} />
       <header className="relative flex h-12 shrink-0 items-center gap-1 bg-neutral-900 px-2 text-neutral-100">
         <NavButton
           label="Geri"
@@ -73,7 +99,8 @@ export function App(): React.JSX.Element {
             <path d="M21 12a9 9 0 1 1-3-6.7M21 4v5h-5" />
           </NavButton>
         )}
-        <AddressBar url={tab.url} title={tab.title} focusToken={focusToken} />
+        <LoadIndicator phase={tab.loadPhase} online={online} />
+        <AddressBar url={tab.url} focusToken={focusToken} />
         {tab.isLoading && (
           <div
             role="progressbar"

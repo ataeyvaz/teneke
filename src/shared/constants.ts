@@ -4,8 +4,12 @@ export const APP_SCHEME = 'app'
 export const UI_HOST = 'ui'
 export const UI_ORIGIN = `${APP_SCHEME}://${UI_HOST}`
 
-/** Height (px) of the browser UI strip at the top of the window. */
+/** Height (px) of the tab strip (Tailwind h-9 in the UI). */
+export const TAB_STRIP_HEIGHT = 36
+/** Height (px) of the toolbar row below the tabs (Tailwind h-12 in the UI). */
 export const TOOLBAR_HEIGHT = 48
+/** Height (px) of the whole browser UI strip above the web page. */
+export const BROWSER_UI_HEIGHT = TAB_STRIP_HEIGHT + TOOLBAR_HEIGHT
 
 /** Page opened in a new tab until the settings page exists (Phase 3). */
 export const DEFAULT_HOMEPAGE = 'https://duckduckgo.com'

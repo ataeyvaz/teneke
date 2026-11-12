@@ -29,10 +29,33 @@ export function formatDisplayUrl(url: string): string {
     : rest
 }
 
-/** Text shown in the address bar while the user is NOT typing. */
-export function addressBarLabel(url: string, title: string): string {
+/** The site part of an http(s) URL ("www." dropped), or "" for anything else. */
+export function siteOf(url: string): string {
+  const parsed = parse(url)
+  if (!parsed || (parsed.protocol !== 'https:' && parsed.protocol !== 'http:')) return ''
+  return parsed.host.replace(/^www\./, '')
+}
+
+/**
+ * Text shown in the address bar while the user is NOT typing: the site, never
+ * the page title (a page can set any title, e.g. "Google — Sign in").
+ */
+export function addressBarLabel(url: string): string {
+  return siteOf(url) || formatDisplayUrl(url)
+}
+
+/** Text shown on a tab: the page title, else the site, else "Yeni sekme". */
+export function tabLabel(title: string, url: string): string {
   const trimmedTitle = title.trim()
-  return trimmedTitle !== '' ? trimmedTitle : formatDisplayUrl(url)
+  if (trimmedTitle !== '') return trimmedTitle
+  return siteOf(url) || formatDisplayUrl(url) || 'Yeni sekme'
+}
+
+/** One letter standing in for the site icon (favicons come later). */
+export function tabInitial(url: string): string {
+  const site = siteOf(url)
+  const letter = site.match(/\p{L}|\p{N}/u)?.[0]
+  return letter ? letter.toLocaleUpperCase('tr-TR') : '•'
 }
 
 /** Window title: "Page title — Teneke". */

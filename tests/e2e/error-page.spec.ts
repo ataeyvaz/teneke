@@ -23,6 +23,11 @@ test('failed load shows the error page; retry and a new address recover', async 
     // The UI view grew to cover the window below the toolbar.
     expect(await ui.evaluate(() => window.innerHeight)).toBeGreaterThan(toolbarHeight)
 
+    // The load indicator next to the address bar turns red.
+    const indicator = ui.getByRole('status')
+    await expect(indicator).toHaveAttribute('data-tone', 'red')
+    await expect(indicator).toHaveAccessibleName('Sayfa yüklenemedi')
+
     // Retry on a still-dead address keeps the error page.
     await alert.getByRole('button', { name: 'Tekrar dene' }).click()
     await expect(alert).toBeVisible()
@@ -32,6 +37,9 @@ test('failed load shows the error page; retry and a new address recover', async 
     await expect(alert).toBeHidden()
     await expect.poll(() => tabUrl(app)).toBe(`${live.origin}/`)
     await expect.poll(() => ui.evaluate(() => window.innerHeight)).toBe(toolbarHeight)
+    // ...and the indicator is fully green once the page has loaded.
+    await expect(indicator).toHaveAttribute('data-tone', 'green')
+    await expect(indicator).toHaveAccessibleName('Sayfa yüklendi')
   } finally {
     await app.close().catch(() => undefined)
     await live.close()
