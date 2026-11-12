@@ -3,12 +3,24 @@ import { formatDisplayUrl } from '../lib/display'
 import { describeLoadError } from '../lib/load-error'
 import { run } from '../lib/ipc'
 
+interface ErrorPageProps {
+  error: TabLoadError
+  /** The tab has a page to go back to (certificate warning: "go back to safety"). */
+  canGoBack: boolean
+  /** Opens the home page in this tab (when there is nothing to go back to). */
+  onHome: () => void
+}
+
 /**
  * Shown under the toolbar when a page failed to load. Rendered by the browser
- * UI itself, so websites never get to draw (or spoof) it.
+ * UI itself, so websites never get to draw (or spoof) it. Certificate problems
+ * get a red security warning; they cannot be bypassed.
  */
-export function ErrorPage({ error }: { error: TabLoadError }): React.JSX.Element {
+export function ErrorPage({ error, canGoBack, onHome }: ErrorPageProps): React.JSX.Element {
   const text = describeLoadError(error.description)
+  if (text.kind === 'certificate') {
+    return <CertificateWarning error={error} canGoBack={canGoBack} onHome={onHome} />
+  }
   return (
     <main
       role="alert"
@@ -27,6 +39,75 @@ export function ErrorPage({ error }: { error: TabLoadError }): React.JSX.Element
         Tekrar dene
       </button>
       <p className="text-xs text-neutral-400">{error.description}</p>
+    </main>
+  )
+}
+
+function hostOf(url: string): string {
+  try {
+    return new URL(url).host
+  } catch {
+    return url
+  }
+}
+
+function CertificateWarning({ error, canGoBack, onHome }: ErrorPageProps): React.JSX.Element {
+  const text = describeLoadError(error.description)
+  return (
+    <main
+      role="alert"
+      aria-label="Güvenlik uyarısı"
+      className="flex flex-1 flex-col items-center justify-center overflow-y-auto bg-red-950 p-8 text-red-50"
+    >
+      <div className="max-w-xl space-y-4">
+        <svg
+          viewBox="0 0 24 24"
+          className="size-14 text-red-400"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z" />
+          <path d="M12 9v4M12 17h.01" />
+        </svg>
+        <h1 className="text-3xl font-semibold">{text.title}</h1>
+        <p className="text-lg">
+          <strong className="break-all">{hostOf(error.url)}</strong> sitesinin kimliği
+          doğrulanamadı.
+        </p>
+        <p className="text-red-100">{text.reason}</p>
+        <p className="text-red-200">{text.hint}</p>
+        <div className="flex flex-wrap gap-2 pt-2">
+          <button
+            type="button"
+            className="rounded-md bg-white px-4 py-2 font-medium text-red-900 hover:bg-red-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+            onClick={() => {
+              if (canGoBack) run('back', window.teneke.back())
+              else onHome()
+            }}
+          >
+            {canGoBack ? 'Güvenli sayfaya geri dön' : 'Ana sayfaya git'}
+          </button>
+          <button
+            type="button"
+            className="rounded-md px-4 py-2 text-red-100 ring-1 ring-red-300/50 hover:bg-red-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+            onClick={() => {
+              run('reload', window.teneke.reload())
+            }}
+          >
+            Tekrar dene
+          </button>
+        </div>
+        <details className="pt-2 text-sm text-red-200">
+          <summary className="cursor-pointer">Ayrıntılar</summary>
+          <p className="mt-2 break-all">Adres: {formatDisplayUrl(error.url)}</p>
+          <p>Hata kodu: {error.description}</p>
+          <p>Bilgisayarının tarihi: {new Date().toLocaleString('tr-TR')}</p>
+        </details>
+      </div>
     </main>
   )
 }

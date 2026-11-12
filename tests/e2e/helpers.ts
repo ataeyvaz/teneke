@@ -1,5 +1,7 @@
-import { mkdtempSync, rmSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { createServer, type Server } from 'node:http'
+import { createServer as createHttpsServer } from 'node:https'
 import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -138,6 +140,60 @@ export async function startTestSite(): Promise<TestSite> {
         server.close((error) => {
           if (error) reject(error)
           else resolve()
+        })
+      })
+  }
+}
+
+/**
+ * HTTPS site with a self-signed certificate (made fresh by openssl for each
+ * run, never stored in the repository): the browser must refuse it.
+ * `requests` counts requests that actually reached the server.
+ */
+export async function startBadCertificateSite(): Promise<TestSite & { requests: () => number }> {
+  const dir = mkdtempSync(join(tmpdir(), 'teneke-cert-'))
+  const key = join(dir, 'key.pem')
+  const cert = join(dir, 'cert.pem')
+  execFileSync(
+    'openssl',
+    [
+      'req',
+      '-x509',
+      '-newkey',
+      'rsa:2048',
+      '-nodes',
+      '-keyout',
+      key,
+      '-out',
+      cert,
+      '-days',
+      '1',
+      '-subj',
+      '/CN=127.0.0.1',
+      '-addext',
+      'subjectAltName=IP:127.0.0.1'
+    ],
+    { stdio: 'ignore' }
+  )
+  let requests = 0
+  const server = createHttpsServer(
+    { key: readFileSync(key), cert: readFileSync(cert) },
+    (_req, res) => {
+      requests++
+      res.writeHead(200, { 'Content-Type': 'text/html' }).end('<title>Should not open</title>')
+    }
+  )
+  rmSync(dir, { recursive: true, force: true })
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+  const { port } = server.address() as AddressInfo
+  return {
+    origin: `https://127.0.0.1:${String(port)}`,
+    requests: () => requests,
+    close: () =>
+      new Promise<void>((resolve) => {
+        server.closeAllConnections()
+        server.close(() => {
+          resolve()
         })
       })
   }

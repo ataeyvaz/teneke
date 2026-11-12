@@ -220,7 +220,15 @@ export function App(): React.JSX.Element {
           }}
         />
       ) : (
-        tab.error && <ErrorPage error={tab.error} />
+        tab.error && (
+          <ErrorPage
+            error={tab.error}
+            canGoBack={tab.canGoBack}
+            onHome={() => {
+              if (settings) run('navigate', window.teneke.navigate(settings.homepage))
+            }}
+          />
+        )
       )}
     </div>
   )

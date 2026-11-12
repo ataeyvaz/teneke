@@ -85,7 +85,7 @@ Hedef: Büyük sorunları erken yakalamak.
 - [ ] Reklam ve izleyici engelleyici (açma/kapama, site bazında istisna)
 - [ ] HTTPS-only modu
 - [ ] DNS-over-HTTPS seçeneği
-- [ ] Sertifika hatası uyarı sayfası
+- [x] Sertifika hatası uyarı sayfası ✅ 2026-11-12 (gece, kullanıcı uyurken; elle test bekliyor): sertifika/TLS hatalarında UI'nın çizdiği **kırmızı uyarı** (`ErrorPage.tsx` → `CertificateWarning`): "Bağlantı güvenli değil", hangi site, sade dille neden (süresi dolmuş + saat kontrolü, başka siteye ait, güvenilmeyen kuruluş, iptal, zayıf imza/anahtar, eski TLS...), şifre/kart uyarısı; düğmeler "Güvenli sayfaya geri dön" (geçmiş yoksa "Ana sayfaya git") + "Tekrar dene"; "Ayrıntılar": adres, hata kodu, bilgisayarın tarihi. **"Yine de devam et" YOK** (sertifika hatası hiç geçilmiyor; `certificate-error` reddediyor) — kullanıcıya sorulacak: istisna istenirse yalnız o sertifika parmak izi + oturum boyu, "Gelişmiş" altında. e2e: her çalıştırmada `openssl` ile üretilen kendinden imzalı sertifikalı HTTPS sunucu; siteye hiç istek ulaşmadığı doğrulanıyor (CI'da `openssl` PATH'te olmalı).
 - [ ] Sekme uyutma (kullanılmayan sekmeleri bellekten boşaltma)
 - [ ] Açılış süresi ve bellek ölçümü, iyileştirme
 

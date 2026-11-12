@@ -1,5 +1,12 @@
 import { expect, test } from '@playwright/test'
-import { launchApp, startTestSite, tabUrl, typeAddress, uiPage } from './helpers'
+import {
+  launchApp,
+  startBadCertificateSite,
+  startTestSite,
+  tabUrl,
+  typeAddress,
+  uiPage
+} from './helpers'
 
 // A page that fails to load must show our own error page (drawn by the browser
 // UI, not by the website) instead of a blank view, and recover on retry.
@@ -43,5 +50,44 @@ test('failed load shows the error page; retry and a new address recover', async 
   } finally {
     await app.close().catch(() => undefined)
     await live.close()
+  }
+})
+
+// Certificate problems: a red warning drawn by the browser, no way around it.
+test('a bad certificate shows the security warning; the page never opens', async () => {
+  const live = await startTestSite()
+  const bad = await startBadCertificateSite()
+  const app = await launchApp()
+  try {
+    const ui = await uiPage(app)
+    await typeAddress(ui, `${live.origin}/`)
+    await expect.poll(() => tabUrl(app)).toBe(`${live.origin}/`)
+
+    await typeAddress(ui, `${bad.origin}/`)
+    const warning = ui.getByRole('alert', { name: 'Güvenlik uyarısı' })
+    await expect(warning).toBeVisible()
+    await expect(warning).toContainText('Bağlantı güvenli değil')
+    await expect(warning).toContainText('güvenilir bir kuruluş vermemiş')
+    await expect(warning).toContainText(bad.origin.replace('https://', ''))
+    await warning.getByText('Ayrıntılar').click()
+    await expect(warning).toContainText('ERR_CERT_AUTHORITY_INVALID')
+    // No request ever reached the site, and there is no "continue anyway".
+    expect(bad.requests()).toBe(0)
+    await expect(warning.getByRole('button')).toHaveText([
+      'Güvenli sayfaya geri dön',
+      'Tekrar dene'
+    ])
+
+    await warning.getByRole('button', { name: 'Tekrar dene' }).click()
+    await expect(warning).toBeVisible()
+    expect(bad.requests()).toBe(0)
+
+    await warning.getByRole('button', { name: 'Güvenli sayfaya geri dön' }).click()
+    await expect(warning).toBeHidden()
+    await expect.poll(() => tabUrl(app)).toBe(`${live.origin}/`)
+  } finally {
+    await app.close().catch(() => undefined)
+    await live.close()
+    await bad.close()
   }
 })
