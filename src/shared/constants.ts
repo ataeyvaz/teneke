@@ -23,3 +23,18 @@ export const DEFAULT_SEARCH_TEMPLATE = 'https://duckduckgo.com/?q=%s'
 /** Session partitions. The UI never shares a session with web content. */
 export const UI_PARTITION = 'teneke-ui'
 export const CONTENT_PARTITION = 'persist:default'
+/**
+ * In-memory session for the browser's own small background requests (the
+ * weather in the title bar). Shares no cookies or cache with websites.
+ */
+export const SERVICES_PARTITION = 'teneke-services'
+
+/** Owner's motto, shown at the start of the window title (owner request 2026-11-12). */
+export const TITLE_MOTTO = 'Bana ne abi, en büyük Beşiktaş'
+
+/**
+ * Where the title bar weather is for. A fixed city on purpose: only these
+ * coordinates are sent to the weather service, never the user's IP-derived
+ * or device location (owner decision 2026-11-12). Becomes a setting later.
+ */
+export const WEATHER_LOCATION = { name: 'İstanbul', latitude: 41.01, longitude: 28.98 } as const

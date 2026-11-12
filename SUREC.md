@@ -3,7 +3,7 @@
 Bu dosya projenin hafızasıdır. Claude her oturumun başında okur, her görev bitince günceller.
 
 **Şu anki faz:** Faz 3 — Temel tarayıcı (Faz 2 tamamlandı 2026-11-12)
-**Sıradaki görev:** Faz 3 — Sekmeler, Parça 4 (kullanıcı elle testi + sekmeler için son güvenlik denetimi; ardından sekmeler maddesi kapanır, sırada Bölünmüş ekran).
+**Sıradaki görev:** Faz 3 — Bölünmüş ekran (plan sun, onay al). Pencere başlığı (motto + saat + hava) ✅ 2026-11-12.
 
 ---
 
@@ -48,7 +48,7 @@ Hedef: Büyük sorunları erken yakalamak.
 
 ## Faz 3 — Temel tarayıcı
 
-- [ ] Sekmeler (aç, kapat, sırala, kısayollar: Ctrl+T, Ctrl+W, Ctrl+Tab) — plan onaylandı (2026-11-12), 4 parça: 1 Ana süreç çoklu sekme + IPC 🔴 Opus ✅ · 2 Sekme şeridi arayüzü + yükleme göstergesi 🟢 ✅ · 3 Kısayollar + pop-up'lar yeni sekmede + "yeni sekmede aç" + pop-up yağmuru sınırı 🔴 Opus ✅ · 4 Testler + güvenlik denetimi
+- [x] Sekmeler (aç, kapat, sırala, kısayollar: Ctrl+T, Ctrl+W, Ctrl+Tab) — ✅ 2026-11-12, kullanıcı elle testi geçti; Parça 4: her parçanın denetimi temiz (kritik/yüksek/orta yok). Plan onaylandı (2026-11-12), 4 parça: 1 Ana süreç çoklu sekme + IPC 🔴 Opus ✅ · 2 Sekme şeridi arayüzü + yükleme göstergesi 🟢 ✅ · 3 Kısayollar + pop-up'lar yeni sekmede + "yeni sekmede aç" + pop-up yağmuru sınırı 🔴 Opus ✅ · 4 Testler + güvenlik denetimi
   - Parça 2 ✅ (2026-11-12): sekme şeridi (`TabStrip.tsx`: tıkla geç, ✕/orta tık kapat, "+", sürükle-bırak sırala, çok sekmede yana kayar); **yükleme göstergesi** (`LoadIndicator.tsx`, kullanıcı isteği): adres çubuğunun solunda yuvarlak ışık — sarı (bağlanıyor) → yeşilimsi sarı (site yanıt verdi) → açık yeşil (neredeyse hazır) → tam yeşil (yüklendi); yüklenemezse ya da internet koparsa kırmızı. Electron yüzde vermiyor, aşamalar `TabState.loadPhase` ile ana süreçten; kopma arayüzün `online/offline` olayından. Adres çubuğu boştayken artık başlık değil **alan adı** gösteriyor (başlık sekmede).
   - Parça 3 ✅ (2026-11-12): kısayollar Ctrl+T, Ctrl+W/Ctrl+F4, Ctrl+Shift+T, Ctrl+Tab/Ctrl+PgDn, Ctrl+Shift+Tab/Ctrl+PgUp, Ctrl+1..8, Ctrl+9 (basılı tutunca Ctrl+W tekrar etmez); pop-up'lar (`target=_blank`, `window.open`) açan sekmenin yanında yeni sekme olarak açılıyor, `window.opener` çalışıyor (giriş pop-up'ları), orta tık arka planda açar, açan sekme kapanınca açılanlar kapanmaz; **pop-up engelleyici** (`popup-gate.ts`): tıklama/tuş olmadan açılan pop-up reddedilir, bir tıklama 5 sn içinde tek pop-up hakkı verir; sağ tık "Bağlantıyı yeni sekmede aç" (arka planda); tam ekrandaki sekmeden başka sekmeye geçince sayfa tam ekrandan çıkarılıyor.
 - [ ] Geçmiş (SQLite) ve geçmiş sayfası
@@ -56,7 +56,8 @@ Hedef: Büyük sorunları erken yakalamak.
 - [ ] İndirme yöneticisi (indirileni aç, klasörde göster)
 - [ ] İzin yöneticisi arayüzü (site bazında izinler)
 - [ ] Gizli mod (ayrı, kalıcı olmayan oturum)
-- [ ] Ayarlar sayfası (arama motoru, ana sayfa, indirme klasörü)
+- [ ] Ayarlar sayfası (arama motoru, ana sayfa, indirme klasörü, **hava durumu konumu**)
+  - **Hava durumu konumu (kullanıcı kuralı 2026-11-12):** şehir/konum seçimi kullanıcıya bırakılır; ayarlardan seçilen yerin hava durumu başlıkta gösterilir. Kullanıcı şehir/ilçe adını yazar, sonuç listesinden seçer (Open-Meteo Geocoding, yalnızca yazılan ad gider); seçilen ad + koordinat ayarlarda saklanır, değişince hava hemen yenilenir. "Hava durumunu gösterme" seçeneği de olur. Seçim yapılana kadar varsayılan İstanbul. Zamanlama: Ayarlar sayfasıyla birlikte (kullanıcı kararı 2026-11-12; plan sırası korunur).
 - [ ] Sayfa içinde bul (Ctrl+F), yakınlaştırma, yazdırma / PDF kaydet
 - [ ] Oturumu geri yükleme (kapanınca açık sekmeler)
 - [ ] **Bölünmüş ekran** (kullanıcı isteği 2026-11-12, sekmelerin hemen ardından): iki sekmeyi aynı pencerede sağ ve sol yan yana görme. İkili arama bu altyapının üzerine kurulur.
@@ -87,6 +88,7 @@ Hedef: Büyük sorunları erken yakalamak.
 - [ ] Okuma listesi
 - [ ] Ekran görüntüsü alma ve koleksiyonu
 - [ ] Yapay zeka asistanı (sayfa özeti vb.)
+- [x] Pencere başlığı: "Bana ne abi, en büyük Beşiktaş · 14:32 · İstanbul 12°C ☀ — <sayfa başlığı>" (kullanıcı isteği 2026-11-12) ✅ — `title-bar.ts`, `weather/` (Open-Meteo, 30 dk'da bir; hata olursa 5 dk sonra tekrar; 2 saatten eski veri gösterilmez). Şehir şimdilik sabit (İstanbul); **kullanıcı ayarlardan seçebilmeli** — Ayarlar sayfası maddesine bakın.
 - [ ] Tema ve görsel kimlik
 - [ ] Adres çubuğunu pencerenin altına taşıma seçeneği (kullanıcı fikri 2026-11-12)
 - [ ] (Yeni fikirler buraya)
@@ -181,4 +183,5 @@ Her fazın sonunda:
 | 2026-11-12 | Sekmeler: yeni sekme ana sayfayı açar + adres çubuğuna odaklanır; son sekme kapanınca pencere kapanır; kapatılınca sağdaki sekme etkin olur; favicon yok (baş harf) — favicon ayrı iş (CSP). IPC: `tab:new/close/activate/move/reopen-closed` (zod: id pozitif tam sayı, konum 0..10000), `tab:list` main→UI. Bilinmeyen id loglanıp yok sayılır (hata fırlatılmaz). Kapatılanı geri açma adresi yeniden `classifyWebNavigation` ile denetlenir. `TabManager` kurucusu seçenek nesnesine geçti                                 | Kullanıcı planı onayladı; Parça 1 denetimi: kritik/yüksek/orta yok, Electronegativity yalnız bilinen 3 TENTATIVE, `npm audit --omit=dev` 0                                                                                          |
 | 2026-11-12 | Adres çubuğu boştayken sayfa başlığı yerine alan adını gösterir (`www.` atılır, Türkçe karakterli alan adları güvenlik için `xn--` biçiminde kalır); başlık sekmede. Arayüz yüksekliği 84 px (sekme şeridi 36 + araç çubuğu 48, `BROWSER_UI_HEIGHT`). Yükleme göstergesi aşamalara dayalı (`LoadPhase`), yeni IPC kanalı yok                                                                                                                                                                                                   | Başlık taklidi riski (önceki karar değişti); Electron yüzde ilerleme vermiyor                                                                                                                                                       |
 | 2026-11-12 | Pop-up'lar: `setWindowOpenHandler` izinli adreslerde `allow` + `createWindow` ile Electron'un oluşturduğu sayfayı (`options.webContents`) bir `WebContentsView` sekmesine alır (yerel pencere asla yok), `overrideBrowserWindowOptions` ile kilitli web ayarları açıkça verilir, `outlivesOpener: true`. Pop-up engelleyici: `input-event` (gerçek tıklama/tuş) sonrası 5 sn, tıklama başına 1 pop-up. Tam ekrandan çıkarma sabit bir betikle, izole JS dünyasında (`executeJavaScriptInIsolatedWorld`, sayfa girdisi yok)     | Ölçüldü (Electron 45): Electron pop-up'ları kendisi engellemiyor, `createWindow`'a sayfanın webContents'i geliyor ve ayarları açandan miras alıyor; `window.opener` giriş pop-up'ları için gerekli. Denetim: kritik/yüksek/orta yok |
+| 2026-11-12 | Pencere başlığına motto + saat + hava durumu; hava için **sabit şehir İstanbul** (41.01, 28.98), servis Open-Meteo (anahtarsız). İstek ana süreçten, ayrı bellek içi oturumdan (`teneke-services`, izin işleyicileri reddet), yalnızca koordinat gider, yanıt zod ile doğrulanır. Sayfa başlığı başlığın sonunda kalır                                                                                                                                                                                                         | Kullanıcı seçti (IP/Windows konumu yerine en gizli seçenek). Telemetri değil ama dışarıya giden tek arka plan isteği bu; kullanıcı onayladı                                                                                         |
 | 2026-11-12 | Faz 2 sonu güvenlik denetimi: kritik/yüksek yok. Orta: indirmeler denetimsiz (Chromium kaydetme penceresi var ama tehlikeli dosya uyarısı yok → Faz 3 DownloadManager); sertifika hatası yalnız basit hata sayfası (ayrıntılı uyarı Faz 4). Düşük: WebAuthn/geçiş anahtarı istekleri Teneke sormadan Windows'a gidiyor (Faz 3 izin yöneticisi); onBeforeSendHeaders tek dinleyici (Faz 4 reklam engelleyici zincirlenmeli). Electron 45.3.1 = en güncel kararlı; `npm audit --omit=dev` 0; paketlenmiş uygulama denetimi 15/15 | Faz kapanışı                                                                                                                                                                                                                        |

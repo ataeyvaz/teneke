@@ -1,10 +1,17 @@
 import { join } from 'node:path'
 import { BaseWindow, Menu, WebContentsView } from 'electron'
-import { BROWSER_UI_HEIGHT, DEFAULT_HOMEPAGE } from '@shared/constants'
+import {
+  BROWSER_UI_HEIGHT,
+  DEFAULT_HOMEPAGE,
+  TITLE_MOTTO,
+  WEATHER_LOCATION
+} from '@shared/constants'
 import { IpcChannel, type TabList, type TabState } from '@shared/ipc'
 import type { IpcRouter } from '../ipc/IpcRouter'
 import type { SessionManager } from '../sessions/SessionManager'
 import { TabManager } from '../tabs/TabManager'
+import type { WeatherService } from '../weather/WeatherService'
+import { buildWindowTitle, msUntilNextMinute } from './title-bar'
 import { buildContextMenu } from './context-menu'
 import { attachShortcuts } from './shortcuts'
 import { guardUiNavigation } from './navigation-guard'
@@ -27,7 +34,8 @@ export interface UiSource {
 export function createMainWindow(
   sessions: SessionManager,
   ipc: IpcRouter,
-  ui: UiSource
+  ui: UiSource,
+  weather: WeatherService
 ): BaseWindow {
   const win = new BaseWindow({
     width: 1280,
@@ -35,7 +43,7 @@ export function createMainWindow(
     minWidth: 480,
     minHeight: 360,
     show: false,
-    title: 'Teneke',
+    title: TITLE_MOTTO,
     backgroundColor: '#171717'
   })
 
@@ -65,9 +73,38 @@ export function createMainWindow(
   })
   win.contentView.addChildView(uiView)
 
+  // Title bar: motto · clock · weather — page title (owner request 2026-11-12).
+  let pageTitle = ''
+  const updateTitle = (): void => {
+    if (win.isDestroyed()) return
+    win.setTitle(
+      buildWindowTitle({
+        motto: TITLE_MOTTO,
+        now: new Date(),
+        place: WEATHER_LOCATION.name,
+        weather: weather.current(),
+        pageTitle
+      })
+    )
+  }
+  updateTitle()
+  const unsubscribeWeather = weather.subscribe(updateTitle)
+  // The clock flips exactly on the minute.
+  let clockTimer: NodeJS.Timeout | null = null
+  const scheduleClock = (): void => {
+    clockTimer = setTimeout(() => {
+      updateTitle()
+      scheduleClock()
+    }, msUntilNextMinute(new Date()))
+  }
+  scheduleClock()
+
   const sendTabState = (state: TabState): void => {
     if (win.isDestroyed()) return
-    win.setTitle(state.title.trim() !== '' ? `${state.title.trim()} — Teneke` : 'Teneke')
+    if (pageTitle !== state.title) {
+      pageTitle = state.title
+      updateTitle()
+    }
     if (!uiView.webContents.isDestroyed()) uiView.webContents.send(IpcChannel.tabState, state)
   }
   // HTML fullscreen (video players, games): the page covers the whole screen
@@ -180,6 +217,8 @@ export function createMainWindow(
   })
 
   win.on('closed', () => {
+    if (clockTimer !== null) clearTimeout(clockTimer)
+    unsubscribeWeather()
     tabs.destroyAll()
     if (!uiView.webContents.isDestroyed()) uiView.webContents.close()
   })

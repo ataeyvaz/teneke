@@ -1,12 +1,13 @@
 import { join } from 'node:path'
 import { app, BaseWindow, Menu } from 'electron'
-import { DEFAULT_SEARCH_TEMPLATE, UI_ORIGIN } from '@shared/constants'
+import { DEFAULT_SEARCH_TEMPLATE, UI_ORIGIN, WEATHER_LOCATION } from '@shared/constants'
 import { buildDevCsp } from './app/csp'
 import { registerAppProtocol, registerAppSchemePrivileges } from './app/protocol'
 import { createMainWindow, type UiSource } from './app/window'
 import { IpcRouter } from './ipc/IpcRouter'
 import { PermissionManager } from './permissions/PermissionManager'
 import { SessionManager } from './sessions/SessionManager'
+import { WeatherService } from './weather/WeatherService'
 
 // --- Must happen before 'ready' -------------------------------------------
 // Every renderer is sandboxed, even if a view forgets to ask for it.
@@ -84,11 +85,20 @@ if (!app.requestSingleInstanceLock()) {
       prepareUiSession(ui)
       const ipc = new IpcRouter(ui.origin, DEFAULT_SEARCH_TEMPLATE)
       ipc.register()
-      createMainWindow(sessions, ipc, ui)
+      const weather = new WeatherService(
+        sessions.servicesSession,
+        WEATHER_LOCATION.latitude,
+        WEATHER_LOCATION.longitude
+      )
+      weather.start()
+      app.on('will-quit', () => {
+        weather.stop()
+      })
+      createMainWindow(sessions, ipc, ui, weather)
 
       // macOS: re-create a window when the dock icon is clicked.
       app.on('activate', () => {
-        if (BaseWindow.getAllWindows().length === 0) createMainWindow(sessions, ipc, ui)
+        if (BaseWindow.getAllWindows().length === 0) createMainWindow(sessions, ipc, ui, weather)
       })
     })
     .catch((error: unknown) => {

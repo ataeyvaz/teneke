@@ -42,6 +42,12 @@ test('address bar navigates, shows the site, and back/forward work', async () =>
   // could pretend to be another site); the title goes to the tab.
   await expect(address).toHaveValue(new URL(site.origin).host)
   await expect(activeTab).toContainText('Teneke Test Page')
+  // Window title bar: motto · clock (· weather, when online) — page title.
+  await expect
+    .poll(() => app.evaluate(({ BaseWindow }) => BaseWindow.getAllWindows()[0]?.getTitle() ?? ''))
+    .toMatch(
+      /^Bana ne abi, en büyük Beşiktaş · \d{2}:\d{2}( · İstanbul -?\d+°C.*)? — Teneke Test Page$/
+    )
   // Hover tooltip shows the full address.
   await expect(address).toHaveAttribute('title', `${site.origin}/`)
 

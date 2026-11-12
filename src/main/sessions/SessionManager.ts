@@ -1,5 +1,5 @@
 import { app, session, type Session, type WebContents } from 'electron'
-import { CONTENT_PARTITION, UI_PARTITION } from '@shared/constants'
+import { CONTENT_PARTITION, SERVICES_PARTITION, UI_PARTITION } from '@shared/constants'
 import type { PermissionManager } from '../permissions/PermissionManager'
 import { buildAcceptLanguages, buildUserAgents } from '../app/url-policy'
 import { userAgentFor, type UserAgents } from './site-identity'
@@ -13,6 +13,7 @@ import { buildClientHintHeaders, installRequestHeaders, pageIdentitySchema } fro
 export class SessionManager {
   private ui: Session | null = null
   private content: Session | null = null
+  private services: Session | null = null
   private clientHints: Promise<void> | null = null
   private agents: UserAgents = { own: '', chromeForm: '' }
 
@@ -22,8 +23,10 @@ export class SessionManager {
   init(): void {
     this.ui = session.fromPartition(UI_PARTITION)
     this.content = session.fromPartition(CONTENT_PARTITION)
+    // No "persist:" prefix: kept in memory only, nothing is written to disk.
+    this.services = session.fromPartition(SERVICES_PARTITION)
 
-    for (const ses of [this.ui, this.content]) {
+    for (const ses of [this.ui, this.content, this.services]) {
       this.permissions.apply(ses)
     }
 
@@ -81,6 +84,12 @@ export class SessionManager {
   get uiSession(): Session {
     if (!this.ui) throw new Error('SessionManager.init() has not been called')
     return this.ui
+  }
+
+  /** The browser's own background requests (weather); never used by websites. */
+  get servicesSession(): Session {
+    if (!this.services) throw new Error('SessionManager.init() has not been called')
+    return this.services
   }
 
   get contentSession(): Session {
