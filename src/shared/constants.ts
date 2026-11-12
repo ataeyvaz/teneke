@@ -26,7 +26,10 @@ export const DEFAULT_SEARCH_TEMPLATE = 'https://duckduckgo.com/?q=%s'
  */
 export const DUAL_SEARCH_TEMPLATES = {
   left: 'https://duckduckgo.com/?q=%s',
-  right: 'https://www.google.com/search?q=%s'
+  // udm=14: Google's plain "Web" results view, without the AI Overview box or
+  // AI Mode (owner decision 2026-11-12). An unofficial but widely used
+  // parameter; Google may change it.
+  right: 'https://www.google.com/search?q=%s&udm=14'
 } as const
 
 /** Session partitions. The UI never shares a session with web content. */
