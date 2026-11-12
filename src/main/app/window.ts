@@ -4,6 +4,7 @@ import { resolveDualSearchTemplates } from './dual-search-config'
 import { BROWSER_UI_HEIGHT, TITLE_MOTTO } from '@shared/constants'
 import { IpcChannel, type TabList, type TabState } from '@shared/ipc'
 import type { DownloadManager } from '../downloads/DownloadManager'
+import type { HttpsFallback } from '../tabs/TabManager'
 import { taskbarProgress } from '../downloads/taskbar-progress'
 import type { IpcRouter } from '../ipc/IpcRouter'
 import type { SessionManager } from '../sessions/SessionManager'
@@ -36,7 +37,8 @@ export function createMainWindow(
   ui: UiSource,
   weather: WeatherService,
   settings: SettingsStore,
-  downloads: DownloadManager
+  downloads: DownloadManager,
+  httpsFallback: HttpsFallback
 ): BaseWindow {
   const win = new BaseWindow({
     width: 1280,
@@ -147,7 +149,8 @@ export function createMainWindow(
     onLastTabClosed: () => {
       if (!win.isDestroyed()) win.close()
     },
-    userAgentFor: (url) => sessions.userAgentFor(url)
+    userAgentFor: (url) => sessions.userAgentFor(url),
+    httpsFallback
   })
   attachShortcuts(uiView.webContents, (action) => {
     tabs.runShortcut(action)

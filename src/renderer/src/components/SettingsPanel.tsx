@@ -155,6 +155,20 @@ export function SettingsPanel({ settings, onClose }: SettingsPanelProps): React.
         </Section>
 
         <Section
+          title="Yalnızca HTTPS"
+          description="Şifresiz (http://) adresler şifreli (https://) açılır. Site desteklemiyorsa önce uyarılırsın."
+        >
+          <Toggle
+            label="Yalnızca HTTPS modu"
+            hint="Ev ağındaki cihazlar (modem, yazıcı) ve port numaralı adresler olduğu gibi açılır."
+            checked={settings.httpsOnly}
+            onChange={(enabled) => {
+              run('setSetting', window.teneke.setSetting('httpsOnly', enabled))
+            }}
+          />
+        </Section>
+
+        <Section
           title="Güvenli DNS"
           description="Ziyaret ettiğin sitelerin adları şifreli sorulur; internet sağlayıcın ya da aynı ağdaki biri bunları göremez ve değiştiremez."
         >

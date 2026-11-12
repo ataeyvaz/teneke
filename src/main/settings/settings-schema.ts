@@ -73,7 +73,8 @@ export const SETTING_SCHEMAS = {
   weather,
   dualSearch: z.boolean(),
   hideGoogleAi: z.boolean(),
-  secureDns
+  secureDns,
+  httpsOnly: z.boolean()
 } satisfies { [K in SettingKey]: z.ZodType<Settings[K]> }
 
 export function isSettingKey(value: unknown): value is SettingKey {

@@ -4,7 +4,9 @@ import { UI_ORIGIN } from '@shared/constants'
 import { searchTemplateOf } from '@shared/settings'
 import { chooseSavePath, confirmKeepDangerous } from './downloads/download-dialogs'
 import { DownloadManager } from './downloads/DownloadManager'
-import { installGoogleAiFilter } from './sessions/google-ai'
+import { googleAiRule } from './sessions/google-ai'
+import { HttpsUpgrader } from './sessions/https-upgrade'
+import { RequestPipeline } from './sessions/request-pipeline'
 import { hostResolverOptions, secureDnsTestTemplate } from './sessions/secure-dns'
 import { searchPlaces } from './weather/geocoding'
 import { SettingsStore } from './settings/SettingsStore'
@@ -147,7 +149,16 @@ if (!app.requestSingleInstanceLock()) {
         if (changed === 'secureDns') applySecureDns()
       })
       // Settings that act on every website request.
-      installGoogleAiFilter(sessions.contentSession, () => settings.get().hideGoogleAi)
+      // One pipeline: Electron allows a single webRequest listener per session.
+      const requests = new RequestPipeline()
+      const httpsUpgrader = new HttpsUpgrader(() => settings.get().httpsOnly)
+      requests.addBeforeRequest('https-only', httpsUpgrader.rule)
+      requests.addObserver('https-only', httpsUpgrader.observer)
+      requests.addBeforeRequest(
+        'google-ai',
+        googleAiRule(() => settings.get().hideGoogleAi)
+      )
+      requests.install(sessions.contentSession)
       const downloads = new DownloadManager({
         session: sessions.contentSession,
         pendingDirectory: join(app.getPath('userData'), 'Pending Downloads'),
@@ -183,12 +194,12 @@ if (!app.requestSingleInstanceLock()) {
           console.warn('[storage] Closing the database failed:', error)
         }
       })
-      createMainWindow(sessions, ipc, ui, weather, settings, downloads)
+      createMainWindow(sessions, ipc, ui, weather, settings, downloads, httpsUpgrader)
 
       // macOS: re-create a window when the dock icon is clicked.
       app.on('activate', () => {
         if (BaseWindow.getAllWindows().length === 0) {
-          createMainWindow(sessions, ipc, ui, weather, settings, downloads)
+          createMainWindow(sessions, ipc, ui, weather, settings, downloads, httpsUpgrader)
         }
       })
     })

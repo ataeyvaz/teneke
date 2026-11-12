@@ -57,6 +57,8 @@ export interface Settings {
   hideGoogleAi: boolean
   /** Encrypted DNS (DNS-over-HTTPS). */
   secureDns: SecureDnsChoice
+  /** Upgrade http:// pages to https://; warn when a site has no HTTPS. */
+  httpsOnly: boolean
 }
 
 export type SettingKey = keyof Settings
@@ -72,7 +74,8 @@ export const DEFAULT_SETTINGS: Settings = {
   dualSearch: false,
   // The owner asked for Google without AI answers (2026-11-12).
   hideGoogleAi: true,
-  secureDns: 'automatic'
+  secureDns: 'automatic',
+  httpsOnly: true
 }
 
 /** Search URL template of an engine ("%s" is the encoded query). */

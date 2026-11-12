@@ -18,6 +18,11 @@ interface ErrorPageProps {
  */
 export function ErrorPage({ error, canGoBack, onHome }: ErrorPageProps): React.JSX.Element {
   const text = describeLoadError(error.description)
+  // An http:// address was upgraded and HTTPS did not work (any reason,
+  // including a certificate problem): the user may continue over HTTP.
+  if (error.httpsUpgradeFailed) {
+    return <NoHttpsWarning error={error} canGoBack={canGoBack} onHome={onHome} />
+  }
   if (text.kind === 'certificate') {
     return <CertificateWarning error={error} canGoBack={canGoBack} onHome={onHome} />
   }
@@ -106,6 +111,57 @@ function CertificateWarning({ error, canGoBack, onHome }: ErrorPageProps): React
           <p className="mt-2 break-all">Adres: {formatDisplayUrl(error.url)}</p>
           <p>Hata kodu: {error.description}</p>
           <p>Bilgisayarının tarihi: {new Date().toLocaleString('tr-TR')}</p>
+        </details>
+      </div>
+    </main>
+  )
+}
+
+function NoHttpsWarning({ error, canGoBack, onHome }: ErrorPageProps): React.JSX.Element {
+  return (
+    <main
+      role="alert"
+      aria-label="Güvensiz bağlantı uyarısı"
+      className="flex flex-1 flex-col items-center justify-center overflow-y-auto bg-amber-950 p-8 text-amber-50"
+    >
+      <div className="max-w-xl space-y-4">
+        <h1 className="text-3xl font-semibold">Bu site güvenli bağlantı sunmuyor</h1>
+        <p className="text-lg">
+          Teneke <strong className="break-all">{hostOf(error.url)}</strong> sitesini şifreli
+          bağlantıyla (HTTPS) açmayı denedi, ama site bunu desteklemiyor ya da hata verdi.
+        </p>
+        <p className="text-amber-100">
+          Şifresiz (HTTP) bağlantıda gördüğün ve gönderdiğin her şey, aynı ağdaki başkaları
+          tarafından okunabilir ya da değiştirilebilir. Bu sitede şifre ya da kart bilgisi girme.
+        </p>
+        <div className="flex flex-wrap gap-2 pt-2">
+          <button
+            type="button"
+            className="rounded-md bg-white px-4 py-2 font-medium text-amber-900 hover:bg-amber-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+            onClick={() => {
+              if (canGoBack) run('back', window.teneke.back())
+              else onHome()
+            }}
+          >
+            {canGoBack ? 'Geri dön' : 'Ana sayfaya git'}
+          </button>
+          <button
+            type="button"
+            className="rounded-md px-4 py-2 text-amber-100 ring-1 ring-amber-300/50 hover:bg-amber-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+            onClick={() => {
+              run('continueOverHttp', window.teneke.continueOverHttp())
+            }}
+          >
+            Güvensiz bağlantıyla devam et (HTTP)
+          </button>
+        </div>
+        <details className="pt-2 text-sm text-amber-200">
+          <summary className="cursor-pointer">Ayrıntılar</summary>
+          <p className="mt-2">
+            Yalnızca HTTPS modu açık (Ayarlar). Devam edersen bu site, tarayıcı kapanana kadar
+            şifresiz açılır.
+          </p>
+          <p>Hata kodu: {error.description}</p>
         </details>
       </div>
     </main>

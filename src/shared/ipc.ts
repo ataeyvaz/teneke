@@ -17,6 +17,8 @@ export const IpcChannel = {
   reopenClosedTab: 'tab:reopen-closed',
   /** Right-click on a tab: main shows the native tab menu. */
   tabMenu: 'tab:menu',
+  /** HTTPS-only warning: open the failed site over plain HTTP after all. */
+  continueOverHttp: 'nav:continue-http',
   /** Toolbar "Yan yana" button: enter or leave split view. */
   toggleSplit: 'split:toggle',
   /** Toolbar "İkili arama" switch: on/off (boolean). */
@@ -97,6 +99,11 @@ export interface TabLoadError {
   description: string
   /** The address that failed (shown to the user). */
   url: string
+  /**
+   * HTTPS-only mode upgraded an http:// address and HTTPS did not work: the
+   * UI offers "continue over HTTP" (main remembers which address).
+   */
+  httpsUpgradeFailed: boolean
 }
 
 /**

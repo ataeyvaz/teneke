@@ -206,13 +206,13 @@ export async function startBadCertificateSite(): Promise<TestSite & { requests: 
  * a Teneke the owner has open (the single-instance lock is per profile).
  */
 export async function launchApp(
-  options: { env?: Record<string, string> } = {}
+  options: { env?: Record<string, string>; args?: string[] } = {}
 ): Promise<ElectronApplication> {
   const profile = mkdtempSync(join(tmpdir(), 'teneke-e2e-'))
   const env: Record<string, string> = {}
   for (const [key, value] of Object.entries(process.env)) if (value !== undefined) env[key] = value
   const app = await electron.launch({
-    args: ['.', `--user-data-dir=${profile}`],
+    args: ['.', `--user-data-dir=${profile}`, ...(options.args ?? [])],
     env: { ...env, ...options.env },
     timeout: 20_000
   })

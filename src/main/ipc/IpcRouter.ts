@@ -31,6 +31,8 @@ export interface NavigationTarget {
   reopenClosedTab(): void
   /** Native right-click menu for a tab of the strip. */
   showTabMenu(id: number): boolean
+  /** HTTPS-only warning: load the recorded http:// address; false if none. */
+  continueOverHttp(): boolean
   /** Enters split view with the active tab and its neighbour, or leaves it. */
   toggleSplit(): void
   /** The window the UI belongs to (parent of dialogs such as the folder picker). */
@@ -131,6 +133,7 @@ export class IpcRouter {
     this.handle(IpcChannel.reopenClosedTab, noArgs, (target) => {
       target.reopenClosedTab()
     })
+    this.handle(IpcChannel.continueOverHttp, noArgs, (target) => target.continueOverHttp())
     this.handle(IpcChannel.toggleSplit, noArgs, (target) => {
       target.toggleSplit()
     })

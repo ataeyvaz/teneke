@@ -43,6 +43,8 @@ const api = {
   reopenClosedTab: (): Promise<void> => invoke(IpcChannel.reopenClosedTab),
   showTabMenu: (id: number): Promise<void> => invoke(IpcChannel.tabMenu, id),
   toggleSplit: (): Promise<void> => invoke(IpcChannel.toggleSplit),
+  /** HTTPS-only warning: open the site over plain HTTP (main knows which address). */
+  continueOverHttp: (): Promise<boolean> => request<boolean>(IpcChannel.continueOverHttp),
   setDualSearch: (enabled: boolean): Promise<void> => invoke(IpcChannel.setDualSearch, enabled),
 
   /** Settings panel. Every value is re-validated by the main process. */

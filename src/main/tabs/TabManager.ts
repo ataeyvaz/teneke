@@ -42,6 +42,15 @@ interface Tab {
   openerId: number | null
   /** Allows pop-ups only right after the user clicked or typed in the page. */
   popupGate: PopupGate
+  /** HTTPS-only: the http:// address offered after a failed upgrade. */
+  httpFallbackUrl: string | null
+}
+
+/** HTTPS-only mode hooks (HttpsUpgrader). */
+export interface HttpsFallback {
+  fallbackFor(webContentsId: number, failedUrl: string): string | null
+  allowHttp(webContentsId: number, httpUrl: string): void
+  forget(webContentsId: number): void
 }
 
 /** Where a new tab goes and whether it becomes the active one. */
@@ -72,6 +81,8 @@ export interface TabManagerOptions {
   onLastTabClosed?: () => void
   /** The user agent a site gets (SessionManager.userAgentFor). */
   userAgentFor?: (url: string) => string
+  /** HTTPS-only mode: failed upgrades offer "continue over HTTP". */
+  httpsFallback?: HttpsFallback
 }
 
 const noop = (): void => undefined
@@ -108,6 +119,7 @@ export class TabManager implements NavigationTarget {
       onFocusAddress: noop,
       onLastTabClosed: noop,
       userAgentFor: (): string => '',
+      httpsFallback: { fallbackFor: () => null, allowHttp: noop, forget: noop },
       ...options
     }
   }
@@ -173,7 +185,8 @@ export class TabManager implements NavigationTarget {
       closeRequested: false,
       phase: 'idle',
       openerId: placement.openerId,
-      popupGate: new PopupGate()
+      popupGate: new PopupGate(),
+      httpFallbackUrl: null
     }
 
     guardWebContentNavigation(view.webContents, (popupUrl, disposition) =>
@@ -224,7 +237,13 @@ export class TabManager implements NavigationTarget {
       if (!isMainFrame || code === -3) return
       // Loads are aborted while the window closes; never touch dying views then.
       if (this.closingAll || this.window.isDestroyed() || view.webContents.isDestroyed()) return
-      tab.error = { code, description, url: failedUrl }
+      tab.httpFallbackUrl = this.options.httpsFallback.fallbackFor(view.webContents.id, failedUrl)
+      tab.error = {
+        code,
+        description,
+        url: failedUrl,
+        httpsUpgradeFailed: tab.httpFallbackUrl !== null
+      }
       tab.lastUrl = failedUrl
       tab.phase = 'failed'
       this.applyLayout()
@@ -236,6 +255,8 @@ export class TabManager implements NavigationTarget {
       if (!details.isMainFrame || details.isSameDocument) return
       if (details.url.startsWith('chrome-error://')) return
       setPhase('started')
+      // A stale "continue over HTTP" address must never outlive its warning.
+      tab.httpFallbackUrl = null
       if (tab.error === null) return
       tab.error = null
       this.applyLayout()
@@ -323,7 +344,9 @@ export class TabManager implements NavigationTarget {
       if (tab.id === this.activeTabId) this.options.onHtmlFullscreenChange(false)
     })
 
+    const webContentsId = view.webContents.id
     view.webContents.once('destroyed', () => {
+      this.options.httpsFallback.forget(webContentsId)
       this.removeTab(tab)
     })
 
@@ -590,6 +613,21 @@ export class TabManager implements NavigationTarget {
 
   reload(): void {
     this.activeTab()?.view.webContents.reload()
+  }
+
+  /**
+   * HTTPS-only warning: the user chose to open the site over plain HTTP. The
+   * address is the one main recorded for the failed upgrade (never from the UI).
+   */
+  continueOverHttp(): boolean {
+    const tab = this.activeTab()
+    const url = tab?.httpFallbackUrl ?? null
+    // Only while the warning is on screen.
+    if (!tab || url === null || tab.error?.httpsUpgradeFailed !== true) return false
+    tab.httpFallbackUrl = null
+    this.options.httpsFallback.allowHttp(tab.view.webContents.id, url)
+    this.load(tab.view, url)
+    return true
   }
 
   stop(): void {

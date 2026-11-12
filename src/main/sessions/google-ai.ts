@@ -1,4 +1,4 @@
-import type { Session } from 'electron'
+import type { BeforeRequestRule } from './request-pipeline'
 
 /**
  * "Google'da yapay zeka özetini gizle" (owner request 2026-11-12): Google web
@@ -32,19 +32,13 @@ export function withoutGoogleAi(raw: string): string | null {
 }
 
 /**
- * Redirects page loads of Google searches to the "Web" view while
- * `isEnabled()` (the setting) is on. Electron allows one onBeforeRequest
- * listener per session: the ad blocker (Phase 4) must chain with this one.
+ * onBeforeRequest rule (RequestPipeline): page loads of Google searches go to
+ * the "Web" view while `isEnabled()` (the setting) is on.
  */
-export function installGoogleAiFilter(ses: Session, isEnabled: () => boolean): void {
-  ses.webRequest.onBeforeRequest({ urls: ['*://*/search*'] }, (details, callback) => {
-    if (details.resourceType === 'mainFrame' && isEnabled()) {
-      const redirectURL = withoutGoogleAi(details.url)
-      if (redirectURL !== null) {
-        callback({ redirectURL })
-        return
-      }
-    }
-    callback({})
-  })
+export function googleAiRule(isEnabled: () => boolean): BeforeRequestRule {
+  return (details) => {
+    if (details.resourceType !== 'mainFrame' || !isEnabled()) return null
+    const redirectURL = withoutGoogleAi(details.url)
+    return redirectURL === null ? null : { redirectURL }
+  }
 }
