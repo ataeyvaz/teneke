@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { FiltersEngine } from '@ghostery/adblocker'
@@ -187,16 +187,42 @@ describe('filter list cache', () => {
     })
   })
 
-  it('an old cache is refreshed; when offline the old lists are still used', async () => {
+  it('an old cache is used at once and refreshed later; offline it is kept', async () => {
     const path = join(dir, 'lists.bin')
     writeFileSync(path, FiltersEngine.parse(FILTERS).serialize())
     const old = (Date.now() - LIST_MAX_AGE_MS - 60_000) / 1000
     utimesSync(path, old, old)
     const fetch = vi.fn(() => Promise.reject(new Error('offline')))
-    const b = new AdBlocker(options(path, fetch))
+    const b = new AdBlocker({ ...options(path, fetch), refreshDelayMs: 5 })
     await b.load()
-    expect(fetch).toHaveBeenCalled()
     expect(b.isReady).toBe(true)
+    expect(fetch).not.toHaveBeenCalled() // not during startup
+    await vi.waitFor(() => {
+      expect(fetch).toHaveBeenCalled()
+    })
+    expect(b.rule(request('https://ads.example/x.js', 'script', 'https://news.com/'))).toEqual({
+      cancel: true
+    })
+  })
+
+  it('downloaded lists replace the old ones and are kept on disk', async () => {
+    const path = join(dir, 'lists.bin')
+    const fetch = vi.fn(() => Promise.resolve(new Response('||fresh-ads.example^')))
+    const parsed: string[] = []
+    const b = new AdBlocker({
+      ...options(path, fetch),
+      parseLists: (text) => {
+        parsed.push(text)
+        return Promise.resolve(FiltersEngine.parse(text).serialize())
+      }
+    })
+    await b.load()
+    expect(b.isReady).toBe(true)
+    expect(parsed).toHaveLength(1) // parsed through the given parser (a worker in the app)
+    expect(
+      b.rule(request('https://fresh-ads.example/x.js', 'script', 'https://news.com/'))
+    ).toEqual({ cancel: true })
+    expect(FiltersEngine.deserialize(new Uint8Array(readFileSync(path)))).toBeTruthy()
   })
 
   it('a damaged cache and no network: starts without blocking, no crash', async () => {

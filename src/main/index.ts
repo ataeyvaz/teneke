@@ -10,6 +10,7 @@ import {
   isCoveredBy,
   withSiteBlocking
 } from './blocker/AdBlocker'
+import { parseListsInWorker } from './blocker/parse-in-worker'
 import { chooseSavePath, confirmKeepDangerous } from './downloads/download-dialogs'
 import { DownloadManager } from './downloads/DownloadManager'
 import { googleAiRule } from './sessions/google-ai'
@@ -176,7 +177,8 @@ if (!app.requestSingleInstanceLock()) {
         isAllowedSite: (host) => isCoveredBy(host, settings.get().adBlocker.allowedSites),
         cachePath: join(app.getPath('userData'), 'filter-lists.bin'),
         fetch: (url) => sessions.servicesSession.fetch(url),
-        testFilters: testFilterList()
+        testFilters: testFilterList(),
+        parseLists: parseListsInWorker
       })
       void blocker.load()
       app.on('web-contents-created', (_event, contents) => {

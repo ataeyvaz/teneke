@@ -1,5 +1,5 @@
 import { readFile, stat, writeFile } from 'node:fs/promises'
-import { FiltersEngine, Request } from '@ghostery/adblocker'
+import { adsAndTrackingLists, fetchLists, FiltersEngine, Request } from '@ghostery/adblocker'
 import type {
   OnBeforeRequestListenerDetails,
   OnHeadersReceivedListenerDetails,
@@ -112,7 +112,19 @@ export interface AdBlockerOptions {
   /** e2e: filter list text used instead of downloading. */
   testFilters?: string | null
   now?: () => number
+  /**
+   * Turns list text into a serialized engine. The app passes a worker thread
+   * (parsing takes 1-2 s of CPU); the default parses in place (tests).
+   */
+  parseLists?: (text: string) => Promise<Uint8Array>
+  /** An outdated list is used at once and refreshed this much later (ms). */
+  refreshDelayMs?: number
 }
+
+const DEFAULT_REFRESH_DELAY_MS = 60_000
+
+const parseInPlace = (text: string): Promise<Uint8Array> =>
+  Promise.resolve(FiltersEngine.parse(text).serialize())
 
 /** Host name of an address, or null. */
 export function hostnameOf(raw: string): string | null {
@@ -169,9 +181,20 @@ export class AdBlocker {
         this.engine = FiltersEngine.parse(this.options.testFilters)
         return
       }
-      this.engine =
-        (await this.fromFreshCache()) ?? (await this.download()) ?? (await this.fromCache())
-      if (this.engine === null) console.warn('[blocker] No filter lists yet; nothing is blocked')
+      this.engine = await this.fromFreshCache()
+      if (this.engine !== null) return
+      // Outdated lists still block well: use them now, refresh in a while
+      // (not during startup). No lists at all: download right away.
+      this.engine = await this.fromCache()
+      if (this.engine !== null) {
+        const timer = setTimeout(() => {
+          void this.refresh()
+        }, this.options.refreshDelayMs ?? DEFAULT_REFRESH_DELAY_MS)
+        timer.unref()
+        return
+      }
+      await this.refresh()
+      if (!this.isReady) console.warn('[blocker] No filter lists yet; nothing is blocked')
     } catch (error) {
       console.error('[blocker] Loading the filter lists failed:', error)
     }
@@ -303,16 +326,20 @@ export class AdBlocker {
     }
   }
 
-  private async download(): Promise<FiltersEngine | null> {
+  /** Downloads fresh lists; the new engine replaces the old one only on success. */
+  private async refresh(): Promise<void> {
     try {
-      const engine = await FiltersEngine.fromPrebuiltAdsAndTracking(this.options.fetch)
-      await writeFile(this.options.cachePath, engine.serialize()).catch((error: unknown) => {
+      // The lists only: the "resources" file is for redirecting requests,
+      // which this blocker never does (it cancels).
+      const lists = await fetchLists(this.options.fetch, adsAndTrackingLists)
+      const bytes = await (this.options.parseLists ?? parseInPlace)(lists.join('\n'))
+      this.engine = FiltersEngine.deserialize(bytes)
+      await writeFile(this.options.cachePath, bytes).catch((error: unknown) => {
         console.warn('[blocker] Could not keep the filter lists:', error)
       })
-      return engine
+      console.info('[blocker] Filter lists updated')
     } catch (error) {
-      console.warn('[blocker] Downloading the filter lists failed:', error)
-      return null
+      console.warn('[blocker] Downloading the filter lists failed; keeping the old ones:', error)
     }
   }
 }

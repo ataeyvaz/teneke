@@ -26,6 +26,7 @@
     "security": "electronegativity -i src -r -e 45.3.1",
     "pack": "npm run build && electron-builder --win dir",
     "test:packaged": "node scripts/check-packaged.mjs",
+    "perf": "electron-vite build && node scripts/measure-performance.mjs",
     "typecheck:e2e": "tsc --noEmit -p tsconfig.e2e.json",
     "test:compat": "electron-vite build && playwright test --config playwright.compat.config.ts"
   },
