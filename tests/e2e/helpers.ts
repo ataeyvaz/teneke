@@ -87,6 +87,31 @@ export async function startTestSite(): Promise<TestSite> {
       res.end('teneke e2e download')
       return
     }
+    // A slow download (2 MB in 64 KB steps every 100 ms, about 3 s) so the
+    // panel can show progress and pause / resume / cancel can be tried.
+    if (req.url === '/slow.bin') {
+      const chunk = Buffer.alloc(64 * 1024, 7)
+      const steps = 32
+      res.writeHead(200, {
+        'Content-Type': 'application/octet-stream',
+        'Content-Length': String(chunk.length * steps),
+        'Content-Disposition': 'attachment; filename="slow.bin"'
+      })
+      let sent = 0
+      const timer = setInterval(() => {
+        if (sent === steps || res.destroyed) {
+          clearInterval(timer)
+          res.end()
+          return
+        }
+        sent++
+        res.write(chunk)
+      }, 100)
+      req.on('close', () => {
+        clearInterval(timer)
+      })
+      return
+    }
     // A "program" (dangerous type): must wait for the user's Keep / Delete.
     if (req.url === '/setup.exe') {
       res.writeHead(200, {

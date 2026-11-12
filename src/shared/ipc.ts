@@ -29,8 +29,19 @@ export const IpcChannel = {
   chooseDownloadDirectory: 'settings:choose-download-directory',
   /** UI -> main: find places for the title bar weather (returns WeatherPlace[]). */
   searchWeatherPlaces: 'weather:search-places',
-  /** UI -> main: the settings panel opened/closed (boolean); it covers the page area. */
+  /**
+   * UI -> main: a panel drawn by the UI (settings, downloads) opened/closed
+   * (boolean); while open it covers the page area.
+   */
   setSettingsPanel: 'ui:settings-panel',
+  /** UI -> main: all downloads of this session (returns DownloadEntry[]). */
+  getDownloads: 'downloads:get',
+  /** UI -> main: (DownloadAction, download id); returns whether it was done. */
+  downloadAction: 'downloads:action',
+  /** UI -> main: remove finished downloads from the list (files stay). */
+  clearDownloads: 'downloads:clear',
+  /** main -> UI: the download list changed (DownloadEntry[]). */
+  downloadsChanged: 'downloads:changed',
   /** main -> UI: settings changed (Settings). */
   settingsChanged: 'settings:changed',
   /** main -> UI: state of the active tab. */
@@ -108,4 +119,36 @@ export interface TabState {
   canGoForward: boolean
   /** Set while the page failed to load; the UI then shows an error page. */
   error: TabLoadError | null
+}
+
+/** What the downloads panel can do with one download (by id, never by path). */
+export const DOWNLOAD_ACTIONS = ['pause', 'resume', 'cancel', 'open', 'show', 'remove'] as const
+export type DownloadAction = (typeof DOWNLOAD_ACTIONS)[number]
+
+/**
+ * progressing / paused: being downloaded. awaiting: a program file waiting
+ * for the user's "Keep / Delete". deleted: the user chose "Delete".
+ */
+export type DownloadStatus =
+  'progressing' | 'paused' | 'awaiting' | 'completed' | 'cancelled' | 'interrupted' | 'deleted'
+
+/** One row of the downloads panel. Paths stay in the main process. */
+export interface DownloadEntry {
+  id: number
+  fileName: string
+  /** Host name the file comes from, e.g. "example.com". */
+  source: string
+  status: DownloadStatus
+  receivedBytes: number
+  /** 0 when the server did not say how big the file is. */
+  totalBytes: number
+  bytesPerSecond: number
+  /** Milliseconds since the UNIX epoch. */
+  startedAt: number
+  /** Set once the download is no longer running. */
+  endedAt: number | null
+  /** A program / script type (asked "Keep / Delete"); information only. */
+  isProgram: boolean
+  /** An interrupted download that Chromium can continue. */
+  canResume: boolean
 }

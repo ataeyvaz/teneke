@@ -33,8 +33,21 @@ body {
   animation: loading-slide 1.1s ease-in-out infinite;
 }
 
+/* Downloads button ring while a file of unknown size downloads. */
+.spin-ring {
+  transform-origin: 12px 12px;
+  animation: spin-ring 1.2s linear infinite;
+}
+
+@keyframes spin-ring {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .loading-bar {
+  .loading-bar,
+  .spin-ring {
     animation: none;
   }
 }

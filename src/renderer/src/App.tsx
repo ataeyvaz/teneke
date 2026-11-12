@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
-import type { TabList, TabState } from '@shared/ipc'
+import type { DownloadEntry, TabList, TabState } from '@shared/ipc'
 import type { Settings } from '@shared/settings'
+import { DownloadsButton } from './components/DownloadsButton'
+import { DownloadsPanel } from './components/DownloadsPanel'
 import { SettingsPanel } from './components/SettingsPanel'
 import { AddressBar } from './components/AddressBar'
 import { ErrorPage } from './components/ErrorPage'
@@ -72,17 +74,33 @@ export function App(): React.JSX.Element {
     )
     return window.teneke.onSettings(setSettings)
   }, [])
-  // The main process hides the page and lets this view cover the page area.
+  // Downloads: loaded once, then pushed by the main process on every change.
+  const [downloads, setDownloads] = useState<DownloadEntry[]>([])
+  const [downloadsOpen, setDownloadsOpen] = useState(false)
   useEffect(() => {
-    run('setSettingsPanelOpen', window.teneke.setSettingsPanelOpen(settingsOpen))
-  }, [settingsOpen])
+    run(
+      'getDownloads',
+      window.teneke.getDownloads().then((loaded) => {
+        setDownloads(loaded)
+      })
+    )
+    return window.teneke.onDownloads(setDownloads)
+  }, [])
+
+  // A panel (settings or downloads; one at a time) is open: the main process
+  // hides the page and lets this view cover the page area.
+  const panelOpen = settingsOpen || downloadsOpen
+  useEffect(() => {
+    run('setSettingsPanelOpen', window.teneke.setSettingsPanelOpen(panelOpen))
+  }, [panelOpen])
   // Going somewhere (another tab, a new page load) shows that page: the panel
   // closes. Derived while rendering (React's pattern for "reset on change").
   const [seenTab, setSeenTab] = useState({ id: tab.id, phase: tab.loadPhase })
   if (seenTab.id !== tab.id || seenTab.phase !== tab.loadPhase) {
     setSeenTab({ id: tab.id, phase: tab.loadPhase })
-    if (settingsOpen && (seenTab.id !== tab.id || tab.loadPhase === 'started')) {
+    if (panelOpen && (seenTab.id !== tab.id || tab.loadPhase === 'started')) {
       setSettingsOpen(false)
+      setDownloadsOpen(false)
     }
   }
 
@@ -160,10 +178,19 @@ export function App(): React.JSX.Element {
           <rect x="3" y="4" width="18" height="16" rx="2" />
           <path d="M12 4v16" />
         </NavButton>
+        <DownloadsButton
+          downloads={downloads}
+          open={downloadsOpen}
+          onClick={() => {
+            setSettingsOpen(false)
+            setDownloadsOpen(!downloadsOpen)
+          }}
+        />
         <NavButton
           label="Ayarlar"
           pressed={settingsOpen}
           onClick={() => {
+            setDownloadsOpen(false)
             setSettingsOpen(!settingsOpen)
           }}
         >
@@ -178,7 +205,14 @@ export function App(): React.JSX.Element {
           />
         )}
       </header>
-      {settingsOpen && settings ? (
+      {downloadsOpen ? (
+        <DownloadsPanel
+          downloads={downloads}
+          onClose={() => {
+            setDownloadsOpen(false)
+          }}
+        />
+      ) : settingsOpen && settings ? (
         <SettingsPanel
           settings={settings}
           onClose={() => {

@@ -54,7 +54,7 @@ test('a program download waits for the question; "Sil" deletes it', async () => 
   await typeAddress(ui, `${site.origin}/setup.exe`)
   await expect.poll(asked).toHaveLength(1)
   const [question] = await asked()
-  expect(question).toContain('"setup.exe" bilgisayarınıza zarar verebilir.')
+  expect(question).toContain('"setup.exe" bir program dosyası.')
   expect(question).toContain(`Kaynak: ${new URL(site.origin).host}`)
 
   const pending = await pendingDirectory()
@@ -75,4 +75,111 @@ test('ordinary files are saved without a question', async () => {
   await typeAddress(ui, `${site.origin}/download.txt`)
   await expect.poll(() => readdirSync(folder)).toEqual(['teneke-indirme.txt'])
   expect(await asked()).toEqual([])
+})
+
+/** Replaces shell.openPath / showItemInFolder: records what would be opened. */
+async function recordShell(): Promise<void> {
+  await app.evaluate(({ shell }) => {
+    const calls: string[] = []
+    ;(globalThis as { __shell?: string[] }).__shell = calls
+    shell.openPath = (path: string) => {
+      calls.push(`open:${path}`)
+      return Promise.resolve('')
+    }
+    shell.showItemInFolder = (path: string) => {
+      calls.push(`show:${path}`)
+    }
+  })
+}
+
+const shellCalls = (): Promise<string[]> =>
+  app.evaluate(() => (globalThis as { __shell?: string[] }).__shell ?? [])
+
+const statusOf = (name: string): Promise<string> =>
+  ui.getByRole('listitem', { name }).getByTestId('download-status').innerText()
+
+test('the panel shows size, percentage, speed and times; pause, resume, open, show', async () => {
+  await recordShell()
+  await typeAddress(ui, `${site.origin}/slow.bin`)
+  // Progress is visible in the toolbar without opening the panel.
+  await expect(ui.getByRole('button', { name: 'İndirmeler' })).toHaveAttribute(
+    'title',
+    /İndirmeler: 1 dosya iniyor/
+  )
+  await ui.getByRole('button', { name: 'İndirmeler' }).click()
+  const row = ui.getByRole('listitem', { name: 'slow.bin' })
+  await expect(row).toBeVisible()
+  await expect.poll(() => statusOf('slow.bin')).toMatch(/^%\d+ · .* \/ 2 MB · .*geçen \d+ sn$/)
+  await expect(row.getByText(new URL(site.origin).host)).toBeVisible()
+
+  await row.getByRole('button', { name: 'Duraklat' }).click()
+  await expect.poll(() => statusOf('slow.bin')).toMatch(/Duraklatıldı/)
+  await row.getByRole('button', { name: 'Devam' }).click()
+  await expect
+    .poll(() => statusOf('slow.bin'), { timeout: 15_000 })
+    .toMatch(/^Tamamlandı · 2 MB · .* sürdü$/)
+  expect(readdirSync(folder)).toEqual(['slow.bin'])
+
+  await row.getByRole('button', { name: 'Aç' }).click()
+  await row.getByRole('button', { name: 'Klasörde göster' }).click()
+  const file = join(folder, 'slow.bin')
+  await expect.poll(shellCalls).toEqual([`open:${file}`, `show:${file}`])
+
+  // Removing from the list keeps the file.
+  await row.getByRole('button', { name: 'slow.bin listeden kaldır' }).click()
+  await expect(row).toHaveCount(0)
+  expect(readdirSync(folder)).toEqual(['slow.bin'])
+  // Esc closes the panel; the page is back.
+  await ui.keyboard.press('Escape')
+  await expect(ui.getByRole('dialog', { name: 'İndirmeler' })).toHaveCount(0)
+})
+
+test('cancel stops the download and leaves no file', async () => {
+  await typeAddress(ui, `${site.origin}/slow.bin`)
+  await ui.getByRole('button', { name: 'İndirmeler' }).click()
+  const row = ui.getByRole('listitem', { name: 'slow.bin' })
+  await row.getByRole('button', { name: 'İptal' }).click()
+  await expect.poll(() => statusOf('slow.bin')).toBe('İptal edildi')
+  await expect.poll(() => readdirSync(folder)).toEqual([])
+  await expect(row.getByRole('button', { name: 'Aç' })).toHaveCount(0)
+})
+
+test('a kept program file is listed as such and can be opened (the user decides)', async () => {
+  await recordShell()
+  await answerQuestions('Tut')
+  await typeAddress(ui, `${site.origin}/setup.exe`)
+  await expect.poll(() => readdirSync(folder)).toEqual(['setup.exe'])
+  await ui.getByRole('button', { name: 'İndirmeler' }).click()
+  const row = ui.getByRole('listitem', { name: 'setup.exe' })
+  await expect(row.getByText('Program dosyası')).toBeVisible()
+  await row.getByRole('button', { name: 'Aç' }).click()
+  await expect.poll(shellCalls).toEqual([`open:${join(folder, 'setup.exe')}`])
+})
+
+test('download IPC takes only an id: paths and unknown ids are refused', async () => {
+  await recordShell()
+  const results = await ui.evaluate(() => {
+    const out = (call: Promise<boolean>): Promise<string> =>
+      call.then(
+        (done) => (done ? 'done' : 'refused'),
+        () => 'rejected'
+      )
+    const act = window.teneke.downloadAction as (...args: unknown[]) => Promise<boolean>
+    return Promise.all([
+      out(act('open', 'C:\\Windows\\System32\\cmd.exe')),
+      out(act('run', 1)),
+      out(act('open', -1)),
+      out(window.teneke.downloadAction('open', 999))
+    ])
+  })
+  expect(results).toEqual(['rejected', 'rejected', 'rejected', 'refused'])
+  expect(await shellCalls()).toEqual([])
+})
+
+test('downloaded files carry the "from the internet" mark for Windows and antivirus', async () => {
+  await typeAddress(ui, `${site.origin}/download.txt`)
+  await expect.poll(() => readdirSync(folder)).toEqual(['teneke-indirme.txt'])
+  const mark = join(folder, 'teneke-indirme.txt:Zone.Identifier')
+  await expect.poll(() => existsSync(mark)).toBe(true)
+  expect(readFileSync(mark, 'utf8')).toMatch(/ZoneId=\d/)
 })

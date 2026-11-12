@@ -3,6 +3,8 @@ import { app, BaseWindow, Menu, WebContentsView } from 'electron'
 import { resolveDualSearchTemplates } from './dual-search-config'
 import { BROWSER_UI_HEIGHT, TITLE_MOTTO } from '@shared/constants'
 import { IpcChannel, type TabList, type TabState } from '@shared/ipc'
+import type { DownloadManager } from '../downloads/DownloadManager'
+import { taskbarProgress } from '../downloads/taskbar-progress'
 import type { IpcRouter } from '../ipc/IpcRouter'
 import type { SessionManager } from '../sessions/SessionManager'
 import type { SettingsStore } from '../settings/SettingsStore'
@@ -33,7 +35,8 @@ export function createMainWindow(
   ipc: IpcRouter,
   ui: UiSource,
   weather: WeatherService,
-  settings: SettingsStore
+  settings: SettingsStore,
+  downloads: DownloadManager
 ): BaseWindow {
   const win = new BaseWindow({
     width: 1280,
@@ -207,6 +210,15 @@ export function createMainWindow(
     tabs.refreshList()
     updateTitle()
   })
+  // Downloads: the panel's list, and progress on the Windows taskbar icon.
+  const unsubscribeDownloads = downloads.subscribe((list) => {
+    if (win.isDestroyed()) return
+    if (!uiView.webContents.isDestroyed()) {
+      uiView.webContents.send(IpcChannel.downloadsChanged, list)
+    }
+    const { progress, mode } = taskbarProgress(list)
+    win.setProgressBar(progress, { mode })
+  })
   uiView.webContents.loadURL(ui.url).catch((error: unknown) => {
     // The window may already be closed (load aborted); never touch it then.
     if (win.isDestroyed()) return
@@ -232,6 +244,7 @@ export function createMainWindow(
     if (clockTimer !== null) clearTimeout(clockTimer)
     unsubscribeWeather()
     unsubscribeSettings()
+    unsubscribeDownloads()
     tabs.destroyAll()
     if (!uiView.webContents.isDestroyed()) uiView.webContents.close()
   })

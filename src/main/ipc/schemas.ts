@@ -1,5 +1,10 @@
 import { z } from 'zod'
-import { MAX_ADDRESS_INPUT_LENGTH, MAX_PLACE_QUERY_LENGTH, MAX_TAB_INDEX } from '@shared/ipc'
+import {
+  DOWNLOAD_ACTIONS,
+  MAX_ADDRESS_INPUT_LENGTH,
+  MAX_PLACE_QUERY_LENGTH,
+  MAX_TAB_INDEX
+} from '@shared/ipc'
 import type { SettingKey } from '@shared/settings'
 import { SETTING_SCHEMAS } from '../settings/settings-schema'
 
@@ -24,6 +29,10 @@ export const noArgs = z.tuple([])
 export const tabIdArgs = z.tuple([tabId])
 export const moveTabArgs = z.tuple([tabId, tabIndex])
 export const booleanArgs = z.tuple([z.boolean()])
+
+/** Download ids are positive integers handed out by DownloadManager. */
+const downloadId = z.number().int().positive().max(Number.MAX_SAFE_INTEGER)
+export const downloadActionArgs = z.tuple([z.enum(DOWNLOAD_ACTIONS), downloadId])
 
 /** Any known setting key; the value itself is checked by the setting's own rule. */
 export const setSettingArgs = z.tuple([

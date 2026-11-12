@@ -1,5 +1,11 @@
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
-import { IpcChannel, type TabList, type TabState } from '@shared/ipc'
+import {
+  IpcChannel,
+  type DownloadAction,
+  type DownloadEntry,
+  type TabList,
+  type TabState
+} from '@shared/ipc'
 import type { Settings, SettingKey, WeatherPlace } from '@shared/settings'
 
 /**
@@ -54,6 +60,24 @@ const api = {
     ipcRenderer.on(IpcChannel.settingsChanged, handler)
     return () => {
       ipcRenderer.removeListener(IpcChannel.settingsChanged, handler)
+    }
+  },
+
+  /**
+   * Downloads panel. A download is only ever named by its id: the main
+   * process looks up the file itself (the UI never sends a path).
+   */
+  getDownloads: (): Promise<DownloadEntry[]> => request<DownloadEntry[]>(IpcChannel.getDownloads),
+  downloadAction: (action: DownloadAction, id: number): Promise<boolean> =>
+    request<boolean>(IpcChannel.downloadAction, action, id),
+  clearDownloads: (): Promise<void> => invoke(IpcChannel.clearDownloads),
+  onDownloads: (listener: (list: DownloadEntry[]) => void): (() => void) => {
+    const handler = (_event: IpcRendererEvent, list: DownloadEntry[]): void => {
+      listener(list)
+    }
+    ipcRenderer.on(IpcChannel.downloadsChanged, handler)
+    return () => {
+      ipcRenderer.removeListener(IpcChannel.downloadsChanged, handler)
     }
   },
 

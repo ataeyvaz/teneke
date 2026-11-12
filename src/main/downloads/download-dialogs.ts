@@ -10,7 +10,10 @@ function parentWindow(): BaseWindow | undefined {
   return BaseWindow.getFocusedWindow() ?? BaseWindow.getAllWindows()[0]
 }
 
-/** "Keep / Delete" question for a dangerous file; true only for "Keep". */
+/**
+ * "Keep / Delete" question for a program file; true only for "Keep". It
+ * informs (the type, not a scan); the decision is the user's.
+ */
 export async function confirmKeepDangerous(download: DangerousDownload): Promise<boolean> {
   const options: MessageBoxOptions = {
     type: 'warning',
@@ -18,12 +21,13 @@ export async function confirmKeepDangerous(download: DangerousDownload): Promise
     defaultId: 0, // Enter deletes
     cancelId: 0, // Esc / closing the question deletes
     noLink: true,
-    title: 'Tehlikeli olabilecek dosya',
-    message: `"${download.fileName}" bilgisayarınıza zarar verebilir.`,
+    title: 'Program dosyası',
+    message: `"${download.fileName}" bir program dosyası.`,
     detail:
       `Kaynak: ${download.source}\n\n` +
-      'Bu tür dosyalar açıldığında program çalıştırır. ' +
-      'Dosyayı ve geldiği siteyi tanımıyorsan sil.'
+      'Açıldığında bilgisayarında program olarak çalışır. Teneke dosyanın içeriğini ' +
+      'taramaz, yalnızca türüne bakarak soruyor. Dosyayı ve geldiği siteyi tanıyorsan ' +
+      'tut, tanımıyorsan sil.'
   }
   const parent = parentWindow()
   const result = parent

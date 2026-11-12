@@ -1,5 +1,5 @@
 import { join } from 'node:path'
-import { app, BaseWindow, dialog, Menu } from 'electron'
+import { app, BaseWindow, dialog, Menu, shell } from 'electron'
 import { UI_ORIGIN } from '@shared/constants'
 import { searchTemplateOf } from '@shared/settings'
 import { chooseSavePath, confirmKeepDangerous } from './downloads/download-dialogs'
@@ -139,7 +139,11 @@ if (!app.requestSingleInstanceLock()) {
         pendingDirectory: join(app.getPath('userData'), 'Pending Downloads'),
         downloadDirectory: () => settings.get().downloadDirectory,
         confirmKeep: confirmKeepDangerous,
-        chooseSavePath
+        chooseSavePath,
+        openPath: (path) => shell.openPath(path),
+        showItemInFolder: (path) => {
+          shell.showItemInFolder(path)
+        }
       })
       downloads.install()
 
@@ -148,7 +152,12 @@ if (!app.requestSingleInstanceLock()) {
         settings: () => settings.get(),
         setSetting: (key, value) => settings.set(key, value),
         chooseDownloadDirectory: (parent) => chooseDownloadDirectory(parent, settings),
-        searchWeatherPlaces: (query) => searchPlaces(sessions.servicesSession, query)
+        searchWeatherPlaces: (query) => searchPlaces(sessions.servicesSession, query),
+        downloads: () => downloads.list(),
+        downloadAction: (action, id) => downloads.act(action, id),
+        clearDownloads: () => {
+          downloads.clearFinished()
+        }
       })
       ipc.register()
       app.on('will-quit', () => {
@@ -160,12 +169,12 @@ if (!app.requestSingleInstanceLock()) {
           console.warn('[storage] Closing the database failed:', error)
         }
       })
-      createMainWindow(sessions, ipc, ui, weather, settings)
+      createMainWindow(sessions, ipc, ui, weather, settings, downloads)
 
       // macOS: re-create a window when the dock icon is clicked.
       app.on('activate', () => {
         if (BaseWindow.getAllWindows().length === 0) {
-          createMainWindow(sessions, ipc, ui, weather, settings)
+          createMainWindow(sessions, ipc, ui, weather, settings, downloads)
         }
       })
     })

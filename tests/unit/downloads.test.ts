@@ -16,9 +16,14 @@ import { isDangerousFileName } from '../../src/main/downloads/dangerous-types'
 import {
   downloadSource,
   DownloadManager,
+  MAX_LISTED_DOWNLOADS,
   MAX_PENDING_DANGEROUS,
-  type DangerousDownload
+  type DangerousDownload,
+  type DownloadManagerOptions
 } from '../../src/main/downloads/DownloadManager'
+import { taskbarProgress } from '../../src/main/downloads/taskbar-progress'
+import { downloadActionArgs } from '../../src/main/ipc/schemas'
+import type { DownloadEntry } from '../../src/shared/ipc'
 
 describe('isDangerousFileName', () => {
   it.each([
@@ -86,9 +91,58 @@ class FakeItem extends EventEmitter {
   getSavePath(): string {
     return this.savePath
   }
+  received = 0
+  total = 1000
+  speed = 0
+  paused = false
+  resumable = false
+  calls: string[] = []
+  getReceivedBytes(): number {
+    return this.received
+  }
+  getTotalBytes(): number {
+    return this.total
+  }
+  getCurrentBytesPerSecond(): number {
+    return this.speed
+  }
+  getStartTime(): number {
+    return 1_700_000_000.5 // seconds, like Electron
+  }
+  isPaused(): boolean {
+    return this.paused
+  }
+  canResume(): boolean {
+    return this.resumable
+  }
+  pause(): void {
+    this.calls.push('pause')
+    this.paused = true
+  }
+  resume(): void {
+    this.calls.push('resume')
+    this.paused = false
+  }
+  cancel(): void {
+    this.calls.push('cancel')
+    this.emit('done', {}, 'cancelled')
+  }
+  /** Chromium reports progress. */
+  progress(
+    received: number,
+    speed: number,
+    state: 'progressing' | 'interrupted' = 'progressing'
+  ): void {
+    this.received = received
+    this.speed = speed
+    this.emit('updated', {}, state)
+  }
   /** What Chromium does: writes the file, then reports the end state. */
   finish(state: 'completed' | 'cancelled' | 'interrupted' = 'completed'): void {
-    if (state === 'completed') writeFileSync(this.savePath, `content of ${this.name}`)
+    if (state === 'completed') {
+      writeFileSync(this.savePath, `content of ${this.name}`)
+      this.received = this.total
+    }
     this.emit('done', {}, state)
   }
 }
@@ -101,7 +155,10 @@ let questions: DangerousDownload[]
 let answer: boolean
 let savePath: string | null
 
-function start(): DownloadManager {
+let opened: string[]
+let shown: string[]
+
+function start(overrides: Partial<DownloadManagerOptions> = {}): DownloadManager {
   const manager = new DownloadManager({
     session: session as unknown as Session,
     pendingDirectory: pending,
@@ -110,7 +167,17 @@ function start(): DownloadManager {
       questions.push(download)
       return Promise.resolve(answer)
     },
-    chooseSavePath: () => Promise.resolve(savePath)
+    chooseSavePath: () => Promise.resolve(savePath),
+    openPath: (path) => {
+      opened.push(path)
+      return Promise.resolve('')
+    },
+    showItemInFolder: (path) => {
+      shown.push(path)
+    },
+    updateInterval: 0,
+    now: () => 1_700_000_100_000,
+    ...overrides
   })
   manager.install()
   return manager
@@ -134,6 +201,8 @@ beforeEach(() => {
   questions = []
   answer = false
   savePath = null
+  opened = []
+  shown = []
 })
 
 afterEach(() => {
@@ -233,17 +302,12 @@ describe('DownloadManager', () => {
 
   it('asks one question at a time, in order', async () => {
     let release: (keep: boolean) => void = () => undefined
-    const manager = new DownloadManager({
-      session: session as unknown as Session,
-      pendingDirectory: pending,
-      downloadDirectory: () => downloads,
+    start({
       confirmKeep: (d) => {
         questions.push(d)
         return new Promise((resolve) => (release = resolve))
-      },
-      chooseSavePath: () => Promise.resolve(null)
+      }
     })
-    manager.install()
     const first = new FakeItem('a.exe')
     const second = new FakeItem('b.exe')
     download(first)
@@ -304,5 +368,226 @@ describe('disguised program names', () => {
     const item = new FakeItem('setup.e​xe')
     download(item)
     expect(item.savePath.startsWith(pending)).toBe(true)
+  })
+})
+
+describe('download list', () => {
+  it('lists downloads newest first with size, speed and times', () => {
+    const manager = start()
+    const first = new FakeItem('a.pdf')
+    const second = new FakeItem('b.zip')
+    download(first)
+    download(second, 'https://page.example/')
+    second.progress(250, 50)
+    const [newest, oldest] = manager.list()
+    expect(oldest?.fileName).toBe('a.pdf')
+    expect(newest).toEqual({
+      id: 2,
+      fileName: 'b.zip',
+      source: 'files.example.com',
+      status: 'progressing',
+      receivedBytes: 250,
+      totalBytes: 1000,
+      bytesPerSecond: 50,
+      startedAt: 1_700_000_000_500,
+      endedAt: null,
+      isProgram: false,
+      canResume: false
+    })
+  })
+
+  it('pushes every change to subscribers', () => {
+    const manager = start()
+    const pushed: number[] = []
+    manager.subscribe((list) => pushed.push(list[0]?.receivedBytes ?? -1))
+    const item = new FakeItem('a.pdf')
+    download(item)
+    item.progress(100, 10)
+    item.finish()
+    expect(pushed).toEqual([0, 100, 1000])
+  })
+
+  it('pushes at most once per interval, but always the latest state', () => {
+    vi.useFakeTimers()
+    try {
+      const manager = start({ updateInterval: 500 })
+      const pushed: number[] = []
+      manager.subscribe((list) => pushed.push(list[0]?.receivedBytes ?? -1))
+      const item = new FakeItem('a.pdf')
+      download(item) // pushed at once
+      item.progress(100, 10)
+      item.progress(200, 10)
+      item.progress(300, 10)
+      expect(pushed).toEqual([0])
+      vi.advanceTimersByTime(500)
+      expect(pushed).toEqual([0, 300])
+      manager.dispose()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('pause, resume and cancel act on running downloads only', async () => {
+    const manager = start()
+    const item = new FakeItem('a.pdf')
+    download(item)
+    expect(await manager.act('resume', 1)).toBe(false)
+    expect(await manager.act('pause', 1)).toBe(true)
+    expect(manager.list()[0]?.status).toBe('paused')
+    expect(await manager.act('resume', 1)).toBe(true)
+    expect(manager.list()[0]?.status).toBe('progressing')
+    expect(await manager.act('cancel', 1)).toBe(true)
+    expect(manager.list()[0]?.status).toBe('cancelled')
+    expect(manager.list()[0]?.endedAt).toBe(1_700_000_100_000)
+    expect(await manager.act('cancel', 1)).toBe(false)
+    expect(item.calls).toEqual(['pause', 'resume', 'cancel'])
+  })
+
+  it('an interrupted download can be resumed when Chromium allows it', async () => {
+    const manager = start()
+    const item = new FakeItem('a.pdf')
+    download(item)
+    item.resumable = true
+    item.progress(400, 0, 'interrupted')
+    expect(manager.list()[0]).toMatchObject({ status: 'interrupted', canResume: true })
+    expect(await manager.act('resume', 1)).toBe(true)
+  })
+
+  it('opens and shows only finished files that still exist, by id', async () => {
+    const manager = start()
+    const item = new FakeItem('a.pdf')
+    download(item)
+    expect(await manager.act('open', 1)).toBe(false) // not finished
+    item.finish()
+    expect(await manager.act('open', 1)).toBe(true)
+    expect(await manager.act('show', 1)).toBe(true)
+    const path = join(root, 'Downloads', 'a.pdf')
+    expect(opened).toEqual([path])
+    expect(shown).toEqual([path])
+
+    rmSync(path)
+    expect(await manager.act('open', 1)).toBe(false) // moved or deleted
+    expect(await manager.act('open', 99)).toBe(false) // unknown id
+    expect(opened).toHaveLength(1)
+  })
+
+  it('a kept program file can be opened (the user decides); a deleted one cannot', async () => {
+    answer = true
+    const manager = start()
+    const kept = new FakeItem('setup.exe')
+    download(kept)
+    kept.finish()
+    await vi.waitFor(() => {
+      expect(manager.list()[0]?.status).toBe('completed')
+    })
+    expect(manager.list()[0]?.isProgram).toBe(true)
+    expect(await manager.act('open', 1)).toBe(true)
+    expect(opened).toEqual([join(root, 'Downloads', 'setup.exe')])
+
+    answer = false
+    const deleted = new FakeItem('other.exe')
+    download(deleted)
+    deleted.finish()
+    await vi.waitFor(() => {
+      expect(manager.list()[0]?.status).toBe('deleted')
+    })
+    expect(await manager.act('open', 2)).toBe(false)
+  })
+
+  it('shows "awaiting" while the Keep / Delete question is open', async () => {
+    let release: (keep: boolean) => void = () => undefined
+    const manager = start({ confirmKeep: () => new Promise((resolve) => (release = resolve)) })
+    const item = new FakeItem('setup.exe')
+    download(item)
+    item.finish()
+    await vi.waitFor(() => {
+      expect(manager.list()[0]?.status).toBe('awaiting')
+    })
+    expect(await manager.act('remove', 1)).toBe(false)
+    release(false)
+    await vi.waitFor(() => {
+      expect(manager.list()[0]?.status).toBe('deleted')
+    })
+  })
+
+  it('remove and clear drop finished downloads from the list, never running ones', async () => {
+    const manager = start()
+    const done = new FakeItem('a.pdf')
+    const running = new FakeItem('b.pdf')
+    const other = new FakeItem('c.pdf')
+    download(done)
+    download(running)
+    download(other)
+    done.finish()
+    other.finish()
+    expect(await manager.act('remove', 2)).toBe(false)
+    expect(await manager.act('remove', 1)).toBe(true)
+    manager.clearFinished()
+    expect(manager.list().map((d) => d.fileName)).toEqual(['b.pdf'])
+    // The files themselves stay.
+    expect(readdirSync(join(root, 'Downloads')).sort()).toEqual(['a.pdf', 'c.pdf'])
+  })
+
+  it(`keeps at most ${String(MAX_LISTED_DOWNLOADS)} downloads`, () => {
+    const manager = start()
+    for (let i = 0; i < MAX_LISTED_DOWNLOADS + 5; i++) {
+      const item = new FakeItem(`f${String(i)}.pdf`)
+      download(item)
+      item.finish()
+    }
+    expect(manager.list()).toHaveLength(MAX_LISTED_DOWNLOADS)
+    expect(manager.list().at(-1)?.fileName).toBe('f5.pdf')
+  })
+})
+
+describe('taskbarProgress', () => {
+  const entry = (
+    status: DownloadEntry['status'],
+    received: number,
+    total: number
+  ): DownloadEntry => ({
+    id: 1,
+    fileName: 'x',
+    source: 'x',
+    status,
+    receivedBytes: received,
+    totalBytes: total,
+    bytesPerSecond: 0,
+    startedAt: 0,
+    endedAt: null,
+    isProgram: false,
+    canResume: false
+  })
+
+  it('removes the bar when nothing is running', () => {
+    expect(taskbarProgress([entry('completed', 10, 10)])).toEqual({ progress: -1, mode: 'none' })
+  })
+  it('adds up all running downloads', () => {
+    expect(taskbarProgress([entry('progressing', 25, 100), entry('paused', 75, 100)])).toEqual({
+      progress: 0.5,
+      mode: 'normal'
+    })
+  })
+  it('shows paused only when everything is paused', () => {
+    expect(taskbarProgress([entry('paused', 50, 100)]).mode).toBe('paused')
+  })
+  it('is indeterminate when a size is unknown', () => {
+    expect(taskbarProgress([entry('progressing', 50, 0)]).mode).toBe('indeterminate')
+  })
+})
+
+describe('download action IPC arguments', () => {
+  it.each([
+    [['open', 1], true],
+    [['pause', 42], true],
+    [['delete', 1], false],
+    [['open', 0], false],
+    [['open', 1.5], false],
+    [['open', '1'], false],
+    [['open', 'C:\\Windows\\System32\\cmd.exe'], false],
+    [['open'], false],
+    [['open', 1, 'extra'], false]
+  ])('%j accepted: %s', (args, ok) => {
+    expect(downloadActionArgs.safeParse(args).success).toBe(ok)
   })
 })

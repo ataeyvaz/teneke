@@ -1,10 +1,11 @@
 import { ipcMain, type BaseWindow, type IpcMainInvokeEvent, type WebContents } from 'electron'
 import type { z } from 'zod'
-import { IpcChannel } from '@shared/ipc'
+import { IpcChannel, type DownloadAction, type DownloadEntry } from '@shared/ipc'
 import type { Settings, SettingKey, WeatherPlace } from '@shared/settings'
 import { analyzeAddressInput, type AddressInput } from '../app/url-policy'
 import {
   booleanArgs,
+  downloadActionArgs,
   moveTabArgs,
   navigateArgs,
   noArgs,
@@ -48,6 +49,12 @@ export interface AppServices {
   /** OS folder dialog; stores the chosen folder as the download folder. */
   chooseDownloadDirectory(parent: BaseWindow): Promise<void>
   searchWeatherPlaces(query: string): Promise<WeatherPlace[]>
+  /** Downloads of this session, newest first. */
+  downloads(): DownloadEntry[]
+  /** Pause / resume / cancel / open / show / remove one download, by id. */
+  downloadAction(action: DownloadAction, id: number): Promise<boolean>
+  /** Removes finished downloads from the list (the files stay). */
+  clearDownloads(): void
 }
 
 /**
@@ -97,6 +104,15 @@ export class IpcRouter {
     this.handle(IpcChannel.searchWeatherPlaces, placeQueryArgs, (_target, [query]) =>
       this.services.searchWeatherPlaces(query)
     )
+    this.handle(IpcChannel.getDownloads, noArgs, () => this.services.downloads())
+    // Only an id comes from the UI: which file to open or show is looked up
+    // in the main process' own list, never taken from the renderer.
+    this.handle(IpcChannel.downloadAction, downloadActionArgs, (_target, [action, id]) =>
+      this.services.downloadAction(action, id)
+    )
+    this.handle(IpcChannel.clearDownloads, noArgs, () => {
+      this.services.clearDownloads()
+    })
     this.handle(IpcChannel.back, noArgs, (target) => {
       target.goBack()
     })
