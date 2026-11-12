@@ -29,6 +29,8 @@ export const IpcChannel = {
   chooseDownloadDirectory: 'settings:choose-download-directory',
   /** UI -> main: find places for the title bar weather (returns WeatherPlace[]). */
   searchWeatherPlaces: 'weather:search-places',
+  /** UI -> main: the settings panel opened/closed (boolean); it covers the page area. */
+  setSettingsPanel: 'ui:settings-panel',
   /** main -> UI: settings changed (Settings). */
   settingsChanged: 'settings:changed',
   /** main -> UI: state of the active tab. */

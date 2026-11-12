@@ -7,6 +7,13 @@ body,
   margin: 0;
 }
 
+/* The browser UI itself never scrolls (panels scroll inside). Avoids scroll
+   bars flashing while the main process resizes this view. */
+html,
+body {
+  overflow: hidden;
+}
+
 body {
   font-family: system-ui, 'Segoe UI', sans-serif;
   user-select: none;

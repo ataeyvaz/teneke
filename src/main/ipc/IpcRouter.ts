@@ -34,6 +34,8 @@ export interface NavigationTarget {
   toggleSplit(): void
   /** The window the UI belongs to (parent of dialogs such as the folder picker). */
   parentWindow(): BaseWindow
+  /** The settings panel (drawn by the UI) covers the page area while open. */
+  setSettingsPanelOpen(open: boolean): void
 }
 
 /** App-wide services the UI may use (settings are shared by all windows). */
@@ -76,7 +78,18 @@ export class IpcRouter {
         console.warn('[ipc] Rejected a download folder path from the UI')
         throw new Error('Invalid arguments')
       }
+      // The home page box accepts what the address bar accepts ("example.com"):
+      // the same single decision point turns it into an address. A search is
+      // not a home page.
+      if (key === 'homepage' && typeof value === 'string') {
+        const input = analyzeAddressInput(value, this.services.searchTemplate())
+        if (input.kind !== 'url' || input.url === 'about:blank') return false
+        return this.services.setSetting(key, input.url)
+      }
       return this.services.setSetting(key, value)
+    })
+    this.handle(IpcChannel.setSettingsPanel, booleanArgs, (target, [open]) => {
+      target.setSettingsPanelOpen(open)
     })
     this.handle(IpcChannel.chooseDownloadDirectory, noArgs, (target) =>
       this.services.chooseDownloadDirectory(target.parentWindow())

@@ -112,6 +112,59 @@ test('Google searches open without AI answers while the setting is on', async ()
   expect(await hasWebView()).toBe(false)
 })
 
+test('⚙ opens the settings panel over the page; choices are saved; Esc closes it', async () => {
+  await typeAddress(ui, `${site.origin}/`)
+  await expect.poll(() => tabUrl(app)).toBe(`${site.origin}/`)
+  const toolbarHeight = await ui.evaluate(() => window.innerHeight)
+  const pageVisible = (): Promise<boolean> =>
+    app.evaluate(({ BaseWindow }) => {
+      const views = BaseWindow.getAllWindows()[0]?.contentView.children ?? []
+      return views.some(
+        (view) =>
+          'webContents' in view &&
+          !(view as Electron.WebContentsView).webContents.getURL().startsWith('app://') &&
+          view.getVisible()
+      )
+    })
+  expect(await pageVisible()).toBe(true)
+
+  await ui.getByRole('button', { name: 'Ayarlar' }).click()
+  const panel = ui.getByRole('dialog', { name: 'Ayarlar' })
+  await expect(panel).toBeVisible()
+  // The panel covers the page area; the website is hidden meanwhile.
+  await expect.poll(() => ui.evaluate(() => window.innerHeight)).toBeGreaterThan(toolbarHeight)
+  await expect.poll(pageVisible).toBe(false)
+
+  const stored = (): Promise<Settings> => ui.evaluate(() => window.teneke.getSettings())
+  // (The boxes show the stored value once the main process saved it, so the
+  // test clicks and then checks the stored setting and the box.)
+  const bing = panel.getByRole('radio', { name: 'Bing' })
+  await bing.click()
+  await expect.poll(async () => (await stored()).searchEngine).toBe('bing')
+  await expect(bing).toBeChecked()
+
+  const homepage = panel.getByLabel('Ana sayfa adresi')
+  await homepage.fill('kedi mama')
+  await panel.getByRole('button', { name: 'Kaydet' }).click()
+  await expect(panel.getByRole('status')).toContainText('web adresi değil')
+  await homepage.fill(`${new URL(site.origin).host}/second`)
+  await panel.getByRole('button', { name: 'Kaydet' }).click()
+  await expect(panel.getByRole('status')).toContainText('Kaydedildi')
+  expect((await stored()).homepage).toBe(`${site.origin}/second`)
+
+  await panel.getByLabel("Google'da yapay zeka özetini gizle").click()
+  await expect.poll(async () => (await stored()).hideGoogleAi).toBe(false)
+  await panel.getByLabel('Başlıkta hava durumunu göster').click()
+  await expect.poll(async () => (await stored()).weather.enabled).toBe(false)
+  await expect(panel.getByLabel('Başlıkta hava durumunu göster')).not.toBeChecked()
+
+  // Esc closes the panel; the page comes back.
+  await ui.keyboard.press('Escape')
+  await expect(panel).toBeHidden()
+  await expect.poll(() => ui.evaluate(() => window.innerHeight)).toBe(toolbarHeight)
+  await expect.poll(pageVisible).toBe(true)
+})
+
 test('weather place search answers with a list (empty offline)', async () => {
   const places = await ui.evaluate(() => window.teneke.searchWeatherPlaces('Kadıköy'))
   expect(Array.isArray(places)).toBe(true)

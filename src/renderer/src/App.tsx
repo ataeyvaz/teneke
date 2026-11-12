@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { TabList, TabState } from '@shared/ipc'
+import type { Settings } from '@shared/settings'
+import { SettingsPanel } from './components/SettingsPanel'
 import { AddressBar } from './components/AddressBar'
 import { ErrorPage } from './components/ErrorPage'
 import { LoadIndicator } from './components/LoadIndicator'
@@ -57,6 +59,32 @@ export function App(): React.JSX.Element {
   useEffect(() => {
     document.title = windowTitle(tab.title)
   }, [tab.title])
+
+  // Settings: loaded once, then kept up to date by the main process.
+  const [settings, setSettings] = useState<Settings | null>(null)
+  const [settingsOpen, setSettingsOpen] = useState(false)
+  useEffect(() => {
+    run(
+      'getSettings',
+      window.teneke.getSettings().then((loaded) => {
+        setSettings(loaded)
+      })
+    )
+    return window.teneke.onSettings(setSettings)
+  }, [])
+  // The main process hides the page and lets this view cover the page area.
+  useEffect(() => {
+    run('setSettingsPanelOpen', window.teneke.setSettingsPanelOpen(settingsOpen))
+  }, [settingsOpen])
+  // Going somewhere (another tab, a new page load) shows that page: the panel
+  // closes. Derived while rendering (React's pattern for "reset on change").
+  const [seenTab, setSeenTab] = useState({ id: tab.id, phase: tab.loadPhase })
+  if (seenTab.id !== tab.id || seenTab.phase !== tab.loadPhase) {
+    setSeenTab({ id: tab.id, phase: tab.loadPhase })
+    if (settingsOpen && (seenTab.id !== tab.id || tab.loadPhase === 'started')) {
+      setSettingsOpen(false)
+    }
+  }
 
   return (
     <div className="flex h-screen flex-col bg-neutral-900">
@@ -132,6 +160,16 @@ export function App(): React.JSX.Element {
           <rect x="3" y="4" width="18" height="16" rx="2" />
           <path d="M12 4v16" />
         </NavButton>
+        <NavButton
+          label="Ayarlar"
+          pressed={settingsOpen}
+          onClick={() => {
+            setSettingsOpen(!settingsOpen)
+          }}
+        >
+          <circle cx="12" cy="12" r="3" />
+          <path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z" />
+        </NavButton>
         {tab.isLoading && (
           <div
             role="progressbar"
@@ -140,7 +178,16 @@ export function App(): React.JSX.Element {
           />
         )}
       </header>
-      {tab.error && <ErrorPage error={tab.error} />}
+      {settingsOpen && settings ? (
+        <SettingsPanel
+          settings={settings}
+          onClose={() => {
+            setSettingsOpen(false)
+          }}
+        />
+      ) : (
+        tab.error && <ErrorPage error={tab.error} />
+      )}
     </div>
   )
 }

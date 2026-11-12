@@ -1,0 +1,349 @@
+import { useEffect, useRef, useState } from 'react'
+import { MAX_PLACE_QUERY_LENGTH } from '@shared/ipc'
+import { SEARCH_ENGINES, type Settings, type WeatherPlace } from '@shared/settings'
+import { run } from '../lib/ipc'
+
+interface SettingsPanelProps {
+  settings: Settings
+  onClose: () => void
+}
+
+/**
+ * The browser's settings, drawn by the UI over the page area (the page itself
+ * is hidden meanwhile). Every change goes to the main process, which validates
+ * and stores it; the panel then shows the stored value (pushed back to the UI).
+ */
+export function SettingsPanel({ settings, onClose }: SettingsPanelProps): React.JSX.Element {
+  const panelRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    panelRef.current?.focus()
+  }, [])
+
+  return (
+    <div
+      ref={panelRef}
+      role="dialog"
+      aria-label="Ayarlar"
+      tabIndex={-1}
+      onKeyDown={(event) => {
+        if (event.key === 'Escape') {
+          event.preventDefault()
+          onClose()
+        }
+      }}
+      className="min-h-0 flex-1 overflow-y-auto bg-neutral-900 px-6 py-6 text-neutral-200 outline-none select-text"
+    >
+      <div className="mx-auto max-w-2xl space-y-6">
+        <header className="flex items-center justify-between">
+          <h1 className="text-2xl font-semibold text-neutral-50">Ayarlar</h1>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Ayarları kapat"
+            title="Kapat (Esc)"
+            className="rounded-full px-3 py-1 text-neutral-300 hover:bg-neutral-800 focus-visible:outline-2 focus-visible:outline-sky-500"
+          >
+            ✕
+          </button>
+        </header>
+
+        <Section
+          title="Arama motoru"
+          description="Adres çubuğuna yazılan aramalar bu motorla açılır."
+        >
+          <div role="radiogroup" aria-label="Arama motoru" className="grid gap-2 sm:grid-cols-2">
+            {SEARCH_ENGINES.map((engine) => (
+              <label
+                key={engine.id}
+                className="flex cursor-pointer items-center gap-2 rounded-lg bg-neutral-800 px-3 py-2 hover:bg-neutral-700"
+              >
+                <input
+                  type="radio"
+                  name="searchEngine"
+                  checked={settings.searchEngine === engine.id}
+                  onChange={() => {
+                    run('setSetting', window.teneke.setSetting('searchEngine', engine.id))
+                  }}
+                />
+                {engine.name}
+              </label>
+            ))}
+          </div>
+        </Section>
+
+        <Section
+          title="Ana sayfa"
+          description="Yeni sekmeler ve tarayıcının açılışı bu sayfayla başlar."
+        >
+          <HomepageField current={settings.homepage} />
+        </Section>
+
+        <Section title="İndirmeler" description="İndirilen dosyaların kaydedileceği yer.">
+          <p className="mb-3 rounded-lg bg-neutral-800 px-3 py-2 text-sm break-all">
+            {settings.downloadDirectory ?? 'Her seferinde nereye kaydedileceği sorulur'}
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              onClick={() => {
+                run('chooseDownloadDirectory', window.teneke.chooseDownloadDirectory())
+              }}
+            >
+              Klasör seç…
+            </Button>
+            {settings.downloadDirectory !== null && (
+              <Button
+                onClick={() => {
+                  run('setSetting', window.teneke.setSetting('downloadDirectory', null))
+                }}
+              >
+                Her seferinde sor
+              </Button>
+            )}
+          </div>
+        </Section>
+
+        <Section
+          title="Hava durumu"
+          description="Pencere başlığında seçtiğin yerin hava durumu gösterilir."
+        >
+          <Toggle
+            label="Başlıkta hava durumunu göster"
+            checked={settings.weather.enabled}
+            onChange={(enabled) => {
+              run(
+                'setSetting',
+                window.teneke.setSetting('weather', { ...settings.weather, enabled })
+              )
+            }}
+          />
+          <p className="mt-3 text-sm text-neutral-400">
+            Seçili yer: <span className="text-neutral-100">{settings.weather.place.name}</span>
+          </p>
+          <PlacePicker
+            onPick={(place) => {
+              run('setSetting', window.teneke.setSetting('weather', { ...settings.weather, place }))
+            }}
+          />
+        </Section>
+
+        <Section title="Arama" description="">
+          <div className="space-y-3">
+            <Toggle
+              label="İkili arama: aramaları DuckDuckGo ve Google ile yan yana aç"
+              hint="Açıkken her arama Google'a da gider."
+              checked={settings.dualSearch}
+              onChange={(enabled) => {
+                run('setSetting', window.teneke.setSetting('dualSearch', enabled))
+              }}
+            />
+            <Toggle
+              label="Google'da yapay zeka özetini gizle"
+              hint="Google aramaları yapay zeka özeti ve AI Modu olmadan, yalnızca web sonuçlarıyla açılır (Google'ın resmî olmayan “Web” görünümü)."
+              checked={settings.hideGoogleAi}
+              onChange={(enabled) => {
+                run('setSetting', window.teneke.setSetting('hideGoogleAi', enabled))
+              }}
+            />
+          </div>
+        </Section>
+      </div>
+    </div>
+  )
+}
+
+function Section({
+  title,
+  description,
+  children
+}: {
+  title: string
+  description: string
+  children: React.ReactNode
+}): React.JSX.Element {
+  return (
+    <section aria-label={title} className="rounded-xl bg-neutral-800/50 p-5">
+      <h2 className="text-lg font-semibold text-neutral-50">{title}</h2>
+      {description !== '' && <p className="mt-1 mb-3 text-sm text-neutral-400">{description}</p>}
+      {description === '' && <div className="mb-3" />}
+      {children}
+    </section>
+  )
+}
+
+function Button({
+  onClick,
+  children,
+  type = 'button'
+}: {
+  onClick?: () => void
+  children: React.ReactNode
+  type?: 'button' | 'submit'
+}): React.JSX.Element {
+  return (
+    <button
+      type={type}
+      onClick={onClick}
+      className="rounded-lg bg-sky-600 px-3 py-1.5 text-sm text-white hover:bg-sky-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-400"
+    >
+      {children}
+    </button>
+  )
+}
+
+function Toggle({
+  label,
+  hint,
+  checked,
+  onChange
+}: {
+  label: string
+  hint?: string
+  checked: boolean
+  onChange: (checked: boolean) => void
+}): React.JSX.Element {
+  return (
+    <label className="flex cursor-pointer items-start gap-3">
+      <input
+        type="checkbox"
+        className="mt-1 size-4 accent-sky-500"
+        checked={checked}
+        onChange={(event) => {
+          onChange(event.target.checked)
+        }}
+      />
+      <span>
+        <span className="text-neutral-100">{label}</span>
+        {hint !== undefined && <span className="block text-sm text-neutral-400">{hint}</span>}
+      </span>
+    </label>
+  )
+}
+
+/** Home page box: the main process turns "example.com" into an address (or refuses). */
+function HomepageField({ current }: { current: string }): React.JSX.Element {
+  const [draft, setDraft] = useState(current)
+  const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null)
+  // The stored address changed (saved here, or elsewhere): show it in the box,
+  // keeping the "Kaydedildi" message. Derived while rendering, not in an effect.
+  const [shown, setShown] = useState(current)
+  if (shown !== current) {
+    setShown(current)
+    setDraft(current)
+  }
+
+  return (
+    <form
+      className="flex flex-wrap items-center gap-2"
+      onSubmit={(event) => {
+        event.preventDefault()
+        window.teneke.setSetting('homepage', draft).then(
+          (accepted) => {
+            setMessage(
+              accepted
+                ? { ok: true, text: 'Kaydedildi.' }
+                : { ok: false, text: 'Bu bir web adresi değil. Örnek: duckduckgo.com' }
+            )
+          },
+          (error: unknown) => {
+            console.error('[settings] Saving the home page failed:', error)
+            setMessage({ ok: false, text: 'Kaydedilemedi.' })
+          }
+        )
+      }}
+    >
+      <input
+        type="text"
+        aria-label="Ana sayfa adresi"
+        spellCheck={false}
+        maxLength={2048}
+        value={draft}
+        onChange={(event) => {
+          setDraft(event.target.value)
+          setMessage(null)
+        }}
+        className="min-w-0 flex-1 rounded-lg bg-neutral-800 px-3 py-1.5 text-sm text-neutral-100 outline-none focus:outline-2 focus:outline-sky-500"
+      />
+      <Button type="submit">Kaydet</Button>
+      {message && (
+        <p
+          role="status"
+          className={`w-full text-sm ${message.ok ? 'text-green-400' : 'text-red-300'}`}
+        >
+          {message.text}
+        </p>
+      )}
+    </form>
+  )
+}
+
+/** Searches places by name (only the typed name leaves the computer). */
+function PlacePicker({ onPick }: { onPick: (place: WeatherPlace) => void }): React.JSX.Element {
+  const [query, setQuery] = useState('')
+  const [results, setResults] = useState<WeatherPlace[] | null>(null)
+  const [busy, setBusy] = useState(false)
+
+  return (
+    <div className="mt-3">
+      <form
+        className="flex flex-wrap gap-2"
+        onSubmit={(event) => {
+          event.preventDefault()
+          if (query.trim().length < 2) return
+          setBusy(true)
+          window.teneke.searchWeatherPlaces(query).then(
+            (places) => {
+              setResults(places)
+              setBusy(false)
+            },
+            (error: unknown) => {
+              console.error('[settings] Place search failed:', error)
+              setResults([])
+              setBusy(false)
+            }
+          )
+        }}
+      >
+        <input
+          type="text"
+          aria-label="Yer ara"
+          placeholder="Şehir ya da ilçe yaz (ör. Kadıköy)"
+          maxLength={MAX_PLACE_QUERY_LENGTH}
+          value={query}
+          onChange={(event) => {
+            setQuery(event.target.value)
+          }}
+          className="min-w-0 flex-1 rounded-lg bg-neutral-800 px-3 py-1.5 text-sm text-neutral-100 outline-none placeholder:text-neutral-500 focus:outline-2 focus:outline-sky-500"
+        />
+        <Button type="submit">{busy ? 'Aranıyor…' : 'Ara'}</Button>
+      </form>
+      {results !== null && (
+        <div className="mt-2">
+          {results.length === 0 ? (
+            <p className="text-sm text-neutral-400">
+              Sonuç bulunamadı (ya da internet bağlantısı yok).
+            </p>
+          ) : (
+            <ul aria-label="Bulunan yerler" className="space-y-1">
+              {results.map((place) => (
+                <li key={`${place.name}-${String(place.latitude)}-${String(place.longitude)}`}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onPick(place)
+                      setResults(null)
+                      setQuery('')
+                    }}
+                    className="w-full rounded-lg bg-neutral-800 px-3 py-1.5 text-left text-sm hover:bg-neutral-700"
+                  >
+                    {place.name}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+    </div>
+  )
+}

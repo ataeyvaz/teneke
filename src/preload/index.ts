@@ -44,6 +44,7 @@ const api = {
   setSetting: <K extends SettingKey>(key: K, value: Settings[K]): Promise<boolean> =>
     request<boolean>(IpcChannel.setSetting, key, value),
   chooseDownloadDirectory: (): Promise<void> => invoke(IpcChannel.chooseDownloadDirectory),
+  setSettingsPanelOpen: (open: boolean): Promise<void> => invoke(IpcChannel.setSettingsPanel, open),
   searchWeatherPlaces: (query: string): Promise<WeatherPlace[]> =>
     request<WeatherPlace[]>(IpcChannel.searchWeatherPlaces, query),
   onSettings: (listener: (settings: Settings) => void): (() => void) => {

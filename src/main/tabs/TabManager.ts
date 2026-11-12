@@ -89,6 +89,8 @@ export class TabManager implements NavigationTarget {
   private readonly closedTabs = new ClosedTabStack()
   /** Two tabs side by side; the active tab is the focused one of them. */
   private split: SplitPair | null = null
+  /** The settings panel (drawn by the UI view) covers the page area. */
+  private settingsPanelOpen = false
   /**
    * Plain coloured view behind the focused pane, visible as its ring. It holds
    * no web page (a native View, not a WebContentsView).
@@ -604,6 +606,24 @@ export class TabManager implements NavigationTarget {
     return this.activeTab()?.error != null
   }
 
+  /**
+   * The browser UI draws over the page area (error page or settings panel):
+   * the UI view then covers the window below the toolbar.
+   */
+  uiCoversContent(): boolean {
+    return this.settingsPanelOpen || this.activeHasError()
+  }
+
+  /**
+   * Settings panel opened/closed. While open no website is visible, so a page
+   * can never sit above (or imitate) the browser's own settings.
+   */
+  setSettingsPanelOpen(open: boolean): void {
+    if (this.settingsPanelOpen === open) return
+    this.settingsPanelOpen = open
+    this.applyLayout()
+  }
+
   /** State of the active tab, or null when there is none. */
   activeState(): TabState | null {
     const tab = this.activeTab()
@@ -693,9 +713,9 @@ export class TabManager implements NavigationTarget {
         if (tab.id === split.rightId) bounds = layout.right
       }
       tab.view.setBounds(bounds)
-      tab.view.setVisible(shown && tab.error === null)
+      tab.view.setVisible(shown && tab.error === null && !this.settingsPanelOpen)
     }
-    this.placeFocusRing(layout?.ring ?? null)
+    this.placeFocusRing(this.settingsPanelOpen ? null : (layout?.ring ?? null))
   }
 
   private placeFocusRing(bounds: Rectangle | null): void {

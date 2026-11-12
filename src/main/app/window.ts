@@ -160,7 +160,7 @@ export function createMainWindow(
     }
     // While a page failed to load, the UI view covers the whole window and
     // draws the error page below the toolbar (the tab view is hidden).
-    const uiHeight = tabs.activeHasError() ? height : BROWSER_UI_HEIGHT
+    const uiHeight = tabs.uiCoversContent() ? height : BROWSER_UI_HEIGHT
     uiView.setBounds({ x: 0, y: 0, width, height: uiHeight })
     tabs.setBounds({
       x: 0,
