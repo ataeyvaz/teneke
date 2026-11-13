@@ -81,9 +81,33 @@ export function SettingsPanel({ settings, onClose }: SettingsPanelProps): React.
         </Section>
 
         <Section
-          title="Ana sayfa"
-          description="Yeni sekmeler ve tarayıcının açılışı bu sayfayla başlar."
+          title="Yeni sekme ve ana sayfa"
+          description="Yeni sekmeler ve tarayıcının açılışı neyle başlasın?"
         >
+          <div role="radiogroup" aria-label="Yeni sekmede" className="mb-4 space-y-2">
+            {(
+              [
+                ['start', 'Başlangıç sayfası (sık kullanılan siteler)'],
+                ['homepage', 'Ana sayfa (aşağıdaki adres)']
+              ] as const
+            ).map(([value, label]) => (
+              <label key={value} className="flex cursor-pointer items-center gap-2 text-sm">
+                <input
+                  type="radio"
+                  name="newTabPage"
+                  checked={settings.newTabPage === value}
+                  onChange={() => {
+                    run('setSetting', window.teneke.setSetting('newTabPage', value))
+                  }}
+                />
+                {label}
+              </label>
+            ))}
+          </div>
+          <p className="mb-2 text-sm text-neutral-400">
+            Ana sayfa adresi (hata sayfasındaki “Ana sayfa” düğmesi ve yan yana görünüm de bunu
+            açar):
+          </p>
           <HomepageField current={settings.homepage} />
         </Section>
 

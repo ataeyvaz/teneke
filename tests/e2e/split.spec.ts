@@ -149,7 +149,9 @@ test('switching to a tab outside the pair leaves split view', async () => {
   // A third tab: Ctrl+T equivalent opens it in front and ends the split.
   await ui.evaluate(() => window.teneke.newTab())
   await expect.poll(async () => (await tabList())?.split ?? null).toBeNull()
-  await expect.poll(async () => (await visiblePanes()).length).toBe(1)
+  // The new tab shows the start page (drawn by the UI): no website view shows.
+  await expect(ui.getByRole('main', { name: 'Başlangıç sayfası' })).toBeVisible()
+  await expect.poll(async () => (await visiblePanes()).length).toBe(0)
 })
 
 // Regression (owner report 2026-11-12, ss2.png): closing the window while in

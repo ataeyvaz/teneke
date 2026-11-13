@@ -20,6 +20,11 @@ test('failed load shows the error page; retry and a new address recover', async 
   const app = await launchApp()
   try {
     const ui = await uiPage(app)
+    // The first tab shows the start page (UI over the page area); measure the
+    // toolbar with a website on screen.
+    await typeAddress(ui, `${live.origin}/`)
+    await expect.poll(() => tabUrl(app)).toBe(`${live.origin}/`)
+    await expect.poll(() => ui.evaluate(() => window.innerHeight)).toBeLessThan(200)
     const toolbarHeight = await ui.evaluate(() => window.innerHeight)
 
     await typeAddress(ui, `${deadOrigin}/`)

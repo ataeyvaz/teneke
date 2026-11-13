@@ -8,7 +8,14 @@ import {
   type Settings,
   type SettingKey
 } from '@shared/settings'
-import { classifyWebNavigation } from '../app/url-policy'
+import {
+  CUSTOM_CATEGORY_ID,
+  MAX_CUSTOM_SITES,
+  MAX_PINNED_SITES,
+  MAX_SITE_NAME_LENGTH,
+  START_CATEGORIES
+} from '@shared/start-sites'
+import { analyzeAddressInput, classifyWebNavigation } from '../app/url-policy'
 
 /**
  * One schema per setting. Used both when reading the database (a damaged or
@@ -82,9 +89,38 @@ const adBlocker = z.object({
     .refine((sites) => new Set(sites).size === sites.length, 'No duplicates')
 })
 
+const unique = (values: readonly string[]): boolean => new Set(values).size === values.length
+
+/** A start page category id (built-in or the user's own sites). */
+const categoryId = z.enum([CUSTOM_CATEGORY_ID, ...START_CATEGORIES.map((c) => c.id)] as [
+  string,
+  ...string[]
+])
+const categoryIds = z
+  .array(categoryId)
+  .max(START_CATEGORIES.length + 1)
+  .refine(unique, 'No duplicates')
+
+const startPage = z.object({
+  pinned: z.array(homepage).max(MAX_PINNED_SITES).refine(unique, 'No duplicates'),
+  hiddenCategories: categoryIds,
+  collapsedCategories: categoryIds,
+  customSites: z
+    .array(
+      z.object({
+        name: z.string().trim().min(1).max(MAX_SITE_NAME_LENGTH).refine(noControlChars),
+        url: homepage
+      })
+    )
+    .max(MAX_CUSTOM_SITES)
+    .refine((sites) => unique(sites.map((site) => site.url)), 'No duplicate addresses')
+})
+
 export const SETTING_SCHEMAS = {
   searchEngine,
   homepage,
+  newTabPage: z.enum(['start', 'homepage']),
+  startPage,
   downloadDirectory,
   weather,
   dualSearch: z.boolean(),
@@ -118,4 +154,27 @@ export function parseSetting<K extends SettingKey>(
   const schema: z.ZodType = SETTING_SCHEMAS[key]
   const parsed = schema.safeParse(value)
   return parsed.success ? { ok: true, value: parsed.data as Settings[K] } : { ok: false }
+}
+
+/**
+ * Start page arrangement from the UI: each added site's address goes through
+ * the address bar's decision point ("example.com" -> "https://example.com/").
+ * null when one of them is a search, not an address. Everything else is left
+ * for the setting's own schema to check.
+ */
+export function normalizeCustomSites(value: unknown, searchTemplate: string): unknown {
+  if (typeof value !== 'object' || value === null) return value
+  const sites: unknown = (value as { customSites?: unknown }).customSites
+  // Too many sites: refused by the schema without parsing any of them.
+  if (!Array.isArray(sites) || sites.length > MAX_CUSTOM_SITES) return value
+  const normalized: unknown[] = []
+  for (const site of sites as unknown[]) {
+    if (typeof site !== 'object' || site === null) return value
+    const url: unknown = (site as { url?: unknown }).url
+    if (typeof url !== 'string') return value
+    const input = analyzeAddressInput(url, searchTemplate)
+    if (input.kind !== 'url' || input.url === 'about:blank') return null
+    normalized.push({ ...site, url: input.url })
+  }
+  return { ...value, customSites: normalized }
 }

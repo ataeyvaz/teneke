@@ -4,6 +4,7 @@ import type { Settings } from '@shared/settings'
 import { DownloadsButton } from './components/DownloadsButton'
 import { DownloadsPanel } from './components/DownloadsPanel'
 import { SettingsPanel } from './components/SettingsPanel'
+import { StartPage } from './components/StartPage'
 import { AddressBar } from './components/AddressBar'
 import { ErrorPage } from './components/ErrorPage'
 import { LoadIndicator } from './components/LoadIndicator'
@@ -20,7 +21,8 @@ const EMPTY_STATE: TabState = {
   loadPhase: 'idle',
   canGoBack: false,
   canGoForward: false,
-  error: null
+  error: null,
+  startPage: false
 }
 
 const EMPTY_LIST: TabList = { tabs: [], activeId: null, split: null, dualSearchEnabled: false }
@@ -146,7 +148,8 @@ export function App(): React.JSX.Element {
           </NavButton>
         )}
         <LoadIndicator phase={tab.loadPhase} online={online} />
-        <AddressBar url={tab.url} focusToken={focusToken} />
+        {/* A new tab shows an empty address bar, ready for typing. */}
+        <AddressBar url={tab.startPage ? '' : tab.url} focusToken={focusToken} />
         <NavButton
           label="İkili arama"
           title={
@@ -219,16 +222,16 @@ export function App(): React.JSX.Element {
             setSettingsOpen(false)
           }}
         />
+      ) : tab.error ? (
+        <ErrorPage
+          error={tab.error}
+          canGoBack={tab.canGoBack}
+          onHome={() => {
+            if (settings) run('navigate', window.teneke.navigate(settings.homepage))
+          }}
+        />
       ) : (
-        tab.error && (
-          <ErrorPage
-            error={tab.error}
-            canGoBack={tab.canGoBack}
-            onHome={() => {
-              if (settings) run('navigate', window.teneke.navigate(settings.homepage))
-            }}
-          />
-        )
+        tab.startPage && settings && <StartPage settings={settings.startPage} />
       )}
     </div>
   )

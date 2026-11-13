@@ -73,6 +73,8 @@ export interface TabSummary {
   hasError: boolean
   /** Put to sleep to free memory; its page reloads when it is opened. */
   asleep: boolean
+  /** A new tab showing the browser's start page (drawn by the UI). */
+  startPage: boolean
 }
 
 /** Two tabs shown side by side; the active tab is the focused one of them. */
@@ -128,6 +130,8 @@ export interface TabState {
   canGoForward: boolean
   /** Set while the page failed to load; the UI then shows an error page. */
   error: TabLoadError | null
+  /** A new tab: the UI draws the start page over the page area. */
+  startPage: boolean
 }
 
 /** What the downloads panel can do with one download (by id, never by path). */

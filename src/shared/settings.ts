@@ -3,6 +3,8 @@
  * preload bundles this file); validation lives in src/main/settings (zod).
  */
 
+import { DEFAULT_PINNED_SITES } from './start-sites'
+
 export const SEARCH_ENGINES = [
   { id: 'duckduckgo', name: 'DuckDuckGo', template: 'https://duckduckgo.com/?q=%s' },
   { id: 'google', name: 'Google', template: 'https://www.google.com/search?q=%s' },
@@ -43,11 +45,35 @@ export interface WeatherPlace {
   longitude: number
 }
 
+/** What a new tab (and the first tab at start) shows. */
+export type NewTabPage = 'start' | 'homepage'
+
+/** A site the user added to the start page. */
+export interface CustomSite {
+  name: string
+  /** http(s) address. */
+  url: string
+}
+
+/** The user's start page arrangement. Sites are referred to by address. */
+export interface StartPageSettings {
+  /** "Sık kullanılanlar", in order (at most MAX_PINNED_SITES). */
+  pinned: string[]
+  /** Categories the user hid (ids from START_CATEGORIES, or "custom"). */
+  hiddenCategories: string[]
+  /** Categories folded shut. */
+  collapsedCategories: string[]
+  customSites: CustomSite[]
+}
+
 export interface Settings {
   /** Engine for searches typed into the address bar. */
   searchEngine: SearchEngineId
-  /** Page a new tab opens (http/https). */
+  /** Page a new tab opens when `newTabPage` is "homepage" (http/https). */
   homepage: string
+  /** New tabs show the browser's start page, or open `homepage`. */
+  newTabPage: NewTabPage
+  startPage: StartPageSettings
   /** Folder downloads are saved to; null = ask every time (Chromium's dialog). */
   downloadDirectory: string | null
   weather: { enabled: boolean; place: WeatherPlace }
@@ -80,6 +106,13 @@ export type SettingKey = keyof Settings
 export const DEFAULT_SETTINGS: Settings = {
   searchEngine: 'duckduckgo',
   homepage: 'https://duckduckgo.com/',
+  newTabPage: 'start',
+  startPage: {
+    pinned: [...DEFAULT_PINNED_SITES],
+    hiddenCategories: [],
+    collapsedCategories: [],
+    customSites: []
+  },
   downloadDirectory: null,
   weather: {
     enabled: true,

@@ -53,7 +53,17 @@ interface Tab {
   lastShownAt: number
   /** The user typed into the page since it loaded (never put it to sleep). */
   typedInto: boolean
+  /**
+   * Opened by a page (target=_blank, window.open). Such a tab never shows the
+   * start page: its blank document may be filled in by the opener.
+   */
+  fromPage: boolean
+  /** Showed the start page at the last check (layout changes when it flips). */
+  onStartPage: boolean
 }
+
+/** Address of a new tab that shows the browser's start page. */
+export const START_PAGE_URL = 'about:blank'
 
 /** What a sleeping tab keeps to come back exactly where it was. */
 interface SleepingPage {
@@ -79,8 +89,13 @@ interface TabPlacement {
 export interface TabManagerOptions {
   window: BaseWindow
   contentSession: Session
-  /** Address a new tab (Ctrl+T, "+") opens (the home page setting). */
+  /** The home page setting (an http(s) address). */
   homepage: () => string
+  /**
+   * Address a new tab (Ctrl+T, "+") opens: START_PAGE_URL for the start page,
+   * or the home page. Defaults to the home page.
+   */
+  newTabUrl?: () => string
   /** The dual search setting (searches open DuckDuckGo and Google side by side). */
   isDualSearchEnabled: () => boolean
   /** The two engines of dual search (left, right). */
@@ -147,6 +162,7 @@ export class TabManager implements NavigationTarget {
       httpsFallback: { fallbackFor: () => null, allowHttp: noop, forget: noop },
       siteAdBlock: () => null,
       sleepAfterMs: () => 0,
+      newTabUrl: options.homepage,
       ...options
     }
     this.scheduleSleepCheck()
@@ -192,10 +208,12 @@ export class TabManager implements NavigationTarget {
         const guest = (options as { webContents?: Electron.WebContents }).webContents
         if (!guest) throw new Error('Pop-up has no web contents to adopt')
         const view = new WebContentsView({ webContents: guest })
-        this.addTab(view, url, {
+        const tab = this.addTab(view, url, {
           background: disposition === 'background-tab',
           openerId: opener.id
         })
+        tab.fromPage = true
+        tab.onStartPage = false
         return guest
       }
     }
@@ -216,7 +234,9 @@ export class TabManager implements NavigationTarget {
       asleep: null,
       shown: false,
       lastShownAt: Date.now(),
-      typedInto: false
+      typedInto: false,
+      fromPage: false,
+      onStartPage: url === START_PAGE_URL
     }
     this.wireView(tab, view)
 
@@ -285,6 +305,13 @@ export class TabManager implements NavigationTarget {
       tab.lastUrl = url
       tab.typedInto = false
       if (tab.phase === 'started') tab.phase = 'responded'
+      // The start page stays until the new site's page commits, then the
+      // site's view shows (and back to the blank page shows it again).
+      const onStartPage = showsStartPage(tab)
+      if (onStartPage !== tab.onStartPage) {
+        tab.onStartPage = onStartPage
+        if (!this.closingAll) this.applyLayout()
+      }
       changed()
     })
     view.webContents.on('did-navigate-in-page', (_event, url, isMainFrame) => {
@@ -428,9 +455,9 @@ export class TabManager implements NavigationTarget {
     })
   }
 
-  /** New tab with the home page; the address bar gets the focus (Ctrl+T, "+"). */
+  /** New tab (start page or home page); the address bar gets the focus (Ctrl+T, "+"). */
   newTab(): void {
-    this.openTab(this.options.homepage())
+    this.openTab(this.options.newTabUrl())
     this.options.onFocusAddress()
   }
 
@@ -710,7 +737,17 @@ export class TabManager implements NavigationTarget {
    * the UI view then covers the window below the toolbar.
    */
   uiCoversContent(): boolean {
-    return this.settingsPanelOpen || this.activeHasError()
+    return this.settingsPanelOpen || this.activeHasError() || this.activeShowsStartPage()
+  }
+
+  /**
+   * The active tab is a new tab: the UI draws the start page over the page
+   * area. Not in split view (for now the pane just stays blank there).
+   */
+  activeShowsStartPage(): boolean {
+    if (this.splitShown()) return false
+    const tab = this.activeTab()
+    return tab !== undefined && tab.onStartPage && tab.error === null
   }
 
   /**
@@ -821,7 +858,8 @@ export class TabManager implements NavigationTarget {
       }
       tab.shown = shown
       tab.view.setBounds(bounds)
-      tab.view.setVisible(shown && tab.error === null && !this.settingsPanelOpen)
+      const startPageDrawn = tab.onStartPage && split === null
+      tab.view.setVisible(shown && tab.error === null && !this.settingsPanelOpen && !startPageDrawn)
     }
     this.placeFocusRing(this.settingsPanelOpen ? null : (layout?.ring ?? null))
   }
@@ -1053,7 +1091,8 @@ function stateOf(tab: Tab): TabState {
       loadPhase: 'idle',
       canGoBack: tab.asleep.index > 0,
       canGoForward: tab.asleep.index < tab.asleep.entries.length - 1,
-      error: null
+      error: null,
+      startPage: tab.onStartPage
     }
   }
   const history = contents.navigationHistory
@@ -1065,7 +1104,8 @@ function stateOf(tab: Tab): TabState {
     loadPhase: tab.phase,
     canGoBack: history.canGoBack(),
     canGoForward: history.canGoForward(),
-    error: tab.error
+    error: tab.error,
+    startPage: tab.onStartPage && tab.error === null
   }
 }
 
@@ -1073,7 +1113,15 @@ function summaryOf(tab: Tab): TabSummary {
   const contents = tab.view.webContents
   if (tab.asleep) {
     const { url, title } = tab.asleep
-    return { id: tab.id, url, title, isLoading: false, hasError: false, asleep: true }
+    return {
+      id: tab.id,
+      url,
+      title,
+      isLoading: false,
+      hasError: false,
+      asleep: true,
+      startPage: tab.onStartPage
+    }
   }
   if (contents.isDestroyed()) {
     return {
@@ -1082,7 +1130,8 @@ function summaryOf(tab: Tab): TabSummary {
       title: '',
       isLoading: false,
       hasError: false,
-      asleep: false
+      asleep: false,
+      startPage: tab.onStartPage
     }
   }
   return {
@@ -1091,6 +1140,15 @@ function summaryOf(tab: Tab): TabSummary {
     title: contents.getTitle(),
     isLoading: contents.isLoading(),
     hasError: tab.error !== null,
-    asleep: false
+    asleep: false,
+    startPage: tab.onStartPage && tab.error === null
   }
+}
+
+/** A tab the user opened (not a pop-up) that is on the blank start address. */
+function showsStartPage(tab: Tab): boolean {
+  if (tab.fromPage) return false
+  const contents = tab.view.webContents as Electron.WebContents | undefined
+  const url = contents && !contents.isDestroyed() ? contents.getURL() || tab.lastUrl : tab.lastUrl
+  return url === START_PAGE_URL
 }

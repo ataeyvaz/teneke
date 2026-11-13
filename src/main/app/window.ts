@@ -9,7 +9,7 @@ import { taskbarProgress } from '../downloads/taskbar-progress'
 import type { IpcRouter } from '../ipc/IpcRouter'
 import type { SessionManager } from '../sessions/SessionManager'
 import type { SettingsStore } from '../settings/SettingsStore'
-import { TabManager } from '../tabs/TabManager'
+import { START_PAGE_URL, TabManager } from '../tabs/TabManager'
 import { sleepThresholdMs } from '../tabs/tab-sleep'
 import type { WeatherService } from '../weather/WeatherService'
 import { buildWindowTitle, msUntilNextMinute } from './title-bar'
@@ -135,10 +135,18 @@ export function createMainWindow(
     uiView.webContents.send(IpcChannel.tabList, list)
   }
 
+  // A new tab (and the first tab) shows the start page unless the user chose
+  // the home page in the settings.
+  const newTabUrl = (): string => {
+    const current = settings.get()
+    return current.newTabPage === 'start' ? START_PAGE_URL : current.homepage
+  }
+
   const tabs = new TabManager({
     window: win,
     contentSession: sessions.contentSession,
     homepage: () => settings.get().homepage,
+    newTabUrl,
     isDualSearchEnabled: () => settings.get().dualSearch,
     dualSearchTemplates: resolveDualSearchTemplates(app.isPackaged, process.env),
     onActiveStateChange: sendTabState,
@@ -189,7 +197,7 @@ export function createMainWindow(
   const openHomepage = (): void => {
     if (homepageOpened || win.isDestroyed()) return
     homepageOpened = true
-    tabs.openTab(settings.get().homepage)
+    tabs.openTab(newTabUrl())
   }
   uiView.webContents.once('did-finish-load', () => {
     // The window may have been closed while the UI was still loading.

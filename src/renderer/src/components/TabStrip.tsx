@@ -93,7 +93,7 @@ function TabItem({
   onDragEnd,
   onDrop
 }: TabItemProps): React.JSX.Element {
-  const label = tabLabel(tab.title, tab.url)
+  const label = tab.startPage ? 'Yeni sekme' : tabLabel(tab.title, tab.url)
   const activate = (): void => {
     run('activateTab', window.teneke.activateTab(tab.id))
   }

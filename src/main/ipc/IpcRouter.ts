@@ -14,6 +14,7 @@ import {
   tabIdArgs
 } from './schemas'
 import { isTrustedSender } from './sender'
+import { normalizeCustomSites } from '../settings/settings-schema'
 
 /** What a UI view can control. Implemented by TabManager. */
 export interface NavigationTarget {
@@ -94,6 +95,12 @@ export class IpcRouter {
         const input = analyzeAddressInput(value, this.services.searchTemplate())
         if (input.kind !== 'url' || input.url === 'about:blank') return false
         return this.services.setSetting(key, input.url)
+      }
+      // Sites added to the start page are typed like an address too.
+      if (key === 'startPage') {
+        const normalized = normalizeCustomSites(value, this.services.searchTemplate())
+        if (normalized === null) return false
+        return this.services.setSetting(key, normalized)
       }
       return this.services.setSetting(key, value)
     })

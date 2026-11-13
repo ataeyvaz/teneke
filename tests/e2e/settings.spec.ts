@@ -49,6 +49,7 @@ test('search engine and home page settings are used', async () => {
   await expect.poll(() => tabUrl(app)).toContain('bing.com/search?q=teneke%20tarayici')
 
   await ui.evaluate((url) => window.teneke.setSetting('homepage', url), `${site.origin}/second`)
+  await ui.evaluate(() => window.teneke.setSetting('newTabPage', 'homepage'))
   await ui.evaluate(() => window.teneke.newTab())
   await expect
     .poll(() => app.windows().some((page) => page.url() === `${site.origin}/second`))
@@ -204,7 +205,10 @@ test('encrypted DNS: picking a provider makes every name lookup go through it', 
   // The panel shows the choice.
   await ui.getByRole('button', { name: 'Ayarlar' }).click()
   await expect(ui.getByRole('radio', { name: /Cloudflare/ })).toBeChecked()
-  await ui.getByRole('radio', { name: /Otomatik/ }).check()
+  // The radio follows the stored setting, so it turns on only after main
+  // confirmed it (check() would expect it on at once): click, then wait.
+  await ui.getByRole('radio', { name: /Otomatik/ }).click()
+  await expect(ui.getByRole('radio', { name: /Otomatik/ })).toBeChecked()
   await expect
     .poll(() => ui.evaluate(() => window.teneke.getSettings().then((s) => s.secureDns)))
     .toBe('automatic')
