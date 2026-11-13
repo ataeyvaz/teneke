@@ -27,6 +27,11 @@ export interface TestSite {
 const PAGES: Record<string, { title: string; body: string }> = {
   '/': { title: 'Teneke Test Page', body: '<h1>first</h1>' },
   '/second': { title: 'Second Page', body: '<h1>second</h1>' },
+  // Screenshots: a page much taller than the window (full-page capture).
+  '/tall': {
+    title: 'Tall Page',
+    body: '<div style="height:3000px;background:linear-gradient(#f00,#00f)">tall</div>'
+  },
   // Page translation: English text with a link (its click handler must
   // survive), code and a "notranslate" part that must stay as they are.
   '/english': {

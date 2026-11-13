@@ -7,6 +7,7 @@ import {
 } from '@shared/ipc'
 import type { SettingKey } from '@shared/settings'
 import { TRANSLATE_ACTIONS } from '@shared/translation'
+import { CAPTURE_ACTIONS, MAX_CAPTURE_COORDINATE } from '@shared/capture'
 import { SETTING_SCHEMAS } from '../settings/settings-schema'
 
 /**
@@ -48,3 +49,18 @@ export const placeQueryArgs = z.tuple([
     .max(MAX_PLACE_QUERY_LENGTH)
     .refine((value) => !/\p{Cc}/u.test(value), 'Control characters are not allowed')
 ])
+
+/** A screenshot selection, in DIP relative to the frozen picture's corner. */
+const coordinate = z.number().min(0).max(MAX_CAPTURE_COORDINATE)
+const size = z.number().positive().max(MAX_CAPTURE_COORDINATE)
+const captureTarget = z.discriminatedUnion('kind', [
+  z
+    .object({
+      kind: z.literal('area'),
+      rect: z.object({ x: coordinate, y: coordinate, width: size, height: size }).strict()
+    })
+    .strict(),
+  z.object({ kind: z.literal('all') }).strict(),
+  z.object({ kind: z.literal('full-page') }).strict()
+])
+export const captureFinishArgs = z.tuple([z.enum(CAPTURE_ACTIONS), captureTarget])

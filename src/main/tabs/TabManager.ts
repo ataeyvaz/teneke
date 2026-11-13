@@ -11,6 +11,7 @@ import {
 import type {
   LoadPhase,
   PageArea,
+  Rect,
   SplitPair,
   TabList,
   TabLoadError,
@@ -18,6 +19,7 @@ import type {
   TabSummary
 } from '@shared/ipc'
 import { orderPair, splitLayout } from './split-layout'
+import type { CapturePane, CaptureSource } from '../capture/ScreenCapture'
 import { contentWebPreferences } from '../app/web-preferences'
 import { buildContextMenu } from '../app/context-menu'
 import { attachShortcuts, tabDigitOf, type ShortcutAction } from '../app/shortcuts'
@@ -138,7 +140,7 @@ export interface TabManagerOptions {
 const noop = (): void => undefined
 
 /** Owns the web content views (tabs) of one window. */
-export class TabManager implements NavigationTarget {
+export class TabManager implements NavigationTarget, CaptureSource {
   private tabs: Tab[] = []
   private activeTabId: number | null = null
   /** Tab currently in HTML fullscreen, if any. */
@@ -152,6 +154,8 @@ export class TabManager implements NavigationTarget {
   private split: SplitPair | null = null
   /** The settings panel (drawn by the UI view) covers the page area. */
   private settingsPanelOpen = false
+  /** A screenshot selection is on: the UI draws a frozen picture of the pages. */
+  private captureFrozen = false
   /** Last page area sent to the UI (it draws start pages, ring, panels there). */
   private lastArea = ''
   private sleepTimer: NodeJS.Timeout | null = null
@@ -763,6 +767,35 @@ export class TabManager implements NavigationTarget {
     this.applyLayout()
   }
 
+  /**
+   * Screenshots: the page area and what is on screen in each pane (a website,
+   * or null where the UI draws the page: start page, error page, panel).
+   */
+  capturePanes(): { content: Rect; panes: CapturePane[] } {
+    const { content, panes } = this.pageArea()
+    return {
+      content,
+      panes: panes.map(({ tabId, bounds }) => {
+        const tab = this.find(tabId)
+        const showsWebsite =
+          tab !== undefined &&
+          isAlive(tab) &&
+          tab.asleep === null &&
+          tab.error === null &&
+          !tab.onStartPage &&
+          !this.settingsPanelOpen
+        return { bounds, page: showsWebsite ? tab.view.webContents : null }
+      })
+    }
+  }
+
+  /** While a screenshot selection is on, the pages hide behind its picture. */
+  setCaptureFrozen(frozen: boolean): void {
+    if (this.captureFrozen === frozen) return
+    this.captureFrozen = frozen
+    this.applyLayout()
+  }
+
   private stateOf(tab: Tab): TabState {
     const contents = tab.view.webContents
     const translation =
@@ -916,7 +949,11 @@ export class TabManager implements NavigationTarget {
       tab.shown = shown
       tab.view.setBounds(bounds)
       tab.view.setVisible(
-        shown && tab.error === null && !this.settingsPanelOpen && !tab.onStartPage
+        shown &&
+          tab.error === null &&
+          !this.settingsPanelOpen &&
+          !this.captureFrozen &&
+          !tab.onStartPage
       )
     }
     // The UI follows the page rectangles (resize, split, layout setting).

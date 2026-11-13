@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import type { DownloadEntry, Rect, TabList, TabState } from '@shared/ipc'
+import type { CaptureFrame } from '@shared/capture'
 import { DEFAULT_SETTINGS, type Settings } from '@shared/settings'
+import { CaptureOverlay } from './components/CaptureOverlay'
 import { DownloadsButton } from './components/DownloadsButton'
 import { DownloadsPanel } from './components/DownloadsPanel'
 import { SettingsPanel } from './components/SettingsPanel'
@@ -13,6 +15,7 @@ import { TabStrip } from './components/TabStrip'
 import { TranslateButton } from './components/TranslateButton'
 import { windowTitle } from './lib/display'
 import { run } from './lib/ipc'
+import { captureNotice } from './lib/capture'
 
 const EMPTY_STATE: TabState = {
   id: 0,
@@ -41,6 +44,20 @@ const EMPTY_LIST: TabList = {
 function at(rect: Rect): React.CSSProperties {
   return { left: rect.x, top: rect.y, width: rect.width, height: rect.height }
 }
+
+/** Waits until the UI has painted what React rendered (before a screenshot). */
+function afterPaint(): Promise<void> {
+  return new Promise((resolve) => {
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        resolve()
+      })
+    })
+  })
+}
+
+/** How long the "saved / copied" note stays in the toolbar. */
+const NOTICE_MS = 6000
 
 /** Follows the operating system's "connected to a network" state. */
 function useOnline(): boolean {
@@ -104,6 +121,40 @@ export function App(): React.JSX.Element {
     return window.teneke.onDownloads(setDownloads)
   }, [])
 
+  // Screenshot: the frozen page area while the user selects, and the note
+  // shown in the toolbar afterwards ("Kaydedildi: ...", "Klasörde göster").
+  const [captureFrame, setCaptureFrame] = useState<CaptureFrame | null>(null)
+  const [notice, setNotice] = useState<{ text: string; saved: boolean } | null>(null)
+  useEffect(() => {
+    if (!notice) return
+    const timer = setTimeout(() => {
+      setNotice(null)
+    }, NOTICE_MS)
+    return () => {
+      clearTimeout(timer)
+    }
+  }, [notice])
+  const startCapture = (): void => {
+    setSettingsOpen(false)
+    setDownloadsOpen(false)
+    setNotice(null)
+    run(
+      'captureStart',
+      (async () => {
+        // A panel covering the page must be gone (also on screen) first.
+        await window.teneke.setSettingsPanelOpen(false)
+        await afterPaint()
+        const frame = await window.teneke.captureStart()
+        if (frame) setCaptureFrame(frame)
+        else setNotice({ text: 'Görüntü alınamadı', saved: false })
+      })()
+    )
+  }
+  const leaveCapture = (): void => {
+    setCaptureFrame(null)
+    run('captureCancel', window.teneke.captureCancel())
+  }
+
   // A panel (settings or downloads; one at a time) is open: the main process
   // hides the page and lets this view cover the page area.
   const panelOpen = settingsOpen || downloadsOpen
@@ -119,6 +170,16 @@ export function App(): React.JSX.Element {
       setSettingsOpen(false)
       setDownloadsOpen(false)
     }
+    // Another tab: the frozen picture no longer shows what is on screen.
+    if (captureFrame && seenTab.id !== tab.id) leaveCapture()
+  }
+  // The window was resized: the picture no longer fits the page area.
+  if (
+    captureFrame &&
+    (captureFrame.width !== tabList.area.content.width ||
+      captureFrame.height !== tabList.area.content.height)
+  ) {
+    leaveCapture()
   }
 
   const layout = settings?.layout ?? DEFAULT_SETTINGS.layout
@@ -202,6 +263,18 @@ export function App(): React.JSX.Element {
         <rect x="3" y="4" width="18" height="16" rx="2" />
         <path d="M12 4v16" />
       </NavButton>
+      <NavButton
+        label="Ekran görüntüsü"
+        title="Ekran görüntüsü: alan seç, kopyala ya da kaydet"
+        pressed={captureFrame !== null}
+        onClick={() => {
+          if (captureFrame) leaveCapture()
+          else startCapture()
+        }}
+      >
+        <path d="M4 8a2 2 0 0 1 2-2h2l1.5-2h5L16 6h2a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2Z" />
+        <circle cx="12" cy="13" r="3.5" />
+      </NavButton>
       <DownloadsButton
         downloads={downloads}
         open={downloadsOpen}
@@ -221,6 +294,36 @@ export function App(): React.JSX.Element {
         <circle cx="12" cy="12" r="3" />
         <path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z" />
       </NavButton>
+      {notice && (
+        <div
+          role="status"
+          aria-label="Ekran görüntüsü sonucu"
+          className="absolute inset-y-1.5 right-2 z-10 flex items-center gap-2 rounded-md bg-neutral-800 px-3 text-sm text-neutral-100 shadow ring-1 ring-neutral-700"
+        >
+          <span className="max-w-96 truncate">{notice.text}</span>
+          {notice.saved && (
+            <button
+              type="button"
+              className="rounded px-2 py-0.5 text-sky-300 hover:bg-neutral-700"
+              onClick={() => {
+                run('captureShowSaved', window.teneke.captureShowSaved())
+              }}
+            >
+              Klasörde göster
+            </button>
+          )}
+          <button
+            type="button"
+            aria-label="Kapat"
+            className="rounded px-1 text-neutral-400 hover:bg-neutral-700"
+            onClick={() => {
+              setNotice(null)
+            }}
+          >
+            ✕
+          </button>
+        </div>
+      )}
       {tab.isLoading && (
         <div
           role="progressbar"
@@ -232,7 +335,22 @@ export function App(): React.JSX.Element {
   )
 
   // What the UI draws over the page area (the page views are hidden there).
-  const covering = downloadsOpen ? (
+  const covering = captureFrame ? (
+    <CaptureOverlay
+      frame={captureFrame}
+      onDone={(result, action) => {
+        setCaptureFrame(null)
+        if (result === null || action === null) {
+          run('captureCancel', window.teneke.captureCancel())
+          return
+        }
+        setNotice({
+          text: captureNotice(result, action),
+          saved: result.ok && action === 'save'
+        })
+      }}
+    />
+  ) : downloadsOpen ? (
     <DownloadsPanel
       downloads={downloads}
       onClose={() => {

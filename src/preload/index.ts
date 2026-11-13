@@ -8,6 +8,7 @@ import {
 } from '@shared/ipc'
 import type { Settings, SettingKey, WeatherPlace } from '@shared/settings'
 import type { TranslateAction } from '@shared/translation'
+import type { CaptureAction, CaptureFrame, CaptureResult, CaptureTarget } from '@shared/capture'
 
 /**
  * Narrow, typed API exposed to the browser UI only (never to websites:
@@ -49,6 +50,17 @@ const api = {
   /** HTTPS-only warning: open the site over plain HTTP (main knows which address). */
   continueOverHttp: (): Promise<boolean> => request<boolean>(IpcChannel.continueOverHttp),
   setDualSearch: (enabled: boolean): Promise<void> => invoke(IpcChannel.setDualSearch, enabled),
+
+  /**
+   * Screenshots. The main process takes the picture, cuts it and saves it;
+   * the UI only shows the frozen picture and sends a rectangle.
+   */
+  captureStart: (): Promise<CaptureFrame | null> =>
+    request<CaptureFrame | null>(IpcChannel.captureStart),
+  captureFinish: (action: CaptureAction, target: CaptureTarget): Promise<CaptureResult> =>
+    request<CaptureResult>(IpcChannel.captureFinish, action, target),
+  captureCancel: (): Promise<void> => invoke(IpcChannel.captureCancel),
+  captureShowSaved: (): Promise<boolean> => request<boolean>(IpcChannel.captureShowSaved),
 
   /** Settings panel. Every value is re-validated by the main process. */
   getSettings: (): Promise<Settings> => request<Settings>(IpcChannel.getSettings),

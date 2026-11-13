@@ -1,11 +1,13 @@
 import { ipcMain, type BaseWindow, type IpcMainInvokeEvent, type WebContents } from 'electron'
 import type { z } from 'zod'
 import type { TranslateAction } from '@shared/translation'
+import type { CaptureAction, CaptureFrame, CaptureResult, CaptureTarget } from '@shared/capture'
 import { IpcChannel, type DownloadAction, type DownloadEntry } from '@shared/ipc'
 import type { Settings, SettingKey, WeatherPlace } from '@shared/settings'
 import { analyzeAddressInput, type AddressInput } from '../app/url-policy'
 import {
   booleanArgs,
+  captureFinishArgs,
   downloadActionArgs,
   moveTabArgs,
   navigateArgs,
@@ -46,6 +48,20 @@ export interface NavigationTarget {
   setSettingsPanelOpen(open: boolean): void
 }
 
+/** Screenshots of one window's page area. Implemented by ScreenCapture. */
+export interface CaptureControl {
+  start(): Promise<CaptureFrame | null>
+  finish(action: CaptureAction, target: CaptureTarget): Promise<CaptureResult>
+  cancel(): void
+  showLastSaved(): boolean
+}
+
+/** Everything one window's UI may control. */
+interface WindowTargets {
+  navigation: NavigationTarget
+  capture: CaptureControl
+}
+
 /** App-wide services the UI may use (settings are shared by all windows). */
 export interface AppServices {
   /** Search URL template of the engine chosen in the settings. */
@@ -72,7 +88,7 @@ export interface AppServices {
  * Rejected messages are logged and the renderer's promise rejects.
  */
 export class IpcRouter {
-  private readonly targets = new Map<number, NavigationTarget>()
+  private readonly targets = new Map<number, WindowTargets>()
 
   constructor(
     private readonly uiOrigin: string,
@@ -154,6 +170,18 @@ export class IpcRouter {
     this.handle(IpcChannel.setDualSearch, booleanArgs, (_target, [enabled]) =>
       this.services.setSetting('dualSearch', enabled)
     )
+    // Screenshots: the UI sends what to do and (at most) a rectangle; cutting,
+    // the clipboard and the file name all happen in the main process.
+    this.handle(IpcChannel.captureStart, noArgs, (_target, _args, window) => window.capture.start())
+    this.handle(IpcChannel.captureFinish, captureFinishArgs, (_target, [action, what], window) =>
+      window.capture.finish(action, what)
+    )
+    this.handle(IpcChannel.captureCancel, noArgs, (_target, _args, window) => {
+      window.capture.cancel()
+    })
+    this.handle(IpcChannel.captureShowSaved, noArgs, (_target, _args, window) =>
+      window.capture.showLastSaved()
+    )
     this.handle(IpcChannel.tabMenu, tabIdArgs, (target, [id]) => {
       if (!target.showTabMenu(id)) warnUnknownTab(IpcChannel.tabMenu, id)
     })
@@ -171,9 +199,9 @@ export class IpcRouter {
   }
 
   /** Trust messages from this UI view and route them to `target`. */
-  attach(uiContents: WebContents, target: NavigationTarget): void {
+  attach(uiContents: WebContents, target: NavigationTarget, capture: CaptureControl): void {
     const id = uiContents.id
-    this.targets.set(id, target)
+    this.targets.set(id, { navigation: target, capture })
     uiContents.once('destroyed', () => {
       this.targets.delete(id)
     })
@@ -183,7 +211,7 @@ export class IpcRouter {
     channel: string,
     schema: z.ZodType<Args>,
     /** The return value (or the promise's value) is the renderer's answer. */
-    run: (target: NavigationTarget, args: Args) => unknown
+    run: (target: NavigationTarget, args: Args, window: WindowTargets) => unknown
   ): void {
     ipcMain.handle(channel, (event, ...args: unknown[]) => {
       const target = this.trustedTarget(event)
@@ -196,11 +224,11 @@ export class IpcRouter {
         console.warn(`[ipc] Rejected "${channel}" with invalid arguments:`, parsed.error.issues)
         throw new Error('Invalid arguments')
       }
-      return run(target, parsed.data)
+      return run(target.navigation, parsed.data, target)
     })
   }
 
-  private trustedTarget(event: IpcMainInvokeEvent): NavigationTarget | null {
+  private trustedTarget(event: IpcMainInvokeEvent): WindowTargets | null {
     const frame = event.senderFrame
     const trusted = isTrustedSender(
       {

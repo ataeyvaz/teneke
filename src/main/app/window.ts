@@ -1,5 +1,6 @@
 import { join } from 'node:path'
-import { app, BaseWindow, Menu, WebContentsView } from 'electron'
+import { app, BaseWindow, Menu, screen, WebContentsView } from 'electron'
+import { ScreenCapture } from '../capture/ScreenCapture'
 import { resolveDualSearchTemplates } from './dual-search-config'
 import { TITLE_MOTTO } from '@shared/constants'
 import { IpcChannel, type TabList, type TabState } from '@shared/ipc'
@@ -169,7 +170,14 @@ export function createMainWindow(
   attachShortcuts(uiView.webContents, (action) => {
     tabs.runShortcut(action)
   })
-  ipc.attach(uiView.webContents, tabs)
+  const capture = new ScreenCapture({
+    source: tabs,
+    ui: uiView.webContents,
+    picturesDir: () => app.getPath('pictures'),
+    displayScale: () =>
+      win.isDestroyed() ? 1 : screen.getDisplayMatching(win.getBounds()).scaleFactor
+  })
+  ipc.attach(uiView.webContents, tabs, capture)
 
   const layout = (): void => {
     if (win.isDestroyed()) return
@@ -204,6 +212,8 @@ export function createMainWindow(
   // The UI may (re)load after the first tab already reported its state.
   uiView.webContents.on('did-finish-load', () => {
     if (win.isDestroyed()) return
+    // A reloaded UI has no selection screen: never leave the pages hidden.
+    capture.cancel()
     const state = tabs.activeState()
     if (state) sendTabState(state)
     sendTabList(tabs.tabList())

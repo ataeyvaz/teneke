@@ -48,6 +48,14 @@ export const IpcChannel = {
   clearDownloads: 'downloads:clear',
   /** main -> UI: the download list changed (DownloadEntry[]). */
   downloadsChanged: 'downloads:changed',
+  /** UI -> main: freeze the page area for a screenshot (returns CaptureFrame | null). */
+  captureStart: 'capture:start',
+  /** UI -> main: (CaptureAction, CaptureTarget) copy/save, then unfreeze (returns CaptureResult). */
+  captureFinish: 'capture:finish',
+  /** UI -> main: leave the screenshot selection without taking anything. */
+  captureCancel: 'capture:cancel',
+  /** UI -> main: show the last saved screenshot in its folder (returns boolean). */
+  captureShowSaved: 'capture:show-saved',
   /** main -> UI: settings changed (Settings). */
   settingsChanged: 'settings:changed',
   /** main -> UI: state of the active tab. */
