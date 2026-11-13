@@ -111,6 +111,24 @@ export function SettingsPanel({ settings, onClose }: SettingsPanelProps): React.
           <HomepageField current={settings.homepage} />
         </Section>
 
+        <Section
+          title="Çeviri"
+          description="İngilizce ve Türkçe sayfalar bilgisayarında çevrilir (sayfa hiçbir yere gönderilmez; dil paketi ilk çeviride bir kez indirilir). Başka dillerdeki sayfalar için Google Translate önerilir."
+        >
+          <ChoiceGroup
+            label="Sayfaları şu dile çevir"
+            name="translationTarget"
+            value={settings.translationTarget}
+            choices={[
+              ['tr', 'Türkçe'],
+              ['en', 'İngilizce']
+            ]}
+            onChange={(target) => {
+              run('setSetting', window.teneke.setSetting('translationTarget', target))
+            }}
+          />
+        </Section>
+
         <Section title="Görünüm" description="Adres çubuğunun ve sekmelerin yeri.">
           <div className="grid gap-4 sm:grid-cols-2">
             <ChoiceGroup

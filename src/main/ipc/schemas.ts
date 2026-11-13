@@ -6,6 +6,7 @@ import {
   MAX_TAB_INDEX
 } from '@shared/ipc'
 import type { SettingKey } from '@shared/settings'
+import { TRANSLATE_ACTIONS } from '@shared/translation'
 import { SETTING_SCHEMAS } from '../settings/settings-schema'
 
 /**
@@ -28,6 +29,7 @@ export const navigateArgs = z.tuple([addressInput])
 export const noArgs = z.tuple([])
 export const tabIdArgs = z.tuple([tabId])
 export const moveTabArgs = z.tuple([tabId, tabIndex])
+export const translateArgs = z.tuple([z.enum(TRANSLATE_ACTIONS)])
 export const booleanArgs = z.tuple([z.boolean()])
 
 /** Download ids are positive integers handed out by DownloadManager. */

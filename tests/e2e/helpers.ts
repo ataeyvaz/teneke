@@ -27,6 +27,26 @@ export interface TestSite {
 const PAGES: Record<string, { title: string; body: string }> = {
   '/': { title: 'Teneke Test Page', body: '<h1>first</h1>' },
   '/second': { title: 'Second Page', body: '<h1>second</h1>' },
+  // Page translation: English text with a link (its click handler must
+  // survive), code and a "notranslate" part that must stay as they are.
+  '/english': {
+    title: 'English Page',
+    body: `<h1>Welcome to the test page</h1>
+      <p id="para">This is a page that you can read in your own language, and it is <a id="link" href="#x">easy to use</a> for all of the people who visit it.</p>
+      <p>The weather is good today and the park is open for you and your family.</p>
+      <pre id="code">const value = 1</pre>
+      <p id="keep" class="notranslate">Teneke brand name</p>
+      <script>document.getElementById('link').addEventListener('click', () => { window.linkClicks = (window.linkClicks || 0) + 1 })</script>`
+  },
+  '/turkish': {
+    title: 'Türkçe Sayfa',
+    body: `<p>Bu sayfa bir test sayfasıdır ve için çok daha kolay bir şekilde ile okunur. Her gün bu sayfada yeni bir şey var ama çok değil.</p>`
+  },
+  '/german': {
+    title: 'Deutsche Seite',
+    body: `<p>Dies ist eine Testseite. Das Wetter ist heute schön und der Park ist geöffnet.</p>
+      <script>document.documentElement.lang = 'de'</script>`
+  },
   '/unsaved': {
     title: 'Unsaved',
     body: `<script>addEventListener('beforeunload', (e) => { e.preventDefault(); e.returnValue = '' })</script>

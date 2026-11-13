@@ -1,5 +1,6 @@
 import { ipcMain, type BaseWindow, type IpcMainInvokeEvent, type WebContents } from 'electron'
 import type { z } from 'zod'
+import type { TranslateAction } from '@shared/translation'
 import { IpcChannel, type DownloadAction, type DownloadEntry } from '@shared/ipc'
 import type { Settings, SettingKey, WeatherPlace } from '@shared/settings'
 import { analyzeAddressInput, type AddressInput } from '../app/url-policy'
@@ -9,6 +10,7 @@ import {
   moveTabArgs,
   navigateArgs,
   noArgs,
+  translateArgs,
   placeQueryArgs,
   setSettingArgs,
   tabIdArgs
@@ -34,6 +36,8 @@ export interface NavigationTarget {
   showTabMenu(id: number): boolean
   /** HTTPS-only warning: load the recorded http:// address; false if none. */
   continueOverHttp(): boolean
+  /** Translate button: translate / show original / open in Google Translate. */
+  translatePage(action: TranslateAction): Promise<boolean>
   /** Enters split view with the active tab and its neighbour, or leaves it. */
   toggleSplit(): void
   /** The window the UI belongs to (parent of dialogs such as the folder picker). */
@@ -141,6 +145,9 @@ export class IpcRouter {
       target.reopenClosedTab()
     })
     this.handle(IpcChannel.continueOverHttp, noArgs, (target) => target.continueOverHttp())
+    this.handle(IpcChannel.translatePage, translateArgs, (target, [action]) =>
+      target.translatePage(action)
+    )
     this.handle(IpcChannel.toggleSplit, noArgs, (target) => {
       target.toggleSplit()
     })

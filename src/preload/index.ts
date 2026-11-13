@@ -7,6 +7,7 @@ import {
   type TabState
 } from '@shared/ipc'
 import type { Settings, SettingKey, WeatherPlace } from '@shared/settings'
+import type { TranslateAction } from '@shared/translation'
 
 /**
  * Narrow, typed API exposed to the browser UI only (never to websites:
@@ -43,6 +44,8 @@ const api = {
   reopenClosedTab: (): Promise<void> => invoke(IpcChannel.reopenClosedTab),
   showTabMenu: (id: number): Promise<void> => invoke(IpcChannel.tabMenu, id),
   toggleSplit: (): Promise<void> => invoke(IpcChannel.toggleSplit),
+  translatePage: (action: TranslateAction): Promise<boolean> =>
+    request<boolean>(IpcChannel.translatePage, action),
   /** HTTPS-only warning: open the site over plain HTTP (main knows which address). */
   continueOverHttp: (): Promise<boolean> => request<boolean>(IpcChannel.continueOverHttp),
   setDualSearch: (enabled: boolean): Promise<void> => invoke(IpcChannel.setDualSearch, enabled),

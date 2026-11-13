@@ -10,6 +10,7 @@ import { ErrorPage } from './components/ErrorPage'
 import { LoadIndicator } from './components/LoadIndicator'
 import { NavButton } from './components/NavButton'
 import { TabStrip } from './components/TabStrip'
+import { TranslateButton } from './components/TranslateButton'
 import { windowTitle } from './lib/display'
 import { run } from './lib/ipc'
 
@@ -22,7 +23,8 @@ const EMPTY_STATE: TabState = {
   canGoBack: false,
   canGoForward: false,
   error: null,
-  startPage: false
+  startPage: false,
+  translation: null
 }
 
 const NO_RECT: Rect = { x: 0, y: 0, width: 0, height: 0 }
@@ -168,6 +170,7 @@ export function App(): React.JSX.Element {
       <LoadIndicator phase={tab.loadPhase} online={online} />
       {/* A new tab shows an empty address bar, ready for typing. */}
       <AddressBar url={tab.startPage ? '' : tab.url} focusToken={focusToken} />
+      {tab.translation !== null && <TranslateButton offer={tab.translation} />}
       <NavButton
         label="İkili arama"
         title={

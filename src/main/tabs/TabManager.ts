@@ -1,3 +1,4 @@
+import type { TabTranslation, TranslateAction, TranslationLanguage } from '@shared/translation'
 import {
   clipboard,
   dialog,
@@ -24,6 +25,7 @@ import { guardWebContentNavigation } from '../app/navigation-guard'
 import { classifyWebNavigation, searchUrl, type AddressInput } from '../app/url-policy'
 import type { DualSearchTemplates } from '../app/dual-search-config'
 import type { NavigationTarget } from '../ipc/IpcRouter'
+import { googleTranslateUrl, type PageTranslation } from '../translation/PageTranslation'
 import { isActivatingInput, PopupGate } from './popup-gate'
 import { isTypingInput, shouldSleep } from './tab-sleep'
 import {
@@ -127,6 +129,10 @@ export interface TabManagerOptions {
   siteAdBlock?: (pageUrl: string) => { blocked: boolean; setBlocked: (on: boolean) => void } | null
   /** Tab sleeping: hidden tabs are unloaded after this many ms (0 = never). */
   sleepAfterMs?: () => number
+  /** Page translation (address bar button); null = not offered. */
+  pageTranslation?: PageTranslation | null
+  /** Language pages are translated into (also for Google Translate). */
+  translationTarget?: () => TranslationLanguage
 }
 
 const noop = (): void => undefined
@@ -163,6 +169,8 @@ export class TabManager implements NavigationTarget {
       httpsFallback: { fallbackFor: () => null, allowHttp: noop, forget: noop },
       siteAdBlock: () => null,
       sleepAfterMs: () => 0,
+      pageTranslation: null,
+      translationTarget: () => 'tr',
       newTabUrl: options.homepage,
       ...options
     }
@@ -286,6 +294,24 @@ export class TabManager implements NavigationTarget {
     const changed = (): void => {
       this.emitIfActive(tab)
       this.emitList()
+    }
+    const translation = this.options.pageTranslation
+    if (translation) {
+      view.webContents.on('did-start-navigation', (details) => {
+        if (!details.isMainFrame || details.isSameDocument) return
+        translation.pageChanged(view.webContents)
+        this.emitIfActive(tab)
+      })
+      view.webContents.on('did-finish-load', () => {
+        translation
+          .detect(view.webContents)
+          .then(() => {
+            this.emitIfActive(tab)
+          })
+          .catch((error: unknown) => {
+            console.warn('[translation] Language detection failed:', error)
+          })
+      })
     }
     const setPhase = (phase: LoadPhase): void => {
       if (tab.phase === phase) return
@@ -450,6 +476,7 @@ export class TabManager implements NavigationTarget {
     const webContentsId = view.webContents.id
     view.webContents.once('destroyed', () => {
       this.options.httpsFallback.forget(webContentsId)
+      this.options.pageTranslation?.forget({ id: webContentsId })
       // The page of a tab put to sleep: the tab itself stays.
       if (tab.view !== view) return
       this.removeTab(tab)
@@ -736,10 +763,41 @@ export class TabManager implements NavigationTarget {
     this.applyLayout()
   }
 
+  private stateOf(tab: Tab): TabState {
+    const contents = tab.view.webContents
+    const translation =
+      tab.asleep || contents.isDestroyed()
+        ? null
+        : (this.options.pageTranslation?.stateOf(contents) ?? null)
+    return stateOf(tab, translation)
+  }
+
+  /**
+   * Address bar translate button (active tab): translate the page on this
+   * computer, put the original back, or open it in Google Translate (other
+   * languages; the page then goes through Google).
+   */
+  async translatePage(action: TranslateAction): Promise<boolean> {
+    const tab = this.activeTab()
+    const translation = this.options.pageTranslation
+    if (!tab || tab.asleep || !translation) return false
+    const contents = tab.view.webContents
+    const changed = (): void => {
+      this.emitIfActive(tab)
+    }
+    if (action === 'translate') return translation.translate(contents, changed)
+    if (action === 'restore') return translation.restore(contents, changed)
+    if (translation.stateOf(contents)?.language !== 'other') return false
+    const url = googleTranslateUrl(contents.getURL(), this.options.translationTarget())
+    if (url === null) return false
+    this.load(tab.view, url)
+    return true
+  }
+
   /** State of the active tab, or null when there is none. */
   activeState(): TabState | null {
     const tab = this.activeTab()
-    return tab ? stateOf(tab) : null
+    return tab ? this.stateOf(tab) : null
   }
 
   /** All tabs in strip order. */
@@ -1017,7 +1075,7 @@ export class TabManager implements NavigationTarget {
 
   private emitIfActive(tab: Tab): void {
     if (tab.id !== this.activeTabId || tab.view.webContents.isDestroyed()) return
-    this.options.onActiveStateChange(stateOf(tab))
+    this.options.onActiveStateChange(this.stateOf(tab))
   }
 
   private emitList(): void {
@@ -1069,7 +1127,7 @@ function exitPageFullscreen(contents: Electron.WebContents): void {
     })
 }
 
-function stateOf(tab: Tab): TabState {
+function stateOf(tab: Tab, translation: TabTranslation | null): TabState {
   const contents = tab.view.webContents
   if (tab.asleep) {
     return {
@@ -1081,7 +1139,8 @@ function stateOf(tab: Tab): TabState {
       canGoBack: tab.asleep.index > 0,
       canGoForward: tab.asleep.index < tab.asleep.entries.length - 1,
       error: null,
-      startPage: tab.onStartPage
+      startPage: tab.onStartPage,
+      translation: null
     }
   }
   const history = contents.navigationHistory
@@ -1094,7 +1153,8 @@ function stateOf(tab: Tab): TabState {
     canGoBack: history.canGoBack(),
     canGoForward: history.canGoForward(),
     error: tab.error,
-    startPage: tab.onStartPage && tab.error === null
+    startPage: tab.onStartPage && tab.error === null,
+    translation: tab.error === null ? translation : null
   }
 }
 

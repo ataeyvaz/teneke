@@ -13,7 +13,9 @@ export default tseslint.config(
       'coverage/**',
       'node_modules/**',
       'test-results/**',
-      'playwright-report/**'
+      'playwright-report/**',
+      // Vendored third-party code (Mozilla Bergamot), kept byte-identical.
+      'src/main/translation/vendor/*.js'
     ]
   },
   js.configs.recommended,

@@ -41,7 +41,8 @@ export function createMainWindow(
   settings: SettingsStore,
   downloads: DownloadManager,
   httpsFallback: HttpsFallback,
-  siteAdBlock: TabManagerOptions['siteAdBlock']
+  siteAdBlock: TabManagerOptions['siteAdBlock'],
+  pageTranslation: TabManagerOptions['pageTranslation'] = null
 ): BaseWindow {
   const win = new BaseWindow({
     width: 1280,
@@ -160,6 +161,8 @@ export function createMainWindow(
     userAgentFor: (url) => sessions.userAgentFor(url),
     httpsFallback,
     siteAdBlock,
+    pageTranslation,
+    translationTarget: () => settings.get().translationTarget,
     sleepAfterMs: () =>
       sleepThresholdMs(settings.get().tabSleepMinutes, app.isPackaged, process.env)
   })

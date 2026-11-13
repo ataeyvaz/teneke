@@ -27,6 +27,8 @@ import { IpcRouter } from './ipc/IpcRouter'
 import { PermissionManager } from './permissions/PermissionManager'
 import { SessionManager } from './sessions/SessionManager'
 import { WeatherService } from './weather/WeatherService'
+import { createTranslator } from './translation/translation-service'
+import { PageTranslation } from './translation/PageTranslation'
 
 // --- Must happen before 'ready' -------------------------------------------
 // Every renderer is sandboxed, even if a view forgets to ask for it.
@@ -206,6 +208,12 @@ if (!app.requestSingleInstanceLock()) {
         }
       })
       downloads.install()
+      // On-device page translation (process starts on first use).
+      const translator = createTranslator(sessions.servicesSession)
+      const pageTranslation = new PageTranslation(
+        translator,
+        () => settings.get().translationTarget
+      )
 
       // Right-click "turn the ad blocker off / on for this site".
       const siteAdBlock = (
@@ -241,13 +249,24 @@ if (!app.requestSingleInstanceLock()) {
       app.on('will-quit', () => {
         weather.stop()
         downloads.dispose()
+        translator.dispose()
         try {
           db.close()
         } catch (error) {
           console.warn('[storage] Closing the database failed:', error)
         }
       })
-      createMainWindow(sessions, ipc, ui, weather, settings, downloads, httpsUpgrader, siteAdBlock)
+      createMainWindow(
+        sessions,
+        ipc,
+        ui,
+        weather,
+        settings,
+        downloads,
+        httpsUpgrader,
+        siteAdBlock,
+        pageTranslation
+      )
 
       // macOS: re-create a window when the dock icon is clicked.
       app.on('activate', () => {
@@ -260,7 +279,8 @@ if (!app.requestSingleInstanceLock()) {
             settings,
             downloads,
             httpsUpgrader,
-            siteAdBlock
+            siteAdBlock,
+            pageTranslation
           )
         }
       })

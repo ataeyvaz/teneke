@@ -1,3 +1,4 @@
+import { TRANSLATION_LANGUAGES } from '@shared/translation'
 import { isAbsolute } from 'node:path'
 import { z } from 'zod'
 import {
@@ -126,6 +127,7 @@ export const SETTING_SCHEMAS = {
     tabs: z.enum(['top', 'left']),
     sidebarCollapsed: z.boolean()
   }),
+  translationTarget: z.enum(TRANSLATION_LANGUAGES),
   downloadDirectory,
   weather,
   dualSearch: z.boolean(),

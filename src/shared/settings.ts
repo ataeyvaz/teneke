@@ -1,3 +1,4 @@
+import type { TranslationLanguage } from './translation'
 /**
  * User settings: shape, choices and defaults. Types and constants only (the
  * preload bundles this file); validation lives in src/main/settings (zod).
@@ -87,6 +88,8 @@ export interface Settings {
   newTabPage: NewTabPage
   startPage: StartPageSettings
   layout: LayoutSettings
+  /** Language pages are translated into (on-device: English <-> Turkish). */
+  translationTarget: TranslationLanguage
   /** Folder downloads are saved to; null = ask every time (Chromium's dialog). */
   downloadDirectory: string | null
   weather: { enabled: boolean; place: WeatherPlace }
@@ -128,6 +131,7 @@ export const DEFAULT_SETTINGS: Settings = {
   },
   downloadDirectory: null,
   layout: { addressBar: 'top', tabs: 'top', sidebarCollapsed: false },
+  translationTarget: 'tr',
   weather: {
     enabled: true,
     place: { name: 'İstanbul', latitude: 41.01, longitude: 28.98 }

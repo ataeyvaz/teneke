@@ -4,6 +4,8 @@
  * preload can bundle it. Validation lives in src/main/ipc (zod).
  */
 
+import type { TabTranslation } from './translation'
+
 export const IpcChannel = {
   navigate: 'nav:navigate',
   back: 'nav:back',
@@ -19,6 +21,8 @@ export const IpcChannel = {
   tabMenu: 'tab:menu',
   /** HTTPS-only warning: open the failed site over plain HTTP after all. */
   continueOverHttp: 'nav:continue-http',
+  /** Address bar translate button: TranslateAction for the active tab; returns whether done. */
+  translatePage: 'page:translate',
   /** Toolbar "Yan yana" button: enter or leave split view. */
   toggleSplit: 'split:toggle',
   /** Toolbar "İkili arama" switch: on/off (boolean). */
@@ -154,6 +158,8 @@ export interface TabState {
   error: TabLoadError | null
   /** A new tab: the UI draws the start page over the page area. */
   startPage: boolean
+  /** Page translation offer; null when there is nothing to offer. */
+  translation: TabTranslation | null
 }
 
 /** What the downloads panel can do with one download (by id, never by path). */
