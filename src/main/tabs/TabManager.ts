@@ -2,13 +2,20 @@ import {
   clipboard,
   dialog,
   Menu,
-  View,
   WebContentsView,
   type BaseWindow,
   type Rectangle,
   type Session
 } from 'electron'
-import type { LoadPhase, SplitPair, TabList, TabLoadError, TabState, TabSummary } from '@shared/ipc'
+import type {
+  LoadPhase,
+  PageArea,
+  SplitPair,
+  TabList,
+  TabLoadError,
+  TabState,
+  TabSummary
+} from '@shared/ipc'
 import { orderPair, splitLayout } from './split-layout'
 import { contentWebPreferences } from '../app/web-preferences'
 import { buildContextMenu } from '../app/context-menu'
@@ -105,8 +112,6 @@ export interface TabManagerOptions {
   onTabListChange?: (list: TabList) => void
   /** A page entered/left HTML fullscreen (e.g. a video player). */
   onHtmlFullscreenChange?: (fullscreen: boolean) => void
-  /** The active tab started/stopped showing the error page (layout changes). */
-  onErrorPageChange?: () => void
   /** Asked to focus the address bar (a UI concern). */
   onFocusAddress?: () => void
   /** The user closed the last tab; the window should close (Chrome behaviour). */
@@ -141,11 +146,8 @@ export class TabManager implements NavigationTarget {
   private split: SplitPair | null = null
   /** The settings panel (drawn by the UI view) covers the page area. */
   private settingsPanelOpen = false
-  /**
-   * Plain coloured view behind the focused pane, visible as its ring. It holds
-   * no web page (a native View, not a WebContentsView).
-   */
-  private focusRing: View | null = null
+  /** Last page area sent to the UI (it draws start pages, ring, panels there). */
+  private lastArea = ''
   private sleepTimer: NodeJS.Timeout | null = null
   private readonly window: BaseWindow
   private readonly options: Required<TabManagerOptions>
@@ -155,7 +157,6 @@ export class TabManager implements NavigationTarget {
     this.options = {
       onTabListChange: noop,
       onHtmlFullscreenChange: noop,
-      onErrorPageChange: noop,
       onFocusAddress: noop,
       onLastTabClosed: noop,
       userAgentFor: (): string => '',
@@ -488,7 +489,10 @@ export class TabManager implements NavigationTarget {
     const tab = this.find(id)
     if (!tab) return false
     this.activate(id)
-    if (tab.error === null && !tab.view.webContents.isDestroyed()) tab.view.webContents.focus()
+    // The start page and the error page live in the UI: the focus stays there.
+    if (tab.error === null && !tab.onStartPage && !tab.view.webContents.isDestroyed()) {
+      tab.view.webContents.focus()
+    }
     return true
   }
 
@@ -723,34 +727,6 @@ export class TabManager implements NavigationTarget {
   }
 
   /**
-   * True while the active tab shows the full-window error page instead of the
-   * website. Not in split view: there a failed pane just stays empty (its tab
-   * shows the red mark), so the other pane stays usable.
-   */
-  activeHasError(): boolean {
-    if (this.splitShown()) return false
-    return this.activeTab()?.error != null
-  }
-
-  /**
-   * The browser UI draws over the page area (error page or settings panel):
-   * the UI view then covers the window below the toolbar.
-   */
-  uiCoversContent(): boolean {
-    return this.settingsPanelOpen || this.activeHasError() || this.activeShowsStartPage()
-  }
-
-  /**
-   * The active tab is a new tab: the UI draws the start page over the page
-   * area. Not in split view (for now the pane just stays blank there).
-   */
-  activeShowsStartPage(): boolean {
-    if (this.splitShown()) return false
-    const tab = this.activeTab()
-    return tab !== undefined && tab.onStartPage && tab.error === null
-  }
-
-  /**
    * Settings panel opened/closed. While open no website is visible, so a page
    * can never sit above (or imitate) the browser's own settings.
    */
@@ -772,7 +748,8 @@ export class TabManager implements NavigationTarget {
       tabs: this.tabs.map(summaryOf),
       activeId: this.activeTabId,
       split: this.split ? { ...this.split } : null,
-      dualSearchEnabled: this.options.isDualSearchEnabled()
+      dualSearchEnabled: this.options.isDualSearchEnabled(),
+      area: this.pageArea()
     }
   }
 
@@ -824,16 +801,38 @@ export class TabManager implements NavigationTarget {
     return this.split !== null && this.fullscreenTabId === null
   }
 
-  /** Positions the views, then lets the window re-check the error page layout. */
   private applyLayout(): void {
     this.positionViews()
-    this.options.onErrorPageChange()
+  }
+
+  /**
+   * Where the pages are, for the UI (which sits behind them and covers the
+   * whole window): it draws the start page, the error page and the panels in
+   * these rectangles, and the split view's focus ring behind the focused pane.
+   */
+  private pageArea(): PageArea {
+    const content = { ...this.contentBounds }
+    const split = this.splitShown() ? this.split : null
+    if (split) {
+      const layout = splitLayout(content, this.activeTabId === split.rightId ? 'right' : 'left')
+      return {
+        content,
+        panes: [
+          { tabId: split.leftId, bounds: layout.left },
+          { tabId: split.rightId, bounds: layout.right }
+        ],
+        ring: layout.ring
+      }
+    }
+    const panes = this.activeTabId === null ? [] : [{ tabId: this.activeTabId, bounds: content }]
+    return { content, panes, ring: null }
   }
 
   /**
    * Single tab: only the active tab is visible, full size. Split view: both
-   * tabs of the pair, half size each, with a ring behind the focused one.
-   * A tab showing the error page is never visible (the UI draws the page).
+   * tabs of the pair, half size each (the UI draws a ring behind the focused
+   * one). A tab showing the error page or the start page is never visible:
+   * the UI draws those pages in its place.
    */
   private positionViews(): void {
     if (this.window.isDestroyed()) return
@@ -858,26 +857,16 @@ export class TabManager implements NavigationTarget {
       }
       tab.shown = shown
       tab.view.setBounds(bounds)
-      const startPageDrawn = tab.onStartPage && split === null
-      tab.view.setVisible(shown && tab.error === null && !this.settingsPanelOpen && !startPageDrawn)
+      tab.view.setVisible(
+        shown && tab.error === null && !this.settingsPanelOpen && !tab.onStartPage
+      )
     }
-    this.placeFocusRing(this.settingsPanelOpen ? null : (layout?.ring ?? null))
-  }
-
-  private placeFocusRing(bounds: Rectangle | null): void {
-    if (this.window.isDestroyed()) return
-    if (bounds === null) {
-      this.focusRing?.setVisible(false)
-      return
+    // The UI follows the page rectangles (resize, split, layout setting).
+    const area = JSON.stringify(this.pageArea())
+    if (area !== this.lastArea) {
+      this.lastArea = area
+      this.emitList()
     }
-    if (!this.focusRing) {
-      this.focusRing = new View()
-      this.focusRing.setBackgroundColor('#0ea5e9') // Tailwind sky-500, like focus outlines
-      // Index 0: behind every other view, so only its edge shows around the pane.
-      this.window.contentView.addChildView(this.focusRing, 0)
-    }
-    this.focusRing.setBounds(bounds)
-    this.focusRing.setVisible(true)
   }
 
   private activate(id: number): void {

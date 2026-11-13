@@ -111,6 +111,38 @@ export function SettingsPanel({ settings, onClose }: SettingsPanelProps): React.
           <HomepageField current={settings.homepage} />
         </Section>
 
+        <Section title="Görünüm" description="Adres çubuğunun ve sekmelerin yeri.">
+          <div className="grid gap-4 sm:grid-cols-2">
+            <ChoiceGroup
+              label="Adres çubuğunun yeri"
+              name="addressBar"
+              value={settings.layout.addressBar}
+              choices={[
+                ['top', 'Üstte'],
+                ['bottom', 'Altta']
+              ]}
+              onChange={(addressBar) => {
+                run(
+                  'setSetting',
+                  window.teneke.setSetting('layout', { ...settings.layout, addressBar })
+                )
+              }}
+            />
+            <ChoiceGroup
+              label="Sekmelerin yeri"
+              name="tabsPlace"
+              value={settings.layout.tabs}
+              choices={[
+                ['top', 'Üstte'],
+                ['left', 'Solda (dikey liste)']
+              ]}
+              onChange={(tabs) => {
+                run('setSetting', window.teneke.setSetting('layout', { ...settings.layout, tabs }))
+              }}
+            />
+          </div>
+        </Section>
+
         <Section title="İndirmeler" description="İndirilen dosyaların kaydedileceği yer.">
           <p className="mb-3 rounded-lg bg-neutral-800 px-3 py-2 text-sm break-all">
             {settings.downloadDirectory ?? 'Her seferinde nereye kaydedileceği sorulur'}
@@ -318,6 +350,40 @@ const SECURE_DNS_CHOICES: { id: SecureDnsChoice; name: string; hint: string }[] 
     hint: 'Normal, şifresiz DNS. Yalnızca şirket ağı gibi özel durumlarda gerekir.'
   }
 ]
+
+/** A labelled set of radio buttons for one choice. */
+function ChoiceGroup<T extends string>({
+  label,
+  name,
+  value,
+  choices,
+  onChange
+}: {
+  label: string
+  name: string
+  value: T
+  choices: readonly (readonly [T, string])[]
+  onChange: (value: T) => void
+}): React.JSX.Element {
+  return (
+    <div role="radiogroup" aria-label={label} className="space-y-2">
+      <p className="text-sm font-medium text-neutral-100">{label}</p>
+      {choices.map(([choice, text]) => (
+        <label key={choice} className="flex cursor-pointer items-center gap-2 text-sm">
+          <input
+            type="radio"
+            name={name}
+            checked={value === choice}
+            onChange={() => {
+              onChange(choice)
+            }}
+          />
+          {text}
+        </label>
+      ))}
+    </div>
+  )
+}
 
 function Section({
   title,

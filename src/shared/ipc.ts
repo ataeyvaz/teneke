@@ -86,6 +86,27 @@ export interface SplitPair {
 }
 
 /** All tabs of a window, pushed from main to the UI on every change. */
+/** A rectangle in window coordinates (px). */
+export interface Rect {
+  x: number
+  y: number
+  width: number
+  height: number
+}
+
+/**
+ * Where the web pages are. The UI covers the whole window behind them and
+ * draws its own pages (start page, error page, panels) in these rectangles.
+ */
+export interface PageArea {
+  /** Whole page area (below / beside the browser's bars). */
+  content: Rect
+  /** One pane per visible tab: the active tab, or both tabs of split view. */
+  panes: { tabId: number; bounds: Rect }[]
+  /** Split view: drawn behind the focused pane, visible as its ring. */
+  ring: Rect | null
+}
+
 export interface TabList {
   tabs: TabSummary[]
   activeId: number | null
@@ -93,6 +114,7 @@ export interface TabList {
   split: SplitPair | null
   /** Dual search switch: searches open DuckDuckGo and Google side by side. */
   dualSearchEnabled: boolean
+  area: PageArea
 }
 
 /** Why the main page of a tab failed to load (Chromium net error). */

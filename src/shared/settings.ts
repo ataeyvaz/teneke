@@ -66,6 +66,18 @@ export interface StartPageSettings {
   customSites: CustomSite[]
 }
 
+/**
+ * Where the browser's own bars go. The tab strip stays at the top when the
+ * address bar moves down (owner's choice 2026-11-13); left tabs are a
+ * vertical list that can be narrowed to icons only.
+ */
+export interface LayoutSettings {
+  addressBar: 'top' | 'bottom'
+  tabs: 'top' | 'left'
+  /** Left tabs show icons only. */
+  sidebarCollapsed: boolean
+}
+
 export interface Settings {
   /** Engine for searches typed into the address bar. */
   searchEngine: SearchEngineId
@@ -74,6 +86,7 @@ export interface Settings {
   /** New tabs show the browser's start page, or open `homepage`. */
   newTabPage: NewTabPage
   startPage: StartPageSettings
+  layout: LayoutSettings
   /** Folder downloads are saved to; null = ask every time (Chromium's dialog). */
   downloadDirectory: string | null
   weather: { enabled: boolean; place: WeatherPlace }
@@ -114,6 +127,7 @@ export const DEFAULT_SETTINGS: Settings = {
     customSites: []
   },
   downloadDirectory: null,
+  layout: { addressBar: 'top', tabs: 'top', sidebarCollapsed: false },
   weather: {
     enabled: true,
     place: { name: 'İstanbul', latitude: 41.01, longitude: 28.98 }

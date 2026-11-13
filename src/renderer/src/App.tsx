@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
-import type { DownloadEntry, TabList, TabState } from '@shared/ipc'
-import type { Settings } from '@shared/settings'
+import type { DownloadEntry, Rect, TabList, TabState } from '@shared/ipc'
+import { DEFAULT_SETTINGS, type Settings } from '@shared/settings'
 import { DownloadsButton } from './components/DownloadsButton'
 import { DownloadsPanel } from './components/DownloadsPanel'
 import { SettingsPanel } from './components/SettingsPanel'
@@ -25,7 +25,20 @@ const EMPTY_STATE: TabState = {
   startPage: false
 }
 
-const EMPTY_LIST: TabList = { tabs: [], activeId: null, split: null, dualSearchEnabled: false }
+const NO_RECT: Rect = { x: 0, y: 0, width: 0, height: 0 }
+
+const EMPTY_LIST: TabList = {
+  tabs: [],
+  activeId: null,
+  split: null,
+  dualSearchEnabled: false,
+  area: { content: NO_RECT, panes: [], ring: null }
+}
+
+/** Places a UI-drawn page exactly over a page rectangle sent by main. */
+function at(rect: Rect): React.CSSProperties {
+  return { left: rect.x, top: rect.y, width: rect.width, height: rect.height }
+}
 
 /** Follows the operating system's "connected to a network" state. */
 function useOnline(): boolean {
@@ -106,132 +119,199 @@ export function App(): React.JSX.Element {
     }
   }
 
+  const layout = settings?.layout ?? DEFAULT_SETTINGS.layout
+  const barAtBottom = layout.addressBar === 'bottom'
+  const tabsOnLeft = layout.tabs === 'left'
+  const { area } = tabList
+
+  const toolbar = (
+    <header
+      className={`relative flex h-12 shrink-0 items-center gap-1 bg-neutral-900 px-2 text-neutral-100 ${barAtBottom ? 'border-t border-neutral-800' : ''}`}
+    >
+      <NavButton
+        label="Geri"
+        disabled={!tab.canGoBack}
+        onClick={() => {
+          run('back', window.teneke.back())
+        }}
+      >
+        <path d="M19 12H5M12 19l-7-7 7-7" />
+      </NavButton>
+      <NavButton
+        label="İleri"
+        disabled={!tab.canGoForward}
+        onClick={() => {
+          run('forward', window.teneke.forward())
+        }}
+      >
+        <path d="M5 12h14M12 5l7 7-7 7" />
+      </NavButton>
+      {tab.isLoading ? (
+        <NavButton
+          label="Durdur"
+          onClick={() => {
+            run('stop', window.teneke.stop())
+          }}
+        >
+          <path d="M18 6 6 18M6 6l12 12" />
+        </NavButton>
+      ) : (
+        <NavButton
+          label="Yenile"
+          onClick={() => {
+            run('reload', window.teneke.reload())
+          }}
+        >
+          <path d="M21 12a9 9 0 1 1-3-6.7M21 4v5h-5" />
+        </NavButton>
+      )}
+      <LoadIndicator phase={tab.loadPhase} online={online} />
+      {/* A new tab shows an empty address bar, ready for typing. */}
+      <AddressBar url={tab.startPage ? '' : tab.url} focusToken={focusToken} />
+      <NavButton
+        label="İkili arama"
+        title={
+          tabList.dualSearchEnabled
+            ? 'İkili arama açık: aramalar solda DuckDuckGo, sağda Google ile açılır (kapatmak için tıkla)'
+            : 'İkili arama kapalı. Açılınca aramalar DuckDuckGo ve Google ile yan yana açılır; aramalar Google’a da gider'
+        }
+        pressed={tabList.dualSearchEnabled}
+        onClick={() => {
+          run('setDualSearch', window.teneke.setDualSearch(!tabList.dualSearchEnabled))
+        }}
+      >
+        <circle cx="9" cy="10" r="5" />
+        <path d="m13 14 3 3" />
+        <path d="M19 5v14" />
+      </NavButton>
+      <NavButton
+        label="Yan yana"
+        title={
+          tabList.split
+            ? 'Yan yana görünümü kapat'
+            : 'Yan yana göster: bu sekme ile yanındaki sekme'
+        }
+        pressed={tabList.split !== null}
+        onClick={() => {
+          run('toggleSplit', window.teneke.toggleSplit())
+        }}
+      >
+        <rect x="3" y="4" width="18" height="16" rx="2" />
+        <path d="M12 4v16" />
+      </NavButton>
+      <DownloadsButton
+        downloads={downloads}
+        open={downloadsOpen}
+        onClick={() => {
+          setSettingsOpen(false)
+          setDownloadsOpen(!downloadsOpen)
+        }}
+      />
+      <NavButton
+        label="Ayarlar"
+        pressed={settingsOpen}
+        onClick={() => {
+          setDownloadsOpen(false)
+          setSettingsOpen(!settingsOpen)
+        }}
+      >
+        <circle cx="12" cy="12" r="3" />
+        <path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z" />
+      </NavButton>
+      {tab.isLoading && (
+        <div
+          role="progressbar"
+          aria-label="Sayfa yükleniyor"
+          className={`loading-bar absolute inset-x-0 h-0.5 bg-sky-500 ${barAtBottom ? 'top-0' : 'bottom-0'}`}
+        />
+      )}
+    </header>
+  )
+
+  // What the UI draws over the page area (the page views are hidden there).
+  const covering = downloadsOpen ? (
+    <DownloadsPanel
+      downloads={downloads}
+      onClose={() => {
+        setDownloadsOpen(false)
+      }}
+    />
+  ) : settingsOpen && settings ? (
+    <SettingsPanel
+      settings={settings}
+      onClose={() => {
+        setSettingsOpen(false)
+      }}
+    />
+  ) : null
+
   return (
     <div className="flex h-screen flex-col bg-neutral-900">
-      <TabStrip list={tabList} />
-      <header className="relative flex h-12 shrink-0 items-center gap-1 bg-neutral-900 px-2 text-neutral-100">
-        <NavButton
-          label="Geri"
-          disabled={!tab.canGoBack}
-          onClick={() => {
-            run('back', window.teneke.back())
-          }}
-        >
-          <path d="M19 12H5M12 19l-7-7 7-7" />
-        </NavButton>
-        <NavButton
-          label="İleri"
-          disabled={!tab.canGoForward}
-          onClick={() => {
-            run('forward', window.teneke.forward())
-          }}
-        >
-          <path d="M5 12h14M12 5l7 7-7 7" />
-        </NavButton>
-        {tab.isLoading ? (
-          <NavButton
-            label="Durdur"
-            onClick={() => {
-              run('stop', window.teneke.stop())
+      {!tabsOnLeft && <TabStrip list={tabList} />}
+      {!barAtBottom && toolbar}
+      <div className="flex min-h-0 flex-1">
+        {tabsOnLeft && (
+          <TabStrip
+            list={tabList}
+            vertical
+            collapsed={layout.sidebarCollapsed}
+            onToggleCollapsed={() => {
+              run(
+                'setSetting',
+                window.teneke.setSetting('layout', {
+                  ...layout,
+                  sidebarCollapsed: !layout.sidebarCollapsed
+                })
+              )
             }}
-          >
-            <path d="M18 6 6 18M6 6l12 12" />
-          </NavButton>
-        ) : (
-          <NavButton
-            label="Yenile"
-            onClick={() => {
-              run('reload', window.teneke.reload())
-            }}
-          >
-            <path d="M21 12a9 9 0 1 1-3-6.7M21 4v5h-5" />
-          </NavButton>
-        )}
-        <LoadIndicator phase={tab.loadPhase} online={online} />
-        {/* A new tab shows an empty address bar, ready for typing. */}
-        <AddressBar url={tab.startPage ? '' : tab.url} focusToken={focusToken} />
-        <NavButton
-          label="İkili arama"
-          title={
-            tabList.dualSearchEnabled
-              ? 'İkili arama açık: aramalar solda DuckDuckGo, sağda Google ile açılır (kapatmak için tıkla)'
-              : 'İkili arama kapalı. Açılınca aramalar DuckDuckGo ve Google ile yan yana açılır; aramalar Google’a da gider'
-          }
-          pressed={tabList.dualSearchEnabled}
-          onClick={() => {
-            run('setDualSearch', window.teneke.setDualSearch(!tabList.dualSearchEnabled))
-          }}
-        >
-          <circle cx="9" cy="10" r="5" />
-          <path d="m13 14 3 3" />
-          <path d="M19 5v14" />
-        </NavButton>
-        <NavButton
-          label="Yan yana"
-          title={
-            tabList.split
-              ? 'Yan yana görünümü kapat'
-              : 'Yan yana göster: bu sekme ile yanındaki sekme'
-          }
-          pressed={tabList.split !== null}
-          onClick={() => {
-            run('toggleSplit', window.teneke.toggleSplit())
-          }}
-        >
-          <rect x="3" y="4" width="18" height="16" rx="2" />
-          <path d="M12 4v16" />
-        </NavButton>
-        <DownloadsButton
-          downloads={downloads}
-          open={downloadsOpen}
-          onClick={() => {
-            setSettingsOpen(false)
-            setDownloadsOpen(!downloadsOpen)
-          }}
-        />
-        <NavButton
-          label="Ayarlar"
-          pressed={settingsOpen}
-          onClick={() => {
-            setDownloadsOpen(false)
-            setSettingsOpen(!settingsOpen)
-          }}
-        >
-          <circle cx="12" cy="12" r="3" />
-          <path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z" />
-        </NavButton>
-        {tab.isLoading && (
-          <div
-            role="progressbar"
-            aria-label="Sayfa yükleniyor"
-            className="loading-bar absolute inset-x-0 bottom-0 h-0.5 bg-sky-500"
           />
         )}
-      </header>
-      {downloadsOpen ? (
-        <DownloadsPanel
-          downloads={downloads}
-          onClose={() => {
-            setDownloadsOpen(false)
-          }}
-        />
-      ) : settingsOpen && settings ? (
-        <SettingsPanel
-          settings={settings}
-          onClose={() => {
-            setSettingsOpen(false)
-          }}
-        />
-      ) : tab.error ? (
-        <ErrorPage
-          error={tab.error}
-          canGoBack={tab.canGoBack}
-          onHome={() => {
-            if (settings) run('navigate', window.teneke.navigate(settings.homepage))
-          }}
-        />
+        {/* The web pages sit on top of this area (main places them). */}
+        <div className="min-w-0 flex-1" />
+      </div>
+      {barAtBottom && toolbar}
+
+      {covering ? (
+        <div className="fixed flex flex-col" style={at(area.content)}>
+          {covering}
+        </div>
       ) : (
-        tab.startPage && settings && <StartPage settings={settings.startPage} />
+        <>
+          {/* Split view: the focused pane's ring (the pages cover all but its edge). */}
+          {area.ring && <div aria-hidden className="fixed bg-sky-500" style={at(area.ring)} />}
+          {area.panes.map(({ tabId, bounds }) => {
+            const summary = tabList.tabs.find((item) => item.id === tabId)
+            // The error page of the active tab (others in split view stay empty).
+            if (tabId === tab.id && tab.error) {
+              return (
+                <div key={tabId} className="fixed flex flex-col" style={at(bounds)}>
+                  <ErrorPage
+                    error={tab.error}
+                    canGoBack={tab.canGoBack}
+                    onHome={() => {
+                      if (settings) run('navigate', window.teneke.navigate(settings.homepage))
+                    }}
+                  />
+                </div>
+              )
+            }
+            if (!summary?.startPage || summary.hasError || !settings) return null
+            return (
+              <div
+                key={tabId}
+                className="fixed flex flex-col"
+                style={at(bounds)}
+                // Split view: a click in this pane makes it the active one.
+                onMouseDownCapture={() => {
+                  if (tabId !== tabList.activeId)
+                    run('activateTab', window.teneke.activateTab(tabId))
+                }}
+              >
+                <StartPage settings={settings.startPage} />
+              </div>
+            )
+          })}
+        </>
       )}
     </div>
   )

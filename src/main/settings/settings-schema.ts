@@ -121,6 +121,11 @@ export const SETTING_SCHEMAS = {
   homepage,
   newTabPage: z.enum(['start', 'homepage']),
   startPage,
+  layout: z.object({
+    addressBar: z.enum(['top', 'bottom']),
+    tabs: z.enum(['top', 'left']),
+    sidebarCollapsed: z.boolean()
+  }),
   downloadDirectory,
   weather,
   dualSearch: z.boolean(),

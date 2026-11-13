@@ -1,7 +1,7 @@
 import { join } from 'node:path'
 import { app, BaseWindow, Menu, WebContentsView } from 'electron'
 import { resolveDualSearchTemplates } from './dual-search-config'
-import { BROWSER_UI_HEIGHT, TITLE_MOTTO } from '@shared/constants'
+import { TITLE_MOTTO } from '@shared/constants'
 import { IpcChannel, type TabList, type TabState } from '@shared/ipc'
 import type { DownloadManager } from '../downloads/DownloadManager'
 import type { HttpsFallback, TabManagerOptions } from '../tabs/TabManager'
@@ -10,6 +10,7 @@ import type { IpcRouter } from '../ipc/IpcRouter'
 import type { SessionManager } from '../sessions/SessionManager'
 import type { SettingsStore } from '../settings/SettingsStore'
 import { START_PAGE_URL, TabManager } from '../tabs/TabManager'
+import { contentArea } from './window-layout'
 import { sleepThresholdMs } from '../tabs/tab-sleep'
 import type { WeatherService } from '../weather/WeatherService'
 import { buildWindowTitle, msUntilNextMinute } from './title-bar'
@@ -152,9 +153,6 @@ export function createMainWindow(
     onActiveStateChange: sendTabState,
     onTabListChange: sendTabList,
     onHtmlFullscreenChange: setHtmlFullscreen,
-    onErrorPageChange: () => {
-      layout()
-    },
     onFocusAddress: focusAddress,
     onLastTabClosed: () => {
       if (!win.isDestroyed()) win.close()
@@ -177,16 +175,11 @@ export function createMainWindow(
       tabs.setBounds({ x: 0, y: 0, width, height })
       return
     }
-    // While a page failed to load, the UI view covers the whole window and
-    // draws the error page below the toolbar (the tab view is hidden).
-    const uiHeight = tabs.uiCoversContent() ? height : BROWSER_UI_HEIGHT
-    uiView.setBounds({ x: 0, y: 0, width, height: uiHeight })
-    tabs.setBounds({
-      x: 0,
-      y: BROWSER_UI_HEIGHT,
-      width,
-      height: Math.max(0, height - BROWSER_UI_HEIGHT)
-    })
+    // The UI view covers the whole window behind the pages: its bars sit
+    // around the page area, and it draws the start page, the error page and
+    // the panels where a page is hidden (the layout setting places the bars).
+    uiView.setBounds({ x: 0, y: 0, width, height })
+    tabs.setBounds(contentArea({ width, height }, settings.get().layout))
   }
   layout()
   win.on('resize', layout)
@@ -223,6 +216,8 @@ export function createMainWindow(
     if (!uiView.webContents.isDestroyed()) {
       uiView.webContents.send(IpcChannel.settingsChanged, current)
     }
+    // The bars may have moved (layout setting): the pages follow.
+    layout()
     tabs.refreshList()
     updateTitle()
   })

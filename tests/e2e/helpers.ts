@@ -348,3 +348,31 @@ export async function typeAddress(ui: Page, text: string): Promise<void> {
   await input.fill(text)
   await input.press('Enter')
 }
+
+/** Website views on screen (pages the UI draws, like the start page, are not views). */
+export function visibleSiteViews(app: ElectronApplication): Promise<number> {
+  return app.evaluate(({ BaseWindow, WebContentsView }) => {
+    const win = BaseWindow.getAllWindows()[0]
+    if (!win) return -1
+    return win.contentView.children.filter(
+      (view) =>
+        view instanceof WebContentsView &&
+        view.getVisible() &&
+        !view.webContents.getURL().startsWith('app://')
+    ).length
+  })
+}
+
+/** Bounds of the active website view (where the UI draws its own pages too). */
+export function siteViewBounds(
+  app: ElectronApplication
+): Promise<{ x: number; y: number; width: number; height: number } | null> {
+  return app.evaluate(({ BaseWindow, WebContentsView }) => {
+    const win = BaseWindow.getAllWindows()[0]
+    const view = win?.contentView.children.find(
+      (child) =>
+        child instanceof WebContentsView && !child.webContents.getURL().startsWith('app://')
+    )
+    return view ? view.getBounds() : null
+  })
+}

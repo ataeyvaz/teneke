@@ -1,5 +1,12 @@
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
-import { launchApp, startTestSite, tabUrl, uiPage, type TestSite } from './helpers'
+import {
+  launchApp,
+  startTestSite,
+  tabUrl,
+  uiPage,
+  visibleSiteViews as countViews,
+  type TestSite
+} from './helpers'
 
 let app: ElectronApplication
 let site: TestSite
@@ -21,19 +28,7 @@ const startPage = (): ReturnType<Page['getByRole']> =>
 const pinnedSection = (): ReturnType<Page['getByRole']> =>
   startPage().getByRole('region', { name: 'Sık kullanılanlar' })
 
-/** Website views on screen (the start page is drawn by the UI, not by a view). */
-function visibleSiteViews(): Promise<number> {
-  return app.evaluate(({ BaseWindow, WebContentsView }) => {
-    const win = BaseWindow.getAllWindows()[0]
-    if (!win) return -1
-    return win.contentView.children.filter(
-      (view) =>
-        view instanceof WebContentsView &&
-        view.getVisible() &&
-        !view.webContents.getURL().startsWith('app://')
-    ).length
-  })
-}
+const visibleSiteViews = (): Promise<number> => countViews(app)
 
 test('a new tab shows the start page; a tile opens the site; Back returns to it', async () => {
   await expect(startPage()).toBeVisible()

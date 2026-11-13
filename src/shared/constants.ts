@@ -8,8 +8,12 @@ export const UI_ORIGIN = `${APP_SCHEME}://${UI_HOST}`
 export const TAB_STRIP_HEIGHT = 36
 /** Height (px) of the toolbar row below the tabs (Tailwind h-12 in the UI). */
 export const TOOLBAR_HEIGHT = 48
-/** Height (px) of the whole browser UI strip above the web page. */
+/** Height (px) of the whole browser UI strip above the web page (default layout). */
 export const BROWSER_UI_HEIGHT = TAB_STRIP_HEIGHT + TOOLBAR_HEIGHT
+/** Width (px) of the left tab list (Tailwind w-60 in the UI). */
+export const SIDEBAR_WIDTH = 240
+/** Width (px) of the narrowed, icons-only left tab list (Tailwind w-12). */
+export const SIDEBAR_COLLAPSED_WIDTH = 48
 
 // Home page, search engine and the weather place are user settings now:
 // see src/shared/settings.ts (defaults) and src/main/settings/.

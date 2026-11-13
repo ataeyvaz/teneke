@@ -1,11 +1,13 @@
 import { expect, test } from '@playwright/test'
 import {
   launchApp,
+  siteViewBounds,
   startBadCertificateSite,
   startTestSite,
   tabUrl,
   typeAddress,
-  uiPage
+  uiPage,
+  visibleSiteViews
 } from './helpers'
 
 // A page that fails to load must show our own error page (drawn by the browser
@@ -20,20 +22,22 @@ test('failed load shows the error page; retry and a new address recover', async 
   const app = await launchApp()
   try {
     const ui = await uiPage(app)
-    // The first tab shows the start page (UI over the page area); measure the
-    // toolbar with a website on screen.
     await typeAddress(ui, `${live.origin}/`)
     await expect.poll(() => tabUrl(app)).toBe(`${live.origin}/`)
-    await expect.poll(() => ui.evaluate(() => window.innerHeight)).toBeLessThan(200)
-    const toolbarHeight = await ui.evaluate(() => window.innerHeight)
+    await expect.poll(() => visibleSiteViews(app)).toBe(1)
 
     await typeAddress(ui, `${deadOrigin}/`)
     const alert = ui.getByRole('alert')
     await expect(alert).toBeVisible()
     await expect(alert).toContainText('ERR_CONNECTION_REFUSED')
     await expect(alert).toContainText(deadOrigin.replace('http://', ''))
-    // The UI view grew to cover the window below the toolbar.
-    expect(await ui.evaluate(() => window.innerHeight)).toBeGreaterThan(toolbarHeight)
+    // The website view is hidden; the UI draws the page exactly in its place.
+    await expect.poll(() => visibleSiteViews(app)).toBe(0)
+    const page = await siteViewBounds(app)
+    const box = await alert.boundingBox()
+    expect(box && page && [box.x, box.y, box.width, box.height]).toEqual(
+      page && [page.x, page.y, page.width, page.height]
+    )
 
     // The load indicator next to the address bar turns red.
     const indicator = ui.getByRole('status')
@@ -48,7 +52,7 @@ test('failed load shows the error page; retry and a new address recover', async 
     await typeAddress(ui, `${live.origin}/`)
     await expect(alert).toBeHidden()
     await expect.poll(() => tabUrl(app)).toBe(`${live.origin}/`)
-    await expect.poll(() => ui.evaluate(() => window.innerHeight)).toBe(toolbarHeight)
+    await expect.poll(() => visibleSiteViews(app)).toBe(1)
     // ...and the indicator is fully green once the page has loaded.
     await expect(indicator).toHaveAttribute('data-tone', 'green')
     await expect(indicator).toHaveAccessibleName('Sayfa yüklendi')

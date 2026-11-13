@@ -5,28 +5,78 @@ import { run } from '../lib/ipc'
 
 interface TabStripProps {
   list: TabList
+  /** Row above the toolbar, or a list on the left (layout setting). */
+  vertical?: boolean
+  /** Left list narrowed to icons only. */
+  collapsed?: boolean
+  /** Left list: the "narrow / widen" button was pressed. */
+  onToggleCollapsed?: () => void
 }
 
 /**
- * Row of tabs above the toolbar. Click switches, middle click or ✕ closes,
- * "+" opens a new tab, dragging a tab reorders it. Only tabs dragged inside
- * this strip are accepted as drops (links or files dropped from elsewhere are
- * ignored).
+ * The tabs: a row above the toolbar, or a list on the left of the page.
+ * Click switches, middle click or ✕ closes, "+" opens a new tab, dragging a
+ * tab reorders it. Only tabs dragged inside this strip are accepted as drops
+ * (links or files dropped from elsewhere are ignored).
  */
-export function TabStrip({ list }: TabStripProps): React.JSX.Element {
+export function TabStrip({
+  list,
+  vertical = false,
+  collapsed = false,
+  onToggleCollapsed
+}: TabStripProps): React.JSX.Element {
   const [draggedId, setDraggedId] = useState<number | null>(null)
+  const iconsOnly = vertical && collapsed
 
   return (
-    <div className="flex h-9 shrink-0 items-end bg-neutral-950 px-2">
+    <div
+      className={
+        vertical
+          ? `flex h-full shrink-0 flex-col gap-1 bg-neutral-950 py-2 ${iconsOnly ? 'w-12 items-center px-1' : 'w-60 px-2'}`
+          : 'flex h-9 shrink-0 items-end bg-neutral-950 px-2'
+      }
+    >
+      {vertical && (
+        <button
+          type="button"
+          aria-label={collapsed ? 'Sekme listesini genişlet' : 'Sekme listesini daralt'}
+          title={collapsed ? 'Sekme listesini genişlet' : 'Sekme listesini daralt'}
+          aria-pressed={collapsed}
+          onClick={onToggleCollapsed}
+          className="flex size-8 shrink-0 items-center justify-center self-start rounded-lg text-neutral-300 hover:bg-neutral-800 focus-visible:outline-2 focus-visible:outline-sky-500"
+        >
+          <svg
+            viewBox="0 0 24 24"
+            className="size-4"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <rect x="3" y="4" width="18" height="16" rx="2" />
+            <path d="M9 4v16" />
+            <path d={collapsed ? 'm13 10 2 2-2 2' : 'm16 10-2 2 2 2'} />
+          </svg>
+        </button>
+      )}
       <div
         role="tablist"
         aria-label="Sekmeler"
-        className="tab-scroll flex min-w-0 items-end gap-0.5 overflow-x-auto"
+        aria-orientation={vertical ? 'vertical' : 'horizontal'}
+        className={
+          vertical
+            ? 'tab-scroll flex min-h-0 w-full flex-col gap-0.5 overflow-y-auto'
+            : 'tab-scroll flex min-w-0 items-end gap-0.5 overflow-x-auto'
+        }
       >
         {list.tabs.map((tab, index) => (
           <TabItem
             key={tab.id}
             tab={tab}
+            vertical={vertical}
+            iconsOnly={iconsOnly}
             active={tab.id === list.activeId}
             inSplit={
               list.split !== null && (list.split.leftId === tab.id || list.split.rightId === tab.id)
@@ -53,7 +103,7 @@ export function TabStrip({ list }: TabStripProps): React.JSX.Element {
         onClick={() => {
           run('newTab', window.teneke.newTab())
         }}
-        className="mb-1 ml-1 flex size-7 shrink-0 items-center justify-center rounded-full text-neutral-300 hover:bg-neutral-800 focus-visible:outline-2 focus-visible:outline-sky-500"
+        className={`flex size-7 shrink-0 items-center justify-center rounded-full text-neutral-300 hover:bg-neutral-800 focus-visible:outline-2 focus-visible:outline-sky-500 ${vertical ? (iconsOnly ? '' : 'ml-1') : 'mb-1 ml-1'}`}
       >
         <svg
           viewBox="0 0 24 24"
@@ -73,6 +123,9 @@ export function TabStrip({ list }: TabStripProps): React.JSX.Element {
 
 interface TabItemProps {
   tab: TabSummary
+  vertical: boolean
+  /** Narrow left list: icon only (the name shows as a tooltip). */
+  iconsOnly: boolean
   active: boolean
   /** Shown side by side with another tab (split view). */
   inSplit: boolean
@@ -85,6 +138,8 @@ interface TabItemProps {
 
 function TabItem({
   tab,
+  vertical,
+  iconsOnly,
   active,
   inSplit,
   dragging,
@@ -145,38 +200,49 @@ function TabItem({
         event.preventDefault()
         onDrop()
       }}
-      className={`group flex h-8 w-56 min-w-12 shrink cursor-default items-center gap-2 rounded-t-lg pr-1 pl-2 text-xs focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-sky-500 ${
+      className={`group flex cursor-default items-center gap-2 text-xs focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-sky-500 ${
+        vertical
+          ? `h-9 shrink-0 rounded-lg ${iconsOnly ? 'w-10 justify-center' : 'w-full pr-1 pl-2'}`
+          : 'h-8 w-56 min-w-12 shrink rounded-t-lg pr-1 pl-2'
+      } ${
         active
-          ? 'bg-neutral-900 text-neutral-100'
+          ? vertical
+            ? 'bg-neutral-800 text-neutral-100'
+            : 'bg-neutral-900 text-neutral-100'
           : 'text-neutral-400 hover:bg-neutral-800 hover:text-neutral-200'
-      } ${dragging || tab.asleep ? 'opacity-50' : ''} ${inSplit ? 'border-t-2 border-sky-500' : ''}`}
+      } ${dragging || tab.asleep ? 'opacity-50' : ''} ${
+        inSplit ? (vertical ? 'border-l-2 border-sky-500' : 'border-t-2 border-sky-500') : ''
+      }`}
       data-split={inSplit ? 'true' : undefined}
     >
       <TabIcon tab={tab} />
-      <span className="min-w-0 flex-1 truncate">{label}</span>
-      <button
-        type="button"
-        tabIndex={-1}
-        title="Sekmeyi kapat (Ctrl+W)"
-        aria-label={`Sekmeyi kapat: ${label}`}
-        onClick={(event) => {
-          event.stopPropagation()
-          close()
-        }}
-        className="flex size-5 shrink-0 items-center justify-center rounded text-neutral-400 hover:bg-neutral-700 hover:text-neutral-100"
-      >
-        <svg
-          viewBox="0 0 24 24"
-          className="size-3.5"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2.5"
-          strokeLinecap="round"
-          aria-hidden="true"
+      {!iconsOnly && <span className="min-w-0 flex-1 truncate">{label}</span>}
+      {/* Icons only: no ✕ (middle click and the tab menu still close it). */}
+      {!iconsOnly && (
+        <button
+          type="button"
+          tabIndex={-1}
+          title="Sekmeyi kapat (Ctrl+W)"
+          aria-label={`Sekmeyi kapat: ${label}`}
+          onClick={(event) => {
+            event.stopPropagation()
+            close()
+          }}
+          className="flex size-5 shrink-0 items-center justify-center rounded text-neutral-400 hover:bg-neutral-700 hover:text-neutral-100"
         >
-          <path d="M18 6 6 18M6 6l12 12" />
-        </svg>
-      </button>
+          <svg
+            viewBox="0 0 24 24"
+            className="size-3.5"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2.5"
+            strokeLinecap="round"
+            aria-hidden="true"
+          >
+            <path d="M18 6 6 18M6 6l12 12" />
+          </svg>
+        </button>
+      )}
     </div>
   )
 }

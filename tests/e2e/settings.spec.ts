@@ -116,7 +116,6 @@ test('Google searches open without AI answers while the setting is on', async ()
 test('⚙ opens the settings panel over the page; choices are saved; Esc closes it', async () => {
   await typeAddress(ui, `${site.origin}/`)
   await expect.poll(() => tabUrl(app)).toBe(`${site.origin}/`)
-  const toolbarHeight = await ui.evaluate(() => window.innerHeight)
   const pageVisible = (): Promise<boolean> =>
     app.evaluate(({ BaseWindow }) => {
       const views = BaseWindow.getAllWindows()[0]?.contentView.children ?? []
@@ -133,7 +132,6 @@ test('⚙ opens the settings panel over the page; choices are saved; Esc closes 
   const panel = ui.getByRole('dialog', { name: 'Ayarlar' })
   await expect(panel).toBeVisible()
   // The panel covers the page area; the website is hidden meanwhile.
-  await expect.poll(() => ui.evaluate(() => window.innerHeight)).toBeGreaterThan(toolbarHeight)
   await expect.poll(pageVisible).toBe(false)
 
   const stored = (): Promise<Settings> => ui.evaluate(() => window.teneke.getSettings())
@@ -162,7 +160,6 @@ test('⚙ opens the settings panel over the page; choices are saved; Esc closes 
   // Esc closes the panel; the page comes back.
   await ui.keyboard.press('Escape')
   await expect(panel).toBeHidden()
-  await expect.poll(() => ui.evaluate(() => window.innerHeight)).toBe(toolbarHeight)
   await expect.poll(pageVisible).toBe(true)
 })
 
