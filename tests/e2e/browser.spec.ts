@@ -64,6 +64,55 @@ test('address bar navigates, shows the site, and back/forward work', async () =>
   await expect(content).toHaveURL(`${site.origin}/second`)
 })
 
+test('address bar: click selects all, typing replaces, Esc restores, Ctrl+C copies', async () => {
+  const content = await contentPage(app)
+  const address = ui.getByLabel('Adres çubuğu')
+  const full = `${site.origin}/second`
+  await typeAddress(ui, full)
+  await expect(content).toHaveURL(full)
+
+  const selection = (): Promise<[number | null, number | null, number]> =>
+    address.evaluate((input: HTMLInputElement) => [
+      input.selectionStart,
+      input.selectionEnd,
+      input.value.length
+    ])
+
+  // First click: the full URL replaces the site label and is all selected.
+  await address.click()
+  await expect(address).toHaveValue(full)
+  expect(await selection()).toEqual([0, full.length, full.length])
+
+  // Ctrl+C copies the full address (the clipboard is restored afterwards).
+  const saved = await app.evaluate(({ clipboard }) => clipboard.readText())
+  try {
+    await address.press('Control+c')
+    await expect.poll(() => app.evaluate(({ clipboard }) => clipboard.readText())).toBe(full)
+  } finally {
+    await app.evaluate(({ clipboard }, text) => clipboard.writeText(text), saved)
+  }
+
+  // Typing replaces the selected address.
+  await address.pressSequentially('abc')
+  await expect(address).toHaveValue('abc')
+
+  // Esc brings the original address back, selected; a second Esc leaves.
+  await address.press('Escape')
+  await expect(address).toHaveValue(full)
+  await expect.poll(selection).toEqual([0, full.length, full.length])
+  await address.press('Escape')
+  await expect(address).not.toBeFocused()
+  await expect(address).toHaveValue(new URL(site.origin).host)
+
+  // A second click on the focused bar places the caret (no select-all).
+  await address.click()
+  await expect.poll(selection).toEqual([0, full.length, full.length])
+  await address.click({ position: { x: 10, y: 8 } })
+  const [start, end] = await selection()
+  expect(start).toBe(end)
+  await address.press('Escape')
+})
+
 test.describe('security', () => {
   let content: Page
 

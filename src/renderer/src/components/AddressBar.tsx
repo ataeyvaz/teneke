@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { MAX_ADDRESS_INPUT_LENGTH } from '@shared/ipc'
 import { completeWithCom } from '../lib/address'
 import { addressBarLabel, securityOf } from '../lib/display'
@@ -16,12 +16,27 @@ interface AddressBarProps {
  * any title and pretend to be another site. Enter sends the text to the main
  * process, which decides whether it is a URL or a search (the UI never builds
  * URLs itself).
+ *
+ * Like Chrome: focusing (click, Ctrl+L) selects the whole address, so typing
+ * replaces it and Ctrl+C copies the full URL; a second click places the caret.
+ * Esc first brings back the original address, a second Esc leaves the bar.
  */
 export function AddressBar({ url, focusToken }: AddressBarProps): React.JSX.Element {
   const inputRef = useRef<HTMLInputElement>(null)
   const [draft, setDraft] = useState<string | null>(null)
   const editing = draft !== null
   const security = securityOf(url)
+  // Select everything once the full URL has replaced the site label.
+  const selectOnEdit = useRef(false)
+  // The click that focused the bar must not collapse that selection on mouseup.
+  const focusingClick = useRef(false)
+
+  useLayoutEffect(() => {
+    if (editing && selectOnEdit.current) {
+      selectOnEdit.current = false
+      inputRef.current?.select()
+    }
+  }, [editing])
 
   // Ctrl+L / F6 / Alt+D are handled in the main process (they must also work
   // while a website has the focus); it asks us to focus the address bar.
@@ -68,9 +83,22 @@ export function AddressBar({ url, focusToken }: AddressBarProps): React.JSX.Elem
         placeholder="Ara ya da adres yaz"
         className="min-w-0 flex-1 bg-transparent text-sm text-neutral-100 outline-none placeholder:text-neutral-500"
         value={editing ? draft : addressBarLabel(url)}
-        onFocus={(event) => {
+        onMouseDown={(event) => {
+          focusingClick.current = document.activeElement !== event.currentTarget
+        }}
+        onMouseUp={(event) => {
+          if (!focusingClick.current) return
+          focusingClick.current = false
+          const input = event.currentTarget
+          // A drag on the first click keeps the user's own selection.
+          if (input.selectionStart === input.selectionEnd) {
+            event.preventDefault()
+            input.select()
+          }
+        }}
+        onFocus={() => {
+          selectOnEdit.current = true
           setDraft(url)
-          event.currentTarget.select()
         }}
         onBlur={() => {
           setDraft(null)
@@ -79,7 +107,17 @@ export function AddressBar({ url, focusToken }: AddressBarProps): React.JSX.Elem
           setDraft(event.target.value)
         }}
         onKeyDown={(event) => {
-          if (event.key === 'Escape') inputRef.current?.blur()
+          if (event.key === 'Escape') {
+            event.preventDefault()
+            if (draft !== null && draft !== url) {
+              setDraft(url)
+              selectOnEdit.current = false
+              // The value changes on the next render; select it right after.
+              requestAnimationFrame(() => inputRef.current?.select())
+            } else {
+              inputRef.current?.blur()
+            }
+          }
           // Ctrl+Enter: "google" -> www.google.com
           if (event.key === 'Enter' && event.ctrlKey) {
             event.preventDefault()
