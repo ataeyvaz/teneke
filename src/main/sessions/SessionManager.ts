@@ -2,6 +2,7 @@ import { app, session, type Session, type WebContents } from 'electron'
 import { CONTENT_PARTITION, SERVICES_PARTITION, UI_PARTITION } from '@shared/constants'
 import type { PermissionManager } from '../permissions/PermissionManager'
 import type { DisplayCaptureGate } from '../permissions/display-capture-gate'
+import type { SitePermissions } from '../permissions/SitePermissions'
 import { buildAcceptLanguages, buildUserAgents } from '../app/url-policy'
 import { userAgentFor, type UserAgents } from './site-identity'
 import { buildClientHintHeaders, installRequestHeaders, pageIdentitySchema } from './client-hints'
@@ -24,17 +25,19 @@ export class SessionManager {
     private readonly selfCapture: DisplayCaptureGate
   ) {}
 
-  /** Call once after app 'ready'. */
-  init(): void {
+  /**
+   * Call once after app 'ready'. `sitePermissions` decides what websites may
+   * be allowed by the user; only the websites' session gets it.
+   */
+  init(sitePermissions: SitePermissions): void {
     this.ui = session.fromPartition(UI_PARTITION)
     this.content = session.fromPartition(CONTENT_PARTITION)
     // No "persist:" prefix: kept in memory only, nothing is written to disk.
     this.services = session.fromPartition(SERVICES_PARTITION)
 
     this.permissions.apply(this.ui, { selfCapture: this.selfCapture })
-    for (const ses of [this.content, this.services]) {
-      this.permissions.apply(ses)
-    }
+    this.permissions.apply(this.content, { site: sitePermissions })
+    this.permissions.apply(this.services)
 
     // One identity everywhere: app.userAgentFallback also covers service and
     // shared workers, which session.setUserAgent alone misses (a page/worker

@@ -17,6 +17,14 @@ const MIGRATIONS: readonly string[] = [
   `CREATE TABLE settings (
      key   TEXT PRIMARY KEY,
      value TEXT NOT NULL
+   ) STRICT`,
+  // 2: the user's remembered answers to site permission questions
+  `CREATE TABLE site_permissions (
+     site       TEXT NOT NULL,
+     kind       TEXT NOT NULL,
+     decision   TEXT NOT NULL CHECK (decision IN ('allow', 'deny')),
+     updated_at INTEGER NOT NULL,
+     PRIMARY KEY (site, kind)
    ) STRICT`
 ]
 

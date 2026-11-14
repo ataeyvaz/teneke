@@ -25,6 +25,8 @@ import { registerAppProtocol, registerAppSchemePrivileges } from './app/protocol
 import { createMainWindow, type UiSource } from './app/window'
 import { IpcRouter } from './ipc/IpcRouter'
 import { PermissionManager } from './permissions/PermissionManager'
+import { PermissionStore } from './permissions/PermissionStore'
+import { SitePermissions } from './permissions/SitePermissions'
 import { DisplayCaptureGate } from './permissions/display-capture-gate'
 import { SessionManager } from './sessions/SessionManager'
 import { WeatherService } from './weather/WeatherService'
@@ -141,14 +143,18 @@ if (!app.requestSingleInstanceLock()) {
   app
     .whenReady()
     .then(() => {
-      sessions.init()
+      const db = openUserDatabase()
+      // Site permissions (camera, microphone...): remembered answers come
+      // from the database. Until the question bar is connected nothing can be
+      // asked, so undecided requests are denied — as before.
+      const sitePermissions = new SitePermissions(new PermissionStore(db))
+      sessions.init(sitePermissions)
       // No default Electron menu bar (File/Edit/View/Window): its shortcuts
       // (reload, DevTools) would bypass ours. macOS needs a menu for
       // copy/paste, so it gets its own one later (Phase 7).
       if (process.platform !== 'darwin') Menu.setApplicationMenu(null)
       const ui = resolveUiSource()
       prepareUiSession(ui)
-      const db = openUserDatabase()
       const settings = new SettingsStore(db)
       const place = settings.get().weather.place
       const weather = new WeatherService(sessions.servicesSession, place.latitude, place.longitude)

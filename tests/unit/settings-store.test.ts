@@ -24,10 +24,10 @@ describe('database', () => {
     try {
       const file = join(dir, 'teneke.db')
       const first = openDatabase(file)
-      expect(schemaVersion(first)).toBe(1)
+      expect(schemaVersion(first)).toBe(2)
       first.close()
       const again = openDatabase(file)
-      expect(schemaVersion(again)).toBe(1)
+      expect(schemaVersion(again)).toBe(2)
       again.close()
     } finally {
       rmSync(dir, { recursive: true, force: true })
