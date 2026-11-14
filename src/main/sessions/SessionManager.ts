@@ -1,6 +1,7 @@
 import { app, session, type Session, type WebContents } from 'electron'
 import { CONTENT_PARTITION, SERVICES_PARTITION, UI_PARTITION } from '@shared/constants'
 import type { PermissionManager } from '../permissions/PermissionManager'
+import type { DisplayCaptureGate } from '../permissions/display-capture-gate'
 import { buildAcceptLanguages, buildUserAgents } from '../app/url-policy'
 import { userAgentFor, type UserAgents } from './site-identity'
 import { buildClientHintHeaders, installRequestHeaders, pageIdentitySchema } from './client-hints'
@@ -17,7 +18,11 @@ export class SessionManager {
   private clientHints: Promise<void> | null = null
   private agents: UserAgents = { own: '', chromeForm: '' }
 
-  constructor(private readonly permissions: PermissionManager) {}
+  constructor(
+    private readonly permissions: PermissionManager,
+    /** Screen recording: the UI session alone may capture its own window. */
+    private readonly selfCapture: DisplayCaptureGate
+  ) {}
 
   /** Call once after app 'ready'. */
   init(): void {
@@ -26,7 +31,8 @@ export class SessionManager {
     // No "persist:" prefix: kept in memory only, nothing is written to disk.
     this.services = session.fromPartition(SERVICES_PARTITION)
 
-    for (const ses of [this.ui, this.content, this.services]) {
+    this.permissions.apply(this.ui, { selfCapture: this.selfCapture })
+    for (const ses of [this.content, this.services]) {
       this.permissions.apply(ses)
     }
 
@@ -79,6 +85,11 @@ export class SessionManager {
   /** The user agent a site gets (see site-identity.ts). */
   userAgentFor(url: string): string {
     return userAgentFor(url, this.agents)
+  }
+
+  /** Opened by a window's ScreenRecorder when its UI starts a recording. */
+  get selfCaptureGate(): DisplayCaptureGate {
+    return this.selfCapture
   }
 
   get uiSession(): Session {

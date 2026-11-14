@@ -118,6 +118,11 @@ export class ScreenCapture {
     this.options.source.setCaptureFrozen(false)
   }
 
+  /** A screen recording was saved: "Klasörde göster" shows it from now on. */
+  rememberSaved(path: string): void {
+    this.lastSaved = path
+  }
+
   /** "Klasörde göster" for the last saved screenshot (a path main chose itself). */
   showLastSaved(): boolean {
     if (this.lastSaved === null || !existsSync(this.lastSaved)) return false

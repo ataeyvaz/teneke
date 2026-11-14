@@ -56,6 +56,15 @@ export const IpcChannel = {
   captureCancel: 'capture:cancel',
   /** UI -> main: show the last saved screenshot in its folder (returns boolean). */
   captureShowSaved: 'capture:show-saved',
+  /**
+   * UI -> main: start a recording (with system sound: boolean). Main opens the
+   * file and allows the UI one capture of its own window (returns boolean).
+   */
+  recordStart: 'capture:record-start',
+  /** UI -> main: the next piece of the WebM video (Uint8Array; returns false at the size limit). */
+  recordChunk: 'capture:record-chunk',
+  /** UI -> main: the recording ended after (duration ms); main finishes the file (returns RecordingResult). */
+  recordStop: 'capture:record-stop',
   /** main -> UI: settings changed (Settings). */
   settingsChanged: 'settings:changed',
   /** main -> UI: state of the active tab. */

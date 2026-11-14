@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { DownloadEntry, Rect, TabList, TabState } from '@shared/ipc'
 import type { CaptureFrame } from '@shared/capture'
 import { DEFAULT_SETTINGS, type Settings } from '@shared/settings'
 import { CaptureOverlay } from './components/CaptureOverlay'
+import { RecordingIndicator } from './components/RecordingIndicator'
 import { DownloadsButton } from './components/DownloadsButton'
 import { DownloadsPanel } from './components/DownloadsPanel'
 import { SettingsPanel } from './components/SettingsPanel'
@@ -16,6 +17,9 @@ import { TranslateButton } from './components/TranslateButton'
 import { windowTitle } from './lib/display'
 import { run } from './lib/ipc'
 import { captureNotice } from './lib/capture'
+import { PageRecorder } from './lib/page-recorder'
+import { recordingNotice } from './lib/recording'
+import type { RecordingResult } from '@shared/capture'
 
 const EMPTY_STATE: TabState = {
   id: 0,
@@ -155,6 +159,46 @@ export function App(): React.JSX.Element {
     run('captureCancel', window.teneke.captureCancel())
   }
 
+  // Screen recording of the page area (started from the screenshot screen).
+  const [recording, setRecording] = useState<{
+    recorder: PageRecorder
+    withSound: boolean
+    stopping: boolean
+  } | null>(null)
+  // The recorder reads the page area when it draws each frame.
+  const areaRef = useRef(tabList.area.content)
+  useEffect(() => {
+    areaRef.current = tabList.area.content
+  }, [tabList.area.content])
+  const recordingDone = (result: RecordingResult): void => {
+    setRecording(null)
+    setNotice({ text: recordingNotice(result), saved: result.ok })
+  }
+  const startRecording = (withSound: boolean): void => {
+    setCaptureFrame(null)
+    setNotice(null)
+    run(
+      'recordStart',
+      (async () => {
+        // The frozen picture must be gone (pages back on screen) first.
+        await window.teneke.captureCancel()
+        await afterPaint()
+        const recorder = await PageRecorder.start({
+          audio: withSound,
+          area: () => areaRef.current,
+          onEnded: recordingDone
+        })
+        if (recorder) setRecording({ recorder, withSound, stopping: false })
+        else setNotice({ text: 'Video kaydı başlatılamadı', saved: false })
+      })()
+    )
+  }
+  const stopRecording = (): void => {
+    if (!recording || recording.stopping) return
+    setRecording({ ...recording, stopping: true })
+    run('recordStop', recording.recorder.stop().then(recordingDone))
+  }
+
   // A panel (settings or downloads; one at a time) is open: the main process
   // hides the page and lets this view cover the page area.
   const panelOpen = settingsOpen || downloadsOpen
@@ -263,9 +307,17 @@ export function App(): React.JSX.Element {
         <rect x="3" y="4" width="18" height="16" rx="2" />
         <path d="M12 4v16" />
       </NavButton>
+      {recording && (
+        <RecordingIndicator
+          elapsed={() => recording.recorder.elapsed()}
+          withSound={recording.withSound}
+          stopping={recording.stopping}
+          onStop={stopRecording}
+        />
+      )}
       <NavButton
         label="Ekran görüntüsü"
-        title="Ekran görüntüsü: alan seç, kopyala ya da kaydet"
+        title="Ekran görüntüsü ya da video: alan seç, kopyala, kaydet ya da video kaydet"
         pressed={captureFrame !== null}
         onClick={() => {
           if (captureFrame) leaveCapture()
@@ -338,6 +390,8 @@ export function App(): React.JSX.Element {
   const covering = captureFrame ? (
     <CaptureOverlay
       frame={captureFrame}
+      recording={recording !== null}
+      onRecord={startRecording}
       onDone={(result, action) => {
         setCaptureFrame(null)
         if (result === null || action === null) {

@@ -25,6 +25,7 @@ import { registerAppProtocol, registerAppSchemePrivileges } from './app/protocol
 import { createMainWindow, type UiSource } from './app/window'
 import { IpcRouter } from './ipc/IpcRouter'
 import { PermissionManager } from './permissions/PermissionManager'
+import { DisplayCaptureGate } from './permissions/display-capture-gate'
 import { SessionManager } from './sessions/SessionManager'
 import { WeatherService } from './weather/WeatherService'
 import { createTranslator } from './translation/translation-service'
@@ -53,7 +54,7 @@ app.on('certificate-error', (_event, _contents, url, error) => {
   console.warn(`[security] Certificate error for ${url}: ${error}`)
 })
 
-const sessions = new SessionManager(new PermissionManager())
+const sessions = new SessionManager(new PermissionManager(), new DisplayCaptureGate())
 
 /**
  * The user's database in the profile folder. If it cannot be opened (damaged,

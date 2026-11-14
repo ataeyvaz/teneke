@@ -1,7 +1,13 @@
 import { ipcMain, type BaseWindow, type IpcMainInvokeEvent, type WebContents } from 'electron'
 import type { z } from 'zod'
 import type { TranslateAction } from '@shared/translation'
-import type { CaptureAction, CaptureFrame, CaptureResult, CaptureTarget } from '@shared/capture'
+import type {
+  CaptureAction,
+  CaptureFrame,
+  CaptureResult,
+  CaptureTarget,
+  RecordingResult
+} from '@shared/capture'
 import { IpcChannel, type DownloadAction, type DownloadEntry } from '@shared/ipc'
 import type { Settings, SettingKey, WeatherPlace } from '@shared/settings'
 import { analyzeAddressInput, type AddressInput } from '../app/url-policy'
@@ -12,6 +18,8 @@ import {
   moveTabArgs,
   navigateArgs,
   noArgs,
+  recordChunkArgs,
+  recordStopArgs,
   translateArgs,
   placeQueryArgs,
   setSettingArgs,
@@ -56,10 +64,18 @@ export interface CaptureControl {
   showLastSaved(): boolean
 }
 
+/** Screen recordings of one window. Implemented by ScreenRecorder. */
+export interface RecordControl {
+  start(audio: boolean): Promise<boolean>
+  chunk(bytes: Uint8Array): Promise<boolean>
+  stop(durationMs: number): Promise<RecordingResult>
+}
+
 /** Everything one window's UI may control. */
 interface WindowTargets {
   navigation: NavigationTarget
   capture: CaptureControl
+  record: RecordControl
 }
 
 /** App-wide services the UI may use (settings are shared by all windows). */
@@ -182,6 +198,15 @@ export class IpcRouter {
     this.handle(IpcChannel.captureShowSaved, noArgs, (_target, _args, window) =>
       window.capture.showLastSaved()
     )
+    this.handle(IpcChannel.recordStart, booleanArgs, (_target, [audio], window) =>
+      window.record.start(audio)
+    )
+    this.handle(IpcChannel.recordChunk, recordChunkArgs, (_target, [bytes], window) =>
+      window.record.chunk(bytes)
+    )
+    this.handle(IpcChannel.recordStop, recordStopArgs, (_target, [durationMs], window) =>
+      window.record.stop(durationMs)
+    )
     this.handle(IpcChannel.tabMenu, tabIdArgs, (target, [id]) => {
       if (!target.showTabMenu(id)) warnUnknownTab(IpcChannel.tabMenu, id)
     })
@@ -199,9 +224,14 @@ export class IpcRouter {
   }
 
   /** Trust messages from this UI view and route them to `target`. */
-  attach(uiContents: WebContents, target: NavigationTarget, capture: CaptureControl): void {
+  attach(
+    uiContents: WebContents,
+    target: NavigationTarget,
+    capture: CaptureControl,
+    record: RecordControl
+  ): void {
     const id = uiContents.id
-    this.targets.set(id, { navigation: target, capture })
+    this.targets.set(id, { navigation: target, capture, record })
     uiContents.once('destroyed', () => {
       this.targets.delete(id)
     })

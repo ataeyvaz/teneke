@@ -7,6 +7,10 @@ interface CaptureOverlayProps {
   frame: CaptureFrame
   /** The user took a picture (result) or left (null). */
   onDone: (result: CaptureResult | null, action: CaptureAction | null) => void
+  /** "Video kaydet": leave the selection and record the page area instead. */
+  onRecord: (audio: boolean) => void
+  /** A recording is already running (the record button is hidden then). */
+  recording: boolean
 }
 
 /** Smaller drags count as a click: the whole visible area is taken. */
@@ -18,9 +22,15 @@ const MIN_SELECTION = 4
  * select an area; without a selection the whole visible area is taken.
  * Copy / save / full page are done by the main process.
  */
-export function CaptureOverlay({ frame, onDone }: CaptureOverlayProps): React.JSX.Element {
+export function CaptureOverlay({
+  frame,
+  onDone,
+  onRecord,
+  recording
+}: CaptureOverlayProps): React.JSX.Element {
   const surface = useRef<HTMLDivElement>(null)
   const [start, setStart] = useState<Point | null>(null)
+  const [withSound, setWithSound] = useState(false)
   const [selection, setSelection] = useState<Rect | null>(null)
   const [busy, setBusy] = useState(false)
 
@@ -154,6 +164,36 @@ export function CaptureOverlay({ frame, onDone }: CaptureOverlayProps): React.JS
         >
           Tüm sayfayı kaydet
         </ToolbarButton>
+        {!recording && (
+          <span className="ml-1 flex items-center gap-1 border-l border-neutral-700 pl-2">
+            <ToolbarButton
+              disabled={busy}
+              title="Sayfa alanının videosunu Videolar\Teneke klasörüne kaydet (WebM)"
+              onClick={() => {
+                onRecord(withSound)
+              }}
+            >
+              <span
+                aria-hidden
+                className="mr-1.5 inline-block h-2.5 w-2.5 rounded-full bg-red-500"
+              />
+              Video kaydet
+            </ToolbarButton>
+            <label
+              className="flex cursor-pointer items-center gap-1 px-1 text-neutral-300"
+              title="Bilgisayarda çalan tüm sesler kayda girer (yalnızca bu sayfanınki değil)"
+            >
+              <input
+                type="checkbox"
+                checked={withSound}
+                onChange={(event) => {
+                  setWithSound(event.target.checked)
+                }}
+              />
+              Sesli
+            </label>
+          </span>
+        )}
         <ToolbarButton
           disabled={busy}
           title="Vazgeç (Esc)"

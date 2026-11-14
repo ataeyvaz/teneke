@@ -8,7 +8,13 @@ import {
 } from '@shared/ipc'
 import type { Settings, SettingKey, WeatherPlace } from '@shared/settings'
 import type { TranslateAction } from '@shared/translation'
-import type { CaptureAction, CaptureFrame, CaptureResult, CaptureTarget } from '@shared/capture'
+import type {
+  CaptureAction,
+  CaptureFrame,
+  CaptureResult,
+  CaptureTarget,
+  RecordingResult
+} from '@shared/capture'
 
 /**
  * Narrow, typed API exposed to the browser UI only (never to websites:
@@ -61,6 +67,17 @@ const api = {
     request<CaptureResult>(IpcChannel.captureFinish, action, target),
   captureCancel: (): Promise<void> => invoke(IpcChannel.captureCancel),
   captureShowSaved: (): Promise<boolean> => request<boolean>(IpcChannel.captureShowSaved),
+
+  /**
+   * Screen recording. recordStart lets the UI capture its own window once
+   * (getDisplayMedia); the video pieces go to main, which writes the file.
+   */
+  recordStart: (audio: boolean): Promise<boolean> =>
+    request<boolean>(IpcChannel.recordStart, audio),
+  recordChunk: (bytes: Uint8Array): Promise<boolean> =>
+    request<boolean>(IpcChannel.recordChunk, bytes),
+  recordStop: (durationMs: number): Promise<RecordingResult> =>
+    request<RecordingResult>(IpcChannel.recordStop, durationMs),
 
   /** Settings panel. Every value is re-validated by the main process. */
   getSettings: (): Promise<Settings> => request<Settings>(IpcChannel.getSettings),

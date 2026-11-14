@@ -1,6 +1,7 @@
 import { join } from 'node:path'
 import { app, BaseWindow, Menu, screen, WebContentsView } from 'electron'
 import { ScreenCapture } from '../capture/ScreenCapture'
+import { ScreenRecorder } from '../capture/ScreenRecorder'
 import { resolveDualSearchTemplates } from './dual-search-config'
 import { TITLE_MOTTO } from '@shared/constants'
 import { IpcChannel, type TabList, type TabState } from '@shared/ipc'
@@ -177,7 +178,16 @@ export function createMainWindow(
     displayScale: () =>
       win.isDestroyed() ? 1 : screen.getDisplayMatching(win.getBounds()).scaleFactor
   })
-  ipc.attach(uiView.webContents, tabs, capture)
+  const recorder = new ScreenRecorder({
+    ui: uiView.webContents,
+    gate: sessions.selfCaptureGate,
+    sourceId: () => win.getMediaSourceId(),
+    videosDir: () => app.getPath('videos'),
+    onSaved: (path) => {
+      capture.rememberSaved(path)
+    }
+  })
+  ipc.attach(uiView.webContents, tabs, capture, recorder)
 
   const layout = (): void => {
     if (win.isDestroyed()) return
@@ -214,6 +224,8 @@ export function createMainWindow(
     if (win.isDestroyed()) return
     // A reloaded UI has no selection screen: never leave the pages hidden.
     capture.cancel()
+    // ...and no recorder: keep what was recorded so far.
+    recorder.abandon()
     const state = tabs.activeState()
     if (state) sendTabState(state)
     sendTabList(tabs.tabList())
@@ -265,6 +277,7 @@ export function createMainWindow(
   })
 
   win.on('closed', () => {
+    recorder.abandon()
     if (clockTimer !== null) clearTimeout(clockTimer)
     unsubscribeWeather()
     unsubscribeSettings()

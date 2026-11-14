@@ -7,7 +7,12 @@ import {
 } from '@shared/ipc'
 import type { SettingKey } from '@shared/settings'
 import { TRANSLATE_ACTIONS } from '@shared/translation'
-import { CAPTURE_ACTIONS, MAX_CAPTURE_COORDINATE } from '@shared/capture'
+import {
+  CAPTURE_ACTIONS,
+  MAX_CAPTURE_COORDINATE,
+  MAX_RECORDING_CHUNK_BYTES,
+  MAX_RECORDING_DURATION_MS
+} from '@shared/capture'
 import { SETTING_SCHEMAS } from '../settings/settings-schema'
 
 /**
@@ -64,3 +69,14 @@ const captureTarget = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('full-page') }).strict()
 ])
 export const captureFinishArgs = z.tuple([z.enum(CAPTURE_ACTIONS), captureTarget])
+
+/** One piece of a recording: bytes only (a Buffer arrives as a Uint8Array too). */
+export const recordChunkArgs = z.tuple([
+  z
+    .instanceof(Uint8Array)
+    .refine(
+      (bytes) => bytes.byteLength > 0 && bytes.byteLength <= MAX_RECORDING_CHUNK_BYTES,
+      'Chunk size out of range'
+    )
+])
+export const recordStopArgs = z.tuple([z.number().min(0).max(MAX_RECORDING_DURATION_MS)])

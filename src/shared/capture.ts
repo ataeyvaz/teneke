@@ -41,3 +41,24 @@ export interface CaptureResult {
 
 /** Upper bound for a coordinate sent by the UI (DIP). */
 export const MAX_CAPTURE_COORDINATE = 100_000
+
+/**
+ * Screen recording (video of the page area). The UI records (MediaRecorder
+ * needs a renderer) and streams the WebM bytes to main; main alone opens,
+ * names and finishes the file in Videos\Teneke. The UI can only get a video
+ * of its own window, and only right after asking main (see ScreenRecorder).
+ */
+export interface RecordingResult {
+  ok: boolean
+  /** Name of the saved file, e.g. "Teneke 2026-11-14 10.05.07.webm". */
+  fileName: string | null
+  /** The size limit was reached and the recording stopped early. */
+  cutOff: boolean
+}
+
+/** Upper bound for one piece of video sent by the UI (bytes). */
+export const MAX_RECORDING_CHUNK_BYTES = 16 * 1024 * 1024
+/** A recording stops at this size (about 2 hours at the UI's bit rate). */
+export const MAX_RECORDING_BYTES = 4 * 1024 * 1024 * 1024
+/** Upper bound for the duration the UI reports (12 hours, ms). */
+export const MAX_RECORDING_DURATION_MS = 12 * 60 * 60 * 1000
