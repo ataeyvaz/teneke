@@ -14,6 +14,8 @@ import type { SessionManager } from '../sessions/SessionManager'
 import type { SettingsStore } from '../settings/SettingsStore'
 import { START_PAGE_URL, TabManager } from '../tabs/TabManager'
 import { contentArea } from './window-layout'
+import { HelloDialogWatcher } from './HelloDialogWatcher'
+import { startsHelloWatch } from './hello-dialog'
 import { sleepThresholdMs } from '../tabs/tab-sleep'
 import type { WeatherService } from '../weather/WeatherService'
 import { buildWindowTitle, msUntilNextMinute } from './title-bar'
@@ -147,8 +149,15 @@ export function createMainWindow(
     return current.newTabPage === 'start' ? START_PAGE_URL : current.homepage
   }
 
+  // Windows opens the passkey (Windows Hello) dialog behind the window; after
+  // a click / Enter in a page we watch for it and bring it forward.
+  const helloDialog = process.platform === 'win32' ? new HelloDialogWatcher(win) : null
+
   const tabs = new TabManager({
     window: win,
+    onPageInput: (type, key) => {
+      if (startsHelloWatch(type, key)) helloDialog?.noteActivation()
+    },
     contentSession: sessions.contentSession,
     homepage: () => settings.get().homepage,
     newTabUrl,
@@ -280,6 +289,7 @@ export function createMainWindow(
   })
 
   win.on('closed', () => {
+    helloDialog?.dispose()
     recorder.abandon()
     if (clockTimer !== null) clearTimeout(clockTimer)
     unsubscribeWeather()

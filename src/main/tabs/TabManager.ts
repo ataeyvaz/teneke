@@ -120,6 +120,8 @@ export interface TabManagerOptions {
   onFocusAddress?: () => void
   /** The user closed the last tab; the window should close (Chrome behaviour). */
   onLastTabClosed?: () => void
+  /** Real input in a page: the event type and, for keys, the key ("Enter"). */
+  onPageInput?: (type: string, key: string | undefined) => void
   /** The user agent a site gets (SessionManager.userAgentFor). */
   userAgentFor?: (url: string) => string
   /** HTTPS-only mode: failed upgrades offer "continue over HTTP". */
@@ -169,6 +171,7 @@ export class TabManager implements NavigationTarget, CaptureSource {
       onHtmlFullscreenChange: noop,
       onFocusAddress: noop,
       onLastTabClosed: noop,
+      onPageInput: noop,
       userAgentFor: (): string => '',
       httpsFallback: { fallbackFor: () => null, allowHttp: noop, forget: noop },
       siteAdBlock: () => null,
@@ -291,6 +294,10 @@ export class TabManager implements NavigationTarget, CaptureSource {
     // Clicks and key presses in the page allow one pop-up shortly after.
     view.webContents.on('input-event', (_event, input) => {
       if (isActivatingInput(input.type)) tab.popupGate.noteActivation(Date.now())
+      // Key events carry `key` at run time ("Enter", " "; measured 2026-11-14),
+      // which the typings do not know: read defensively.
+      const key = (input as unknown as Record<string, unknown>).key
+      this.options.onPageInput(input.type, typeof key === 'string' ? key : undefined)
       // Split view: clicking into a pane makes it the one the toolbar controls.
       if (input.type === 'mouseDown') this.focusPane(tab.id)
     })
