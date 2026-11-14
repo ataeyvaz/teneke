@@ -25,6 +25,7 @@ import { registerAppProtocol, registerAppSchemePrivileges } from './app/protocol
 import { createMainWindow, type UiSource } from './app/window'
 import { IpcRouter } from './ipc/IpcRouter'
 import { PermissionManager } from './permissions/PermissionManager'
+import { PermissionPrompts } from './permissions/PermissionPrompts'
 import { PermissionStore } from './permissions/PermissionStore'
 import { SitePermissions } from './permissions/SitePermissions'
 import { DisplayCaptureGate } from './permissions/display-capture-gate'
@@ -145,9 +146,10 @@ if (!app.requestSingleInstanceLock()) {
     .then(() => {
       const db = openUserDatabase()
       // Site permissions (camera, microphone...): remembered answers come
-      // from the database. Until the question bar is connected nothing can be
-      // asked, so undecided requests are denied — as before.
+      // from the database; anything undecided is asked in the question bar
+      // of the window showing the tab.
       const sitePermissions = new SitePermissions(new PermissionStore(db))
+      const prompts = new PermissionPrompts(sitePermissions)
       sessions.init(sitePermissions)
       // No default Electron menu bar (File/Edit/View/Window): its shortcuts
       // (reload, DevTools) would bypass ours. macOS needs a menu for
@@ -272,6 +274,7 @@ if (!app.requestSingleInstanceLock()) {
         downloads,
         httpsUpgrader,
         siteAdBlock,
+        prompts,
         pageTranslation
       )
 
@@ -287,6 +290,7 @@ if (!app.requestSingleInstanceLock()) {
             downloads,
             httpsUpgrader,
             siteAdBlock,
+            prompts,
             pageTranslation
           )
         }

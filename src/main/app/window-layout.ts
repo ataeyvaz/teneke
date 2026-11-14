@@ -17,10 +17,14 @@ import type { Box } from '../tabs/split-layout'
  *   [ page      ]          [ toolbar   ]           [ toolbar (bottom)     ]
  *
  * The UI draws its bars with the same sizes (constants shared with Tailwind).
+ *
+ * `barAbove` (px) is taken from the top of the page area for a bar the UI
+ * draws right above the pages (the site permission question).
  */
 export function contentArea(
   window: { width: number; height: number },
-  layout: LayoutSettings
+  layout: LayoutSettings,
+  barAbove = 0
 ): Box {
   const left = layout.tabs === 'left'
   const stripHeight = left ? 0 : TAB_STRIP_HEIGHT
@@ -31,11 +35,11 @@ export function contentArea(
     : 0
   const toolbarAbove = layout.addressBar === 'top' ? TOOLBAR_HEIGHT : 0
   const x = Math.min(sidebarWidth, window.width)
-  const y = Math.min(stripHeight + toolbarAbove, window.height)
+  const y = Math.min(stripHeight + toolbarAbove + barAbove, window.height)
   return {
     x,
     y,
     width: Math.max(0, window.width - x),
-    height: Math.max(0, window.height - stripHeight - TOOLBAR_HEIGHT)
+    height: Math.max(0, window.height - stripHeight - TOOLBAR_HEIGHT - barAbove)
   }
 }

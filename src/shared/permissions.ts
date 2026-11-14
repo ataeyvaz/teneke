@@ -24,7 +24,23 @@ export type SitePermissionDecision = 'allow' | 'deny'
  * The three buttons of the question bar: "Bu sefer izin ver" (forgotten when
  * the tab closes), "Her zaman izin ver" and "Reddet" (both remembered).
  */
-export type PermissionAnswer = 'allow-once' | 'allow-always' | 'deny'
+export const PERMISSION_ANSWERS = ['allow-once', 'allow-always', 'deny'] as const
+export type PermissionAnswer = (typeof PERMISSION_ANSWERS)[number]
+
+/** The question the bar shows; built by the main process, never by a page. */
+export interface PermissionPromptView {
+  id: number
+  /** Who asks, ready to show: "example.com" (see siteLabel). */
+  site: string
+  kinds: SitePermissionKind[]
+}
+
+/**
+ * The bar's buttons work only this long after it appeared, so a click meant
+ * for the page cannot land on a bar the page made pop up under the pointer.
+ * The UI disables the buttons; the main process refuses earlier answers.
+ */
+export const PERMISSION_ARM_MS = 500
 
 export function isSitePermissionKind(value: unknown): value is SitePermissionKind {
   return SITE_PERMISSION_KINDS.some((kind) => kind === value)

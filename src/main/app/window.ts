@@ -4,8 +4,15 @@ import { ScreenCapture } from '../capture/ScreenCapture'
 import { ScreenRecorder } from '../capture/ScreenRecorder'
 import { recordingLimitMs } from '../capture/capture-files'
 import { resolveDualSearchTemplates } from './dual-search-config'
-import { TITLE_MOTTO } from '@shared/constants'
+import { PERMISSION_BAR_HEIGHT, TITLE_MOTTO } from '@shared/constants'
 import { IpcChannel, type TabList, type TabState } from '@shared/ipc'
+import type { PermissionPromptView } from '@shared/permissions'
+import {
+  acceptsAnswer,
+  pickPrompt,
+  promptView,
+  type PermissionPrompts
+} from '../permissions/PermissionPrompts'
 import type { DownloadManager } from '../downloads/DownloadManager'
 import type { HttpsFallback, TabManagerOptions } from '../tabs/TabManager'
 import { taskbarProgress } from '../downloads/taskbar-progress'
@@ -47,6 +54,7 @@ export function createMainWindow(
   downloads: DownloadManager,
   httpsFallback: HttpsFallback,
   siteAdBlock: TabManagerOptions['siteAdBlock'],
+  prompts: PermissionPrompts,
   pageTranslation: TabManagerOptions['pageTranslation'] = null
 ): BaseWindow {
   const win = new BaseWindow({
@@ -137,9 +145,12 @@ export function createMainWindow(
     uiView.webContents.send(IpcChannel.focusAddress)
   }
 
+  // Set once the tabs exist: another tab on screen may have another question.
+  let afterTabListChange = (): void => undefined
   const sendTabList = (list: TabList): void => {
     if (win.isDestroyed() || uiView.webContents.isDestroyed()) return
     uiView.webContents.send(IpcChannel.tabList, list)
+    afterTabListChange()
   }
 
   // A new tab (and the first tab) shows the start page unless the user chose
@@ -199,23 +210,58 @@ export function createMainWindow(
       capture.rememberSaved(path)
     }
   })
-  ipc.attach(uiView.webContents, tabs, capture, recorder)
+
+  // Site permission question (camera, microphone...): a bar the UI draws
+  // right above the page of the tab that asked. The UI only gets a ready
+  // site name and what is asked, and sends back the question's id.
+  let prompt: { view: PermissionPromptView; shownAt: number } | null = null
+  const sendPrompt = (): void => {
+    if (win.isDestroyed() || uiView.webContents.isDestroyed()) return
+    uiView.webContents.send(IpcChannel.permissionPrompt, prompt?.view ?? null)
+  }
+  ipc.attach(uiView.webContents, tabs, capture, recorder, {
+    answer: (promptId, answer) => {
+      const shown = prompt ? { id: prompt.view.id, shownAt: prompt.shownAt } : null
+      if (!acceptsAnswer(shown, promptId, Date.now())) {
+        console.warn('[permissions] Ignored an answer for a question that is not on screen')
+        return false
+      }
+      return prompts.answer(promptId, answer)
+    }
+  })
 
   const layout = (): void => {
     if (win.isDestroyed()) return
     const { width, height } = win.getContentBounds()
+    const bar = prompt ? PERMISSION_BAR_HEIGHT : 0
     if (htmlFullscreen) {
-      tabs.setBounds({ x: 0, y: 0, width, height })
+      // A question must be seen even while a page fills the screen: the UI
+      // comes back just for its bar, above the page.
+      uiView.setVisible(bar > 0)
+      uiView.setBounds({ x: 0, y: 0, width, height })
+      tabs.setBounds({ x: 0, y: Math.min(bar, height), width, height: Math.max(0, height - bar) })
       return
     }
     // The UI view covers the whole window behind the pages: its bars sit
     // around the page area, and it draws the start page, the error page and
     // the panels where a page is hidden (the layout setting places the bars).
     uiView.setBounds({ x: 0, y: 0, width, height })
-    tabs.setBounds(contentArea({ width, height }, settings.get().layout))
+    tabs.setBounds(contentArea({ width, height }, settings.get().layout, bar))
   }
   layout()
   win.on('resize', layout)
+
+  const updatePrompt = (): void => {
+    if (win.isDestroyed()) return
+    const next = pickPrompt(prompts.open(), tabs.shownContentsIds())
+    if ((next?.id ?? null) === (prompt?.view.id ?? null)) return
+    prompt = next ? { view: promptView(next), shownAt: Date.now() } : null
+    // Room first, then the bar: it is never drawn over the toolbar.
+    layout()
+    sendPrompt()
+  }
+  afterTabListChange = updatePrompt
+  const unsubscribePrompts = prompts.subscribe(updatePrompt)
 
   // The first tab opens once the browser identity (client hints) is ready,
   // so even the very first request carries consistent headers.
@@ -241,6 +287,9 @@ export function createMainWindow(
     const state = tabs.activeState()
     if (state) sendTabState(state)
     sendTabList(tabs.tabList())
+    // The reloaded UI starts its own "buttons not usable yet" wait again.
+    if (prompt) prompt.shownAt = Date.now()
+    sendPrompt()
   })
   uiView.webContents.on('render-process-gone', (_event, details) => {
     console.error('[window] UI renderer gone:', details.reason)
@@ -295,6 +344,7 @@ export function createMainWindow(
     unsubscribeWeather()
     unsubscribeSettings()
     unsubscribeDownloads()
+    unsubscribePrompts()
     tabs.destroyAll()
     if (!uiView.webContents.isDestroyed()) uiView.webContents.close()
   })

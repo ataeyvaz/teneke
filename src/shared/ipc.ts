@@ -65,6 +65,13 @@ export const IpcChannel = {
   recordChunk: 'capture:record-chunk',
   /** UI -> main: the recording ended after (duration ms); main finishes the file (returns RecordingResult). */
   recordStop: 'capture:record-stop',
+  /**
+   * UI -> main: the user's answer to the question bar (prompt id,
+   * PermissionAnswer); returns whether that question was open and answered.
+   */
+  answerPermission: 'permissions:answer',
+  /** main -> UI: the question to show above the page (PermissionPromptView | null). */
+  permissionPrompt: 'permissions:prompt',
   /** main -> UI: settings changed (Settings). */
   settingsChanged: 'settings:changed',
   /** main -> UI: state of the active tab. */

@@ -6,6 +6,7 @@ import {
   type TabList,
   type TabState
 } from '@shared/ipc'
+import type { PermissionAnswer, PermissionPromptView } from '@shared/permissions'
 import type { Settings, SettingKey, WeatherPlace } from '@shared/settings'
 import type { TranslateAction } from '@shared/translation'
 import type {
@@ -113,6 +114,22 @@ const api = {
     ipcRenderer.on(IpcChannel.downloadsChanged, handler)
     return () => {
       ipcRenderer.removeListener(IpcChannel.downloadsChanged, handler)
+    }
+  },
+
+  /**
+   * Site permission question bar. The UI sends back only the question's id
+   * and the button pressed; the main process knows what was asked.
+   */
+  answerPermission: (promptId: number, answer: PermissionAnswer): Promise<boolean> =>
+    request<boolean>(IpcChannel.answerPermission, promptId, answer),
+  onPermissionPrompt: (listener: (prompt: PermissionPromptView | null) => void): (() => void) => {
+    const handler = (_event: IpcRendererEvent, prompt: PermissionPromptView | null): void => {
+      listener(prompt)
+    }
+    ipcRenderer.on(IpcChannel.permissionPrompt, handler)
+    return () => {
+      ipcRenderer.removeListener(IpcChannel.permissionPrompt, handler)
     }
   },
 

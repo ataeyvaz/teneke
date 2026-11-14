@@ -94,6 +94,51 @@ const PAGES: Record<string, { title: string; body: string }> = {
     title: 'Child',
     body: `<script>window.opener && window.opener.postMessage('hello-from-child', '*')</script>`
   },
+  // Site permissions the user is asked about. Every click starts at "asking".
+  '/ask': {
+    title: 'Ask',
+    body: `
+      <button id="notify">notify</button><button id="camera">camera</button>
+      <button id="both">both</button><button id="read">read</button>
+      <button id="fullscreen">fullscreen</button>
+      <script>
+        document.getElementById('fullscreen').onclick = () => document.documentElement.requestFullscreen()
+        const ask = (key, start) => () => {
+          window[key] = 'asking'
+          start().then((value) => { window[key] = value }, (e) => { window[key] = 'error:' + e.name })
+        }
+        const media = (constraints) => () =>
+          navigator.mediaDevices.getUserMedia(constraints).then((stream) => {
+            stream.getTracks().forEach((track) => track.stop())
+            return 'ok'
+          })
+        document.getElementById('notify').onclick = ask('notify', () => Notification.requestPermission())
+        document.getElementById('camera').onclick = ask('camera', media({ video: true }))
+        document.getElementById('both').onclick = ask('both', media({ video: true, audio: true }))
+        document.getElementById('read').onclick = ask('read', () => navigator.clipboard.readText().then(() => 'ok'))
+      </script>`
+  },
+  // Embeds another site (same server under the name "localhost") that asks
+  // for the camera by itself; the page hands it the feature (allow="camera").
+  '/framed': {
+    title: 'Framed',
+    body: `<p>framed</p><script>
+        addEventListener('message', (e) => { window.frame = e.data })
+        const frame = document.createElement('iframe')
+        frame.allow = 'camera'
+        frame.src = 'http://localhost:' + location.port + '/frame-camera'
+        document.body.appendChild(frame)
+      </script>`
+  },
+  '/frame-camera': {
+    title: 'Frame Camera',
+    body: `<script>
+        navigator.mediaDevices.getUserMedia({ video: true }).then(
+          (stream) => { stream.getTracks().forEach((track) => track.stop()); return 'ok' },
+          (e) => 'error:' + e.name
+        ).then((value) => { parent.postMessage(value, '*') })
+      </script>`
+  },
   // Buttons give Chromium a real user gesture (required by these permissions).
   '/permissions': {
     title: 'Permissions',

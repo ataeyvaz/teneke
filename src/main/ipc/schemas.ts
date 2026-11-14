@@ -5,6 +5,7 @@ import {
   MAX_PLACE_QUERY_LENGTH,
   MAX_TAB_INDEX
 } from '@shared/ipc'
+import { PERMISSION_ANSWERS } from '@shared/permissions'
 import type { SettingKey } from '@shared/settings'
 import { TRANSLATE_ACTIONS } from '@shared/translation'
 import {
@@ -41,6 +42,10 @@ export const booleanArgs = z.tuple([z.boolean()])
 /** Download ids are positive integers handed out by DownloadManager. */
 const downloadId = z.number().int().positive().max(Number.MAX_SAFE_INTEGER)
 export const downloadActionArgs = z.tuple([z.enum(DOWNLOAD_ACTIONS), downloadId])
+
+/** Question ids are positive integers handed out by SitePermissions. */
+const promptId = z.number().int().positive().max(Number.MAX_SAFE_INTEGER)
+export const permissionAnswerArgs = z.tuple([promptId, z.enum(PERMISSION_ANSWERS)])
 
 /** Any known setting key; the value itself is checked by the setting's own rule. */
 export const setSettingArgs = z.tuple([

@@ -10,6 +10,7 @@ import type {
   RecordingStarted
 } from '@shared/capture'
 import { IpcChannel, type DownloadAction, type DownloadEntry } from '@shared/ipc'
+import type { PermissionAnswer } from '@shared/permissions'
 import type { Settings, SettingKey, WeatherPlace } from '@shared/settings'
 import { analyzeAddressInput, type AddressInput } from '../app/url-policy'
 import {
@@ -19,6 +20,7 @@ import {
   moveTabArgs,
   navigateArgs,
   noArgs,
+  permissionAnswerArgs,
   recordChunkArgs,
   recordStopArgs,
   translateArgs,
@@ -72,11 +74,18 @@ export interface RecordControl {
   stop(durationMs: number): Promise<RecordingResult>
 }
 
+/** The site permission question bar of one window. Implemented in window.ts. */
+export interface PermissionControl {
+  /** False unless `promptId` is the question this window shows right now. */
+  answer(promptId: number, answer: PermissionAnswer): boolean
+}
+
 /** Everything one window's UI may control. */
 interface WindowTargets {
   navigation: NavigationTarget
   capture: CaptureControl
   record: RecordControl
+  permissions: PermissionControl
 }
 
 /** App-wide services the UI may use (settings are shared by all windows). */
@@ -208,6 +217,13 @@ export class IpcRouter {
     this.handle(IpcChannel.recordStop, recordStopArgs, (_target, [durationMs], window) =>
       window.record.stop(durationMs)
     )
+    // Only an id and one of three answers come from the UI: which site and
+    // which permissions the question is about is main's own record.
+    this.handle(
+      IpcChannel.answerPermission,
+      permissionAnswerArgs,
+      (_target, [id, answer], window) => window.permissions.answer(id, answer)
+    )
     this.handle(IpcChannel.tabMenu, tabIdArgs, (target, [id]) => {
       if (!target.showTabMenu(id)) warnUnknownTab(IpcChannel.tabMenu, id)
     })
@@ -229,10 +245,11 @@ export class IpcRouter {
     uiContents: WebContents,
     target: NavigationTarget,
     capture: CaptureControl,
-    record: RecordControl
+    record: RecordControl,
+    permissions: PermissionControl
   ): void {
     const id = uiContents.id
-    this.targets.set(id, { navigation: target, capture, record })
+    this.targets.set(id, { navigation: target, capture, record, permissions })
     uiContents.once('destroyed', () => {
       this.targets.delete(id)
     })

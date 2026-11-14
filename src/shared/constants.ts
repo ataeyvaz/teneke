@@ -10,6 +10,8 @@ export const TAB_STRIP_HEIGHT = 36
 export const TOOLBAR_HEIGHT = 48
 /** Height (px) of the whole browser UI strip above the web page (default layout). */
 export const BROWSER_UI_HEIGHT = TAB_STRIP_HEIGHT + TOOLBAR_HEIGHT
+/** Height (px) of the site permission question bar above the page (Tailwind h-11). */
+export const PERMISSION_BAR_HEIGHT = 44
 /** Width (px) of the left tab list (Tailwind w-60 in the UI). */
 export const SIDEBAR_WIDTH = 240
 /** Width (px) of the narrowed, icons-only left tab list (Tailwind w-12). */

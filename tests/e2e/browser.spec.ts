@@ -161,8 +161,13 @@ test.describe('security', () => {
     expect(await tabUrl(app)).toBe(`${site.origin}/`)
   })
 
-  test('permissions are denied by default', async () => {
+  // Permissions the user is asked about: see permissions.spec.ts.
+  test('permissions nobody is asked about are denied', async () => {
     const result = await content.evaluate(async () => {
+      const midi = await navigator
+        .requestMIDIAccess({ sysex: true })
+        .then(() => 'granted')
+        .catch((error: unknown) => `denied:${error instanceof Error ? error.name : ''}`)
       const geolocation = await new Promise<string>((resolve) => {
         navigator.geolocation.getCurrentPosition(
           () => {
@@ -173,13 +178,12 @@ test.describe('security', () => {
           }
         )
       })
-      const notifications = await Notification.requestPermission()
-      return { geolocation, notifications }
+      return { geolocation, midi }
     })
-    expect(result).toEqual({ geolocation: 'denied:1', notifications: 'denied' })
+    expect(result).toEqual({ geolocation: 'denied:1', midi: 'denied:NotAllowedError' })
   })
 
-  test('owner-approved low-risk permissions work after a click; reading the clipboard stays denied', async () => {
+  test('owner-approved low-risk permissions work after a click', async () => {
     // Note: this writes "teneke-e2e" to the system clipboard.
     await typeAddress(ui, `${site.origin}/permissions`)
     await expect.poll(() => tabUrl(app)).toBe(`${site.origin}/permissions`)
@@ -188,9 +192,6 @@ test.describe('security', () => {
 
     await content.click('#copy')
     await expect.poll(() => result('copy')).toBe('ok')
-
-    await content.click('#read')
-    await expect.poll(() => result('read')).toBe('error:NotAllowedError')
 
     await content.click('#lock')
     await expect.poll(() => result('lock')).toBe('ok')

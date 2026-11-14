@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import type { DownloadEntry, Rect, TabList, TabState } from '@shared/ipc'
 import type { CaptureFrame } from '@shared/capture'
+import { PERMISSION_BAR_HEIGHT } from '@shared/constants'
+import type { PermissionPromptView } from '@shared/permissions'
 import { DEFAULT_SETTINGS, type Settings } from '@shared/settings'
 import { CaptureOverlay } from './components/CaptureOverlay'
 import { RecordingIndicator } from './components/RecordingIndicator'
@@ -12,6 +14,7 @@ import { AddressBar } from './components/AddressBar'
 import { ErrorPage } from './components/ErrorPage'
 import { LoadIndicator } from './components/LoadIndicator'
 import { NavButton } from './components/NavButton'
+import { PermissionPrompt } from './components/PermissionPrompt'
 import { TabStrip } from './components/TabStrip'
 import { TranslateButton } from './components/TranslateButton'
 import { windowTitle } from './lib/display'
@@ -88,6 +91,9 @@ export function App(): React.JSX.Element {
 
   useEffect(() => window.teneke.onTabState(setTab), [])
   useEffect(() => window.teneke.onTabList(setTabList), [])
+  // A site asks for a permission: main reserves a strip above the page.
+  const [permissionPrompt, setPermissionPrompt] = useState<PermissionPromptView | null>(null)
+  useEffect(() => window.teneke.onPermissionPrompt(setPermissionPrompt), [])
   useEffect(
     () =>
       window.teneke.onFocusAddress(() => {
@@ -448,6 +454,18 @@ export function App(): React.JSX.Element {
       </div>
       {barAtBottom && toolbar}
 
+      {permissionPrompt && (
+        <PermissionPrompt
+          key={permissionPrompt.id}
+          prompt={permissionPrompt}
+          bounds={{
+            x: area.content.x,
+            y: area.content.y - PERMISSION_BAR_HEIGHT,
+            width: area.content.width,
+            height: PERMISSION_BAR_HEIGHT
+          }}
+        />
+      )}
       {covering ? (
         <div className="fixed flex flex-col" style={at(area.content)}>
           {covering}

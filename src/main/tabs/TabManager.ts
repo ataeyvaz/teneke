@@ -796,6 +796,19 @@ export class TabManager implements NavigationTarget, CaptureSource {
     }
   }
 
+  /**
+   * webContents ids of the tabs on screen (the active tab, or both tabs of
+   * split view), the active one first.
+   */
+  shownContentsIds(): number[] {
+    const ids = this.pageArea().panes.map((pane) => pane.tabId)
+    ids.sort((a, b) => Number(b === this.activeTabId) - Number(a === this.activeTabId))
+    return ids.flatMap((id) => {
+      const tab = this.find(id)
+      return tab && isAlive(tab) ? [tab.view.webContents.id] : []
+    })
+  }
+
   /** While a screenshot selection is on, the pages hide behind its picture. */
   setCaptureFrozen(frozen: boolean): void {
     if (this.captureFrozen === frozen) return
