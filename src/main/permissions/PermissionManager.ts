@@ -59,7 +59,10 @@ export class PermissionManager {
         // lets it get this far if the page delegated the feature to the frame
         // — but it can never make us ask.
         const granted = site.isGranted(webContents.id, page, kinds)
-        if (!granted) {
+        if (granted) {
+          this.watch(webContents, site)
+          site.noteUse(webContents.id, kinds)
+        } else {
           console.info(`[permissions] Denied "${permission}" for a frame of ${page || 'unknown'}`)
         }
         callback(granted)

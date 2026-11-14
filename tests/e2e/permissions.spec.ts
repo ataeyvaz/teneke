@@ -209,3 +209,112 @@ test('only the question on screen can be answered, and only by its id', async ()
   // A website has no way to answer: it has no such API at all.
   expect(await page.evaluate(() => 'teneke' in window)).toBe(false)
 })
+
+// ---- Management: settings list, toolbar button, tabs in a call ----
+
+const siteButton = (): Locator => ui.getByRole('button', { name: 'Site izinleri' })
+
+test('settings list shows remembered answers; ✕ forgets one and the site asks again', async () => {
+  const page = await openAsk()
+  await page.click('#camera')
+  await answer('Her zaman izin ver')
+  await expect.poll(() => result(page, 'camera')).toBe('ok')
+  await page.click('#notify')
+  await answer('Reddet')
+  await expect.poll(() => result(page, 'notify')).toBe('denied')
+
+  await ui.getByRole('button', { name: 'Ayarlar' }).click()
+  const list = ui.getByRole('list', { name: 'Site izinleri' })
+  await expect(list).toContainText(site.origin)
+  await expect(list).toContainText('Kamera: izinli')
+  await expect(list).toContainText('Bildirimler: reddedildi')
+
+  await list.getByRole('button', { name: `${site.origin} için Kamera kararını sil` }).click()
+  await expect(list).not.toContainText('Kamera')
+  await expect(list).toContainText('Bildirimler: reddedildi')
+  await ui.getByRole('button', { name: 'Ayarları kapat' }).click()
+
+  // Forgotten: the camera is a question again; the refusal still holds.
+  await page.click('#camera')
+  await expect(bar).toContainText('kameranı kullanmak istiyor')
+  await answer('Reddet')
+  await page.click('#notify')
+  await expect.poll(() => result(page, 'notify')).toBe('denied')
+  await expect(bar).toBeHidden()
+})
+
+test('the settings list only forgets entries it really has', async () => {
+  const page = await openAsk()
+  await page.click('#camera')
+  await answer('Her zaman izin ver')
+  await expect.poll(() => result(page, 'camera')).toBe('ok')
+
+  const entries = await ui.evaluate(() => window.teneke.listSitePermissions())
+  expect(entries).toEqual([
+    { site: site.origin, label: site.origin, kind: 'camera', decision: 'allow' }
+  ])
+  // An unknown site or kind changes nothing; malformed input is rejected.
+  const same = await ui.evaluate(() =>
+    window.teneke.removeSitePermission('https://nobody.example', 'camera')
+  )
+  expect(same).toEqual(entries)
+  await expect(
+    ui.evaluate(() => window.teneke.removeSitePermission('', 'usb' as never))
+  ).rejects.toThrow()
+  expect(await ui.evaluate(() => window.teneke.listSitePermissions())).toEqual(entries)
+})
+
+test('the toolbar button marks a page that was let use the camera, until it is left', async () => {
+  // A new tab shows no website: no button, and no menu to open.
+  await expect(siteButton()).toBeHidden()
+  expect(await ui.evaluate(() => window.teneke.showSiteMenu())).toBe(false)
+
+  const page = await openAsk()
+  await expect(siteButton()).toBeVisible()
+  await expect(siteButton()).toHaveAttribute('aria-pressed', 'false')
+
+  await page.click('#camera')
+  await answer('Bu sefer izin ver')
+  await expect.poll(() => result(page, 'camera')).toBe('ok')
+  await expect(siteButton()).toHaveAttribute('aria-pressed', 'true')
+  await expect(siteButton()).toHaveAttribute('title', /kamerayı kullanabilir/)
+
+  // Another tab is not marked; back on the tab the mark is there again.
+  await ui.evaluate(() => window.teneke.newTab())
+  await expect.poll(() => ui.getByRole('tab').count()).toBe(2)
+  await expect(siteButton()).toBeHidden()
+  await ui.getByRole('tab').first().click()
+  await expect(siteButton()).toHaveAttribute('aria-pressed', 'true')
+
+  // Leaving the page ends it.
+  await typeAddress(ui, `${site.origin}/second`)
+  await pageAt(app, `${site.origin}/second`)
+  await expect(siteButton()).toHaveAttribute('aria-pressed', 'false')
+})
+
+test('a tab that was let use the camera is not put to sleep', async () => {
+  // Tabs fall asleep after 1.5 s in the background (instead of 30 minutes).
+  await app.close()
+  app = await launchApp({
+    args: ['--use-fake-device-for-media-stream'],
+    env: { TENEKE_E2E_TAB_SLEEP_MS: '1500' }
+  })
+  ui = await uiPage(app)
+  bar = ui.getByRole('alert', { name: 'Site izni sorusu' })
+  const openPages = (): Promise<string[]> =>
+    app.evaluate(({ webContents }) => webContents.getAllWebContents().map((w) => w.getURL()))
+
+  const page = await openAsk()
+  await page.click('#camera')
+  await answer('Bu sefer izin ver')
+  await expect.poll(() => result(page, 'camera')).toBe('ok')
+
+  // A plain second tab, then a third one on top: the plain one sleeps...
+  await ui.evaluate(() => window.teneke.newTab())
+  await typeAddress(ui, `${site.origin}/second`)
+  await expect.poll(openPages).toContain(`${site.origin}/second`)
+  await ui.evaluate(() => window.teneke.newTab())
+  await expect.poll(openPages, { timeout: 10_000 }).not.toContain(`${site.origin}/second`)
+  // ...the one that may be in a call stays.
+  expect(await openPages()).toContain(`${site.origin}/ask`)
+})

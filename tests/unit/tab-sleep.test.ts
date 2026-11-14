@@ -16,6 +16,7 @@ const idle: SleepCandidate = {
   hasError: false,
   loading: false,
   typedInto: false,
+  usingMedia: false,
   url: 'https://example.com/'
 }
 
@@ -32,6 +33,7 @@ describe('shouldSleep', () => {
     ['showing the error page', { hasError: true }],
     ['still loading', { loading: true }],
     ['typed into (unsent form)', { typedInto: true }],
+    ['let use the camera or microphone (a call)', { usingMedia: true }],
     ['not a website', { url: 'about:blank' }]
   ])('never when %s', (_label, change) => {
     expect(shouldSleep({ ...idle, ...change }, 99 * MINUTE, MINUTE)).toBe(false)

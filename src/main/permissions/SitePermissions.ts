@@ -16,6 +16,8 @@ export interface PermissionPrompt {
 export interface PermissionPresenter {
   show(prompt: PermissionPrompt): void
   dismiss(promptId: number): void
+  /** What the page of some tab was let use (camera, microphone) changed. */
+  usageChanged?(): void
 }
 
 interface Pending extends PermissionPrompt {
@@ -40,6 +42,12 @@ export class SitePermissions {
   private readonly pending = new Map<number, Pending>()
   /** "Bu sefer izin ver": tab -> site -> kinds; gone when the tab closes. */
   private readonly once = new Map<number, Map<string, Set<SitePermissionKind>>>()
+  /**
+   * Camera / microphone the page of each tab was let use since it loaded.
+   * Chromium does not tell us whether the device is on right now, so this
+   * means "may be using", not "is using".
+   */
+  private readonly inUse = new Map<number, Set<SitePermissionKind>>()
   private presenter: PermissionPresenter | null = null
   private nextId = 1
 
@@ -64,8 +72,13 @@ export class SitePermissions {
     tabId: number,
     site: string,
     kinds: readonly SitePermissionKind[],
-    done: (granted: boolean) => void
+    answered: (granted: boolean) => void
   ): void {
+    const done = (granted: boolean): void => {
+      // Recorded first: it must be known even if the page is already gone.
+      if (granted) this.noteUse(tabId, kinds)
+      answered(granted)
+    }
     if (site === '' || kinds.length === 0) {
       done(false)
       return
@@ -120,6 +133,25 @@ export class SitePermissions {
     for (const prompt of [...this.pending.values()]) {
       if (prompt.tabId === tabId) this.close(prompt, false)
     }
+    if (this.inUse.delete(tabId)) this.presenter?.usageChanged?.()
+  }
+
+  /** The page in `tabId` (or a frame it handed the feature to) was just let use `kinds`. */
+  noteUse(tabId: number, kinds: readonly SitePermissionKind[]): void {
+    const media = kinds.filter((kind) => kind === 'camera' || kind === 'microphone')
+    const known = this.inUse.get(tabId) ?? new Set<SitePermissionKind>()
+    const before = known.size
+    for (const kind of media) known.add(kind)
+    if (known.size === before) return
+    this.inUse.set(tabId, known)
+    this.presenter?.usageChanged?.()
+  }
+
+  /** Camera / microphone the current page of the tab was let use (camera first). */
+  mediaInUse(tabId: number): SitePermissionKind[] {
+    const known = this.inUse.get(tabId)
+    if (!known) return []
+    return (['camera', 'microphone'] as const).filter((kind) => known.has(kind))
   }
 
   /** The tab closed: like cancelTab, and its "this time" permissions are forgotten. */

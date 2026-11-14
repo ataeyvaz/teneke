@@ -6,13 +6,15 @@ import { recordingLimitMs } from '../capture/capture-files'
 import { resolveDualSearchTemplates } from './dual-search-config'
 import { PERMISSION_BAR_HEIGHT, TITLE_MOTTO } from '@shared/constants'
 import { IpcChannel, type TabList, type TabState } from '@shared/ipc'
-import type { PermissionPromptView } from '@shared/permissions'
+import type { PermissionPromptView, SitePermissionKind } from '@shared/permissions'
 import {
   acceptsAnswer,
   pickPrompt,
   promptView,
+  siteLabel,
   type PermissionPrompts
 } from '../permissions/PermissionPrompts'
+import { siteMenuTemplate } from '../permissions/site-menu'
 import type { DownloadManager } from '../downloads/DownloadManager'
 import type { HttpsFallback, TabManagerOptions } from '../tabs/TabManager'
 import { taskbarProgress } from '../downloads/taskbar-progress'
@@ -187,7 +189,9 @@ export function createMainWindow(
     pageTranslation,
     translationTarget: () => settings.get().translationTarget,
     sleepAfterMs: () =>
-      sleepThresholdMs(settings.get().tabSleepMinutes, app.isPackaged, process.env)
+      sleepThresholdMs(settings.get().tabSleepMinutes, app.isPackaged, process.env),
+    // A tab that may be in a call is never put to sleep.
+    holdsMedia: (contentsId) => prompts.mediaInUse(contentsId).length > 0
   })
   attachShortcuts(uiView.webContents, (action) => {
     tabs.runShortcut(action)
@@ -219,6 +223,12 @@ export function createMainWindow(
     if (win.isDestroyed() || uiView.webContents.isDestroyed()) return
     uiView.webContents.send(IpcChannel.permissionPrompt, prompt?.view ?? null)
   }
+  // Camera / microphone the active tab's page was let use (toolbar mark).
+  let mediaUse: SitePermissionKind[] = []
+  const sendMediaUse = (): void => {
+    if (win.isDestroyed() || uiView.webContents.isDestroyed()) return
+    uiView.webContents.send(IpcChannel.permissionUse, mediaUse)
+  }
   ipc.attach(uiView.webContents, tabs, capture, recorder, {
     answer: (promptId, answer) => {
       const shown = prompt ? { id: prompt.view.id, shownAt: prompt.shownAt } : null
@@ -227,6 +237,28 @@ export function createMainWindow(
         return false
       }
       return prompts.answer(promptId, answer)
+    },
+    showSiteMenu: () => {
+      const page = tabs.activePage()
+      if (!page || win.isDestroyed()) return false
+      Menu.buildFromTemplate(
+        siteMenuTemplate(
+          siteLabel(page.site),
+          prompts.decisionsFor(page.site),
+          prompts.mediaInUse(page.contentsId),
+          {
+            decide: (kind, decision) => {
+              if (!prompts.decide(page.site, kind, decision)) {
+                console.warn('[permissions] Could not store a site menu choice')
+              }
+            },
+            reload: () => {
+              tabs.reload()
+            }
+          }
+        )
+      ).popup({ window: win })
+      return true
     }
   })
 
@@ -253,6 +285,12 @@ export function createMainWindow(
 
   const updatePrompt = (): void => {
     if (win.isDestroyed()) return
+    const page = tabs.activePage()
+    const use = page ? prompts.mediaInUse(page.contentsId) : []
+    if (use.join() !== mediaUse.join()) {
+      mediaUse = use
+      sendMediaUse()
+    }
     const next = pickPrompt(prompts.open(), tabs.shownContentsIds())
     if ((next?.id ?? null) === (prompt?.view.id ?? null)) return
     prompt = next ? { view: promptView(next), shownAt: Date.now() } : null
@@ -290,6 +328,7 @@ export function createMainWindow(
     // The reloaded UI starts its own "buttons not usable yet" wait again.
     if (prompt) prompt.shownAt = Date.now()
     sendPrompt()
+    sendMediaUse()
   })
   uiView.webContents.on('render-process-gone', (_event, details) => {
     console.error('[window] UI renderer gone:', details.reason)

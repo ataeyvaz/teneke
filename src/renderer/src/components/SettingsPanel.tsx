@@ -10,6 +10,7 @@ import {
   type WeatherPlace
 } from '@shared/settings'
 import { run } from '../lib/ipc'
+import { SitePermissionList } from './SitePermissionList'
 
 interface SettingsPanelProps {
   settings: Settings
@@ -279,6 +280,13 @@ export function SettingsPanel({ settings, onClose }: SettingsPanelProps): React.
               </ul>
             </div>
           )}
+        </Section>
+
+        <Section
+          title="Site izinleri"
+          description="Kamera, mikrofon, bildirim ve pano okuma için “Her zaman izin ver” ya da “Reddet” dediğin siteler. ✕ ile kararı silersin; site bir dahaki sefere yeniden sorar."
+        >
+          <SitePermissionList />
         </Section>
 
         <Section

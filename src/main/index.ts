@@ -148,8 +148,9 @@ if (!app.requestSingleInstanceLock()) {
       // Site permissions (camera, microphone...): remembered answers come
       // from the database; anything undecided is asked in the question bar
       // of the window showing the tab.
-      const sitePermissions = new SitePermissions(new PermissionStore(db))
-      const prompts = new PermissionPrompts(sitePermissions)
+      const permissionStore = new PermissionStore(db)
+      const sitePermissions = new SitePermissions(permissionStore)
+      const prompts = new PermissionPrompts(sitePermissions, permissionStore)
       sessions.init(sitePermissions)
       // No default Electron menu bar (File/Edit/View/Window): its shortcuts
       // (reload, DevTools) would bypass ours. macOS needs a menu for
@@ -252,7 +253,9 @@ if (!app.requestSingleInstanceLock()) {
         downloadAction: (action, id) => downloads.act(action, id),
         clearDownloads: () => {
           downloads.clearFinished()
-        }
+        },
+        sitePermissions: () => prompts.entries(),
+        forgetSitePermission: (site, kind) => prompts.forget(site, kind)
       })
       ipc.register()
       app.on('will-quit', () => {

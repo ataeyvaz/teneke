@@ -1,4 +1,4 @@
-import type { PermissionAnswer, SitePermissionKind } from '@shared/permissions'
+import type { PermissionAnswer, SitePermissionEntry, SitePermissionKind } from '@shared/permissions'
 
 const WANTS: Record<SitePermissionKind, string> = {
   camera: 'kameranı kullanmak',
@@ -52,3 +52,34 @@ export const PERMISSION_BUTTONS: readonly PermissionButton[] = [
     title: 'İzin verme; bu site bir daha sormaz'
   }
 ]
+
+/** Tooltip of the toolbar's site permissions button. */
+export function siteButtonTitle(inUse: readonly SitePermissionKind[]): string {
+  const names: string[] = []
+  if (inUse.includes('camera')) names.push('kamerayı')
+  if (inUse.includes('microphone')) names.push('mikrofonu')
+  return names.length === 0
+    ? 'Bu sitenin izinleri (kamera, mikrofon, bildirim, pano)'
+    : `Bu sayfa ${names.join(' ve ')} kullanabilir. Değiştirmek için tıkla`
+}
+
+/** The address bar shows a website (the site permissions button makes sense). */
+export function isWebsiteUrl(url: string): boolean {
+  return /^https?:\/\//i.test(url)
+}
+
+export interface SitePermissionGroup {
+  label: string
+  entries: SitePermissionEntry[]
+}
+
+/** The settings list: one block per site, in the order main sent (alphabetical). */
+export function groupBySite(entries: readonly SitePermissionEntry[]): SitePermissionGroup[] {
+  const groups = new Map<string, SitePermissionGroup>()
+  for (const entry of entries) {
+    const group = groups.get(entry.site) ?? { label: entry.label, entries: [] }
+    group.entries.push(entry)
+    groups.set(entry.site, group)
+  }
+  return [...groups.values()]
+}

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { DownloadEntry, Rect, TabList, TabState } from '@shared/ipc'
 import type { CaptureFrame } from '@shared/capture'
 import { PERMISSION_BAR_HEIGHT } from '@shared/constants'
-import type { PermissionPromptView } from '@shared/permissions'
+import type { PermissionPromptView, SitePermissionKind } from '@shared/permissions'
 import { DEFAULT_SETTINGS, type Settings } from '@shared/settings'
 import { CaptureOverlay } from './components/CaptureOverlay'
 import { RecordingIndicator } from './components/RecordingIndicator'
@@ -20,6 +20,7 @@ import { TranslateButton } from './components/TranslateButton'
 import { windowTitle } from './lib/display'
 import { run } from './lib/ipc'
 import { captureNotice } from './lib/capture'
+import { isWebsiteUrl, siteButtonTitle } from './lib/permission-prompt'
 import { PageRecorder } from './lib/page-recorder'
 import { recordingNotice } from './lib/recording'
 import type { RecordingResult } from '@shared/capture'
@@ -94,6 +95,8 @@ export function App(): React.JSX.Element {
   // A site asks for a permission: main reserves a strip above the page.
   const [permissionPrompt, setPermissionPrompt] = useState<PermissionPromptView | null>(null)
   useEffect(() => window.teneke.onPermissionPrompt(setPermissionPrompt), [])
+  const [mediaUse, setMediaUse] = useState<SitePermissionKind[]>([])
+  useEffect(() => window.teneke.onPermissionUse(setMediaUse), [])
   useEffect(
     () =>
       window.teneke.onFocusAddress(() => {
@@ -282,6 +285,29 @@ export function App(): React.JSX.Element {
       {/* A new tab shows an empty address bar, ready for typing. */}
       <AddressBar url={tab.startPage ? '' : tab.url} focusToken={focusToken} />
       {tab.translation !== null && <TranslateButton offer={tab.translation} />}
+      {isWebsiteUrl(tab.url) && !tab.startPage && tab.error === null && (
+        <span className="relative flex shrink-0">
+          <NavButton
+            label="Site izinleri"
+            title={siteButtonTitle(mediaUse)}
+            pressed={mediaUse.length > 0}
+            onClick={() => {
+              run('showSiteMenu', window.teneke.showSiteMenu())
+            }}
+          >
+            <path d="M4 6h8M16 6h4M4 12h2M10 12h10M4 18h10M18 18h2" />
+            <circle cx="14" cy="6" r="2" />
+            <circle cx="8" cy="12" r="2" />
+            <circle cx="16" cy="18" r="2" />
+          </NavButton>
+          {mediaUse.length > 0 && (
+            <span
+              aria-hidden
+              className="pointer-events-none absolute top-0.5 right-0.5 size-2.5 rounded-full bg-red-500 ring-2 ring-neutral-900"
+            />
+          )}
+        </span>
+      )}
       <NavButton
         label="İkili arama"
         title={

@@ -1,9 +1,14 @@
 import {
   PERMISSION_ARM_MS,
+  SITE_PERMISSION_KINDS,
   type PermissionAnswer,
-  type PermissionPromptView
+  type PermissionPromptView,
+  type SitePermissionDecision,
+  type SitePermissionEntry,
+  type SitePermissionKind
 } from '@shared/permissions'
 import { siteOf } from './permission-policy'
+import type { StoredSitePermission } from './PermissionStore'
 import type { PermissionPresenter, PermissionPrompt, SitePermissions } from './SitePermissions'
 
 /** Longest site name the question bar shows; longer ones keep their end. */
@@ -58,16 +63,75 @@ export function acceptsAnswer(shown: ShownPrompt | null, promptId: number, now: 
   return shown !== null && shown.id === promptId && now - shown.shownAt >= PERMISSION_ARM_MS
 }
 
+/** The remembered answers, as the management screens need them (PermissionStore). */
+export interface SitePermissionSettings {
+  get(site: string, kind: SitePermissionKind): SitePermissionDecision | null
+  set(site: string, kind: SitePermissionKind, decision: SitePermissionDecision): void
+  remove(site: string, kind?: SitePermissionKind): void
+  list(): StoredSitePermission[]
+}
+
 /**
  * Connects SitePermissions to the windows: every window is told when the set
  * of open questions changes and shows the one that belongs to its visible
- * tab. No Electron imports.
+ * tab. Also the one door to the remembered answers for the settings list
+ * and the site menu. No Electron imports.
  */
 export class PermissionPrompts implements PermissionPresenter {
   private readonly listeners = new Set<() => void>()
 
-  constructor(private readonly site: SitePermissions) {
+  constructor(
+    private readonly site: SitePermissions,
+    private readonly stored: SitePermissionSettings
+  ) {
     site.setPresenter(this)
+  }
+
+  usageChanged(): void {
+    this.emit()
+  }
+
+  /** Camera / microphone the page of tab `tabId` was let use since it loaded. */
+  mediaInUse(tabId: number): SitePermissionKind[] {
+    return this.site.mediaInUse(tabId)
+  }
+
+  /** Every remembered answer, for the settings list. */
+  entries(): SitePermissionEntry[] {
+    return this.stored
+      .list()
+      .map(({ site, kind, decision }) => ({ site, label: siteLabel(site), kind, decision }))
+  }
+
+  /** What is remembered for `site`, for every kind (null = it will be asked). */
+  decisionsFor(site: string): Record<SitePermissionKind, SitePermissionDecision | null> {
+    const of = (kind: SitePermissionKind): SitePermissionDecision | null =>
+      this.stored.get(site, kind)
+    return {
+      camera: of('camera'),
+      microphone: of('microphone'),
+      notifications: of('notifications'),
+      'clipboard-read': of('clipboard-read')
+    }
+  }
+
+  /**
+   * The choice the user makes in the site menu: allow, deny, or null to
+   * forget it (the site will be asked about again). `site` must be an origin
+   * main read from a tab; anything else is refused.
+   */
+  decide(site: string, kind: SitePermissionKind, decision: SitePermissionDecision | null): boolean {
+    if (site === '' || siteOf(site) !== site || !SITE_PERMISSION_KINDS.includes(kind)) return false
+    if (decision === null) this.stored.remove(site, kind)
+    else this.stored.set(site, kind, decision)
+    return true
+  }
+
+  /** Settings list "✕": forgets one answer; false when there is no such entry. */
+  forget(site: string, kind: SitePermissionKind): boolean {
+    if (this.stored.get(site, kind) === null) return false
+    this.stored.remove(site, kind)
+    return true
   }
 
   show(): void {

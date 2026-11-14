@@ -32,6 +32,13 @@ function memory(): {
   return { get: () => null, set: () => undefined }
 }
 
+const NO_STORE = {
+  get: () => null,
+  set: () => undefined,
+  remove: () => undefined,
+  list: () => []
+}
+
 describe('siteLabel', () => {
   it('shows the host of an HTTPS site, with a non-default port', () => {
     expect(siteLabel('https://example.com')).toBe('example.com')
@@ -101,18 +108,18 @@ describe('acceptsAnswer', () => {
 describe('PermissionPrompts', () => {
   it('tells every window when a question opens and when it is answered', () => {
     const site = new SitePermissions(memory())
-    const prompts = new PermissionPrompts(site)
+    const prompts = new PermissionPrompts(site, NO_STORE)
     const first = vi.fn()
     const second = vi.fn()
     prompts.subscribe(first)
     const unsubscribe = prompts.subscribe(second)
 
     const done = vi.fn()
-    site.request(10, 'https://example.com', ['camera'], done)
+    site.request(10, 'https://example.com', ['notifications'], done)
     expect(first).toHaveBeenCalledTimes(1)
     expect(second).toHaveBeenCalledTimes(1)
     const [open] = prompts.open()
-    expect(open).toMatchObject({ tabId: 10, site: 'https://example.com', kinds: ['camera'] })
+    expect(open).toMatchObject({ tabId: 10, site: 'https://example.com', kinds: ['notifications'] })
 
     unsubscribe()
     expect(prompts.answer(open?.id ?? 0, 'allow-once')).toBe(true)
@@ -124,7 +131,7 @@ describe('PermissionPrompts', () => {
 
   it('a window that fails does not keep the others from updating', () => {
     const site = new SitePermissions(memory())
-    const prompts = new PermissionPrompts(site)
+    const prompts = new PermissionPrompts(site, NO_STORE)
     const error = vi.spyOn(console, 'error').mockImplementation(() => undefined)
     prompts.subscribe(() => {
       throw new Error('window gone')

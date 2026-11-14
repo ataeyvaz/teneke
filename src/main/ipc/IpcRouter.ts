@@ -10,7 +10,7 @@ import type {
   RecordingStarted
 } from '@shared/capture'
 import { IpcChannel, type DownloadAction, type DownloadEntry } from '@shared/ipc'
-import type { PermissionAnswer } from '@shared/permissions'
+import type { PermissionAnswer, SitePermissionEntry, SitePermissionKind } from '@shared/permissions'
 import type { Settings, SettingKey, WeatherPlace } from '@shared/settings'
 import { analyzeAddressInput, type AddressInput } from '../app/url-policy'
 import {
@@ -23,6 +23,7 @@ import {
   permissionAnswerArgs,
   recordChunkArgs,
   recordStopArgs,
+  removeSitePermissionArgs,
   translateArgs,
   placeQueryArgs,
   setSettingArgs,
@@ -78,6 +79,8 @@ export interface RecordControl {
 export interface PermissionControl {
   /** False unless `promptId` is the question this window shows right now. */
   answer(promptId: number, answer: PermissionAnswer): boolean
+  /** Native menu with the permissions of the active tab's site; false if it shows no website. */
+  showSiteMenu(): boolean
 }
 
 /** Everything one window's UI may control. */
@@ -104,6 +107,10 @@ export interface AppServices {
   downloadAction(action: DownloadAction, id: number): Promise<boolean>
   /** Removes finished downloads from the list (the files stay). */
   clearDownloads(): void
+  /** Every remembered site permission (settings list). */
+  sitePermissions(): SitePermissionEntry[]
+  /** Forgets one remembered answer; false when there is no such entry. */
+  forgetSitePermission(site: string, kind: SitePermissionKind): boolean
 }
 
 /**
@@ -223,6 +230,22 @@ export class IpcRouter {
       IpcChannel.answerPermission,
       permissionAnswerArgs,
       (_target, [id, answer], window) => window.permissions.answer(id, answer)
+    )
+    // The site is the one main reads from the active tab; the UI names nothing.
+    this.handle(IpcChannel.siteMenu, noArgs, (_target, _args, window) =>
+      window.permissions.showSiteMenu()
+    )
+    this.handle(IpcChannel.listSitePermissions, noArgs, () => this.services.sitePermissions())
+    // The site key is only looked up in the stored list: an unknown one changes nothing.
+    this.handle(
+      IpcChannel.removeSitePermission,
+      removeSitePermissionArgs,
+      (_target, [site, kind]) => {
+        if (!this.services.forgetSitePermission(site, kind)) {
+          console.warn('[ipc] Asked to forget a site permission that is not stored; ignored')
+        }
+        return this.services.sitePermissions()
+      }
     )
     this.handle(IpcChannel.tabMenu, tabIdArgs, (target, [id]) => {
       if (!target.showTabMenu(id)) warnUnknownTab(IpcChannel.tabMenu, id)

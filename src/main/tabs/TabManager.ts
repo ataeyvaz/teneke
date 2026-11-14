@@ -29,6 +29,7 @@ import type { DualSearchTemplates } from '../app/dual-search-config'
 import type { NavigationTarget } from '../ipc/IpcRouter'
 import { googleTranslateUrl, type PageTranslation } from '../translation/PageTranslation'
 import { isActivatingInput, PopupGate } from './popup-gate'
+import { siteOf } from '../permissions/permission-policy'
 import { isTypingInput, shouldSleep } from './tab-sleep'
 import {
   activeAfterClose,
@@ -133,6 +134,8 @@ export interface TabManagerOptions {
   siteAdBlock?: (pageUrl: string) => { blocked: boolean; setBlocked: (on: boolean) => void } | null
   /** Tab sleeping: hidden tabs are unloaded after this many ms (0 = never). */
   sleepAfterMs?: () => number
+  /** The page in this tab (webContents id) was let use the camera or microphone. */
+  holdsMedia?: (contentsId: number) => boolean
   /** Page translation (address bar button); null = not offered. */
   pageTranslation?: PageTranslation | null
   /** Language pages are translated into (also for Google Translate). */
@@ -176,6 +179,7 @@ export class TabManager implements NavigationTarget, CaptureSource {
       httpsFallback: { fallbackFor: () => null, allowHttp: noop, forget: noop },
       siteAdBlock: () => null,
       sleepAfterMs: () => 0,
+      holdsMedia: () => false,
       pageTranslation: null,
       translationTarget: () => 'tr',
       newTabUrl: options.homepage,
@@ -809,6 +813,20 @@ export class TabManager implements NavigationTarget, CaptureSource {
     })
   }
 
+  /**
+   * The website in the active tab: its webContents id and its site (origin),
+   * read from the page itself. Null when the tab shows no website (start
+   * page, error page, asleep).
+   */
+  activePage(): { contentsId: number; site: string } | null {
+    const tab = this.activeTab()
+    if (!tab || !isAlive(tab) || tab.asleep !== null || tab.error !== null || tab.onStartPage) {
+      return null
+    }
+    const site = siteOf(tab.view.webContents.getURL())
+    return site === '' ? null : { contentsId: tab.view.webContents.id, site }
+  }
+
   /** While a screenshot selection is on, the pages hide behind its picture. */
   setCaptureFrozen(frozen: boolean): void {
     if (this.captureFrozen === frozen) return
@@ -1069,6 +1087,7 @@ export class TabManager implements NavigationTarget, CaptureSource {
         hasError: tab.error !== null,
         loading: contents.isLoading(),
         typedInto: tab.typedInto,
+        usingMedia: this.options.holdsMedia(contents.id),
         url: contents.getURL()
       }
       if (shouldSleep(candidate, now, afterMs)) this.sleep(tab)

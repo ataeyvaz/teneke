@@ -5,7 +5,7 @@ import {
   MAX_PLACE_QUERY_LENGTH,
   MAX_TAB_INDEX
 } from '@shared/ipc'
-import { PERMISSION_ANSWERS } from '@shared/permissions'
+import { MAX_SITE_KEY_LENGTH, PERMISSION_ANSWERS, SITE_PERMISSION_KINDS } from '@shared/permissions'
 import type { SettingKey } from '@shared/settings'
 import { TRANSLATE_ACTIONS } from '@shared/translation'
 import {
@@ -46,6 +46,15 @@ export const downloadActionArgs = z.tuple([z.enum(DOWNLOAD_ACTIONS), downloadId]
 /** Question ids are positive integers handed out by SitePermissions. */
 const promptId = z.number().int().positive().max(Number.MAX_SAFE_INTEGER)
 export const permissionAnswerArgs = z.tuple([promptId, z.enum(PERMISSION_ANSWERS)])
+
+/**
+ * Forget one remembered answer. The site key is only ever compared with the
+ * list kept by the main process (never opened, never stored).
+ */
+export const removeSitePermissionArgs = z.tuple([
+  z.string().min(1).max(MAX_SITE_KEY_LENGTH),
+  z.enum(SITE_PERMISSION_KINDS)
+])
 
 /** Any known setting key; the value itself is checked by the setting's own rule. */
 export const setSettingArgs = z.tuple([

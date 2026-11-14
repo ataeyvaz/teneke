@@ -6,7 +6,8 @@
  * Never put to sleep (it would lose something the user cares about):
  * a tab on screen, one playing sound, one in fullscreen, one showing the
  * error page, one still loading, one the user typed into since it loaded
- * (an unsent form or message), and pages that are not websites.
+ * (an unsent form or message), one that was let use the camera or the
+ * microphone (a call), and pages that are not websites.
  */
 
 export interface SleepCandidate {
@@ -20,6 +21,8 @@ export interface SleepCandidate {
   loading: boolean
   /** The user typed into the page since it was loaded. */
   typedInto: boolean
+  /** The page was let use the camera or microphone (it may be in a call). */
+  usingMedia: boolean
   url: string
 }
 
@@ -29,6 +32,7 @@ export const TAB_SLEEP_TEST_ENV = 'TENEKE_E2E_TAB_SLEEP_MS'
 export function shouldSleep(tab: SleepCandidate, now: number, afterMs: number): boolean {
   if (afterMs <= 0 || tab.shown) return false
   if (tab.audible || tab.fullscreen || tab.hasError || tab.loading || tab.typedInto) return false
+  if (tab.usingMedia) return false
   if (!/^https?:\/\//i.test(tab.url)) return false
   return now - tab.hiddenSince >= afterMs
 }

@@ -20,6 +20,27 @@ export type SitePermissionKind = (typeof SITE_PERMISSION_KINDS)[number]
 /** What is remembered for a site. */
 export type SitePermissionDecision = 'allow' | 'deny'
 
+/** Names shown to the user (settings list, site menu). */
+export const SITE_PERMISSION_NAMES: Readonly<Record<SitePermissionKind, string>> = {
+  camera: 'Kamera',
+  microphone: 'Mikrofon',
+  notifications: 'Bildirimler',
+  'clipboard-read': 'Pano okuma'
+}
+
+/** One remembered answer, for the settings list. */
+export interface SitePermissionEntry {
+  /** The stored key (an origin); sent back only to forget this entry. */
+  site: string
+  /** The site as shown to the user (see siteLabel). */
+  label: string
+  kind: SitePermissionKind
+  decision: SitePermissionDecision
+}
+
+/** Upper bound for a site key sent by the UI (an origin). */
+export const MAX_SITE_KEY_LENGTH = 300
+
 /**
  * The three buttons of the question bar: "Bu sefer izin ver" (forgotten when
  * the tab closes), "Her zaman izin ver" and "Reddet" (both remembered).

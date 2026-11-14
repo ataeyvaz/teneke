@@ -72,6 +72,20 @@ export const IpcChannel = {
   answerPermission: 'permissions:answer',
   /** main -> UI: the question to show above the page (PermissionPromptView | null). */
   permissionPrompt: 'permissions:prompt',
+  /**
+   * main -> UI: camera / microphone the active tab's page was let use since
+   * it loaded (SitePermissionKind[]).
+   */
+  permissionUse: 'permissions:use',
+  /** UI -> main: show the native "permissions of this site" menu for the active tab. */
+  siteMenu: 'permissions:site-menu',
+  /** UI -> main: every remembered site permission (returns SitePermissionEntry[]). */
+  listSitePermissions: 'permissions:list',
+  /**
+   * UI -> main: forget one remembered answer (site key from the list, kind);
+   * returns the new list.
+   */
+  removeSitePermission: 'permissions:remove',
   /** main -> UI: settings changed (Settings). */
   settingsChanged: 'settings:changed',
   /** main -> UI: state of the active tab. */

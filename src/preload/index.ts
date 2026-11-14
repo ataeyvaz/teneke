@@ -6,7 +6,12 @@ import {
   type TabList,
   type TabState
 } from '@shared/ipc'
-import type { PermissionAnswer, PermissionPromptView } from '@shared/permissions'
+import type {
+  PermissionAnswer,
+  PermissionPromptView,
+  SitePermissionEntry,
+  SitePermissionKind
+} from '@shared/permissions'
 import type { Settings, SettingKey, WeatherPlace } from '@shared/settings'
 import type { TranslateAction } from '@shared/translation'
 import type {
@@ -130,6 +135,25 @@ const api = {
     ipcRenderer.on(IpcChannel.permissionPrompt, handler)
     return () => {
       ipcRenderer.removeListener(IpcChannel.permissionPrompt, handler)
+    }
+  },
+
+  /**
+   * Site permission management. The menu is about the active tab (main knows
+   * its site); the list names entries by the keys main handed out.
+   */
+  showSiteMenu: (): Promise<boolean> => request<boolean>(IpcChannel.siteMenu),
+  listSitePermissions: (): Promise<SitePermissionEntry[]> =>
+    request<SitePermissionEntry[]>(IpcChannel.listSitePermissions),
+  removeSitePermission: (site: string, kind: SitePermissionKind): Promise<SitePermissionEntry[]> =>
+    request<SitePermissionEntry[]>(IpcChannel.removeSitePermission, site, kind),
+  onPermissionUse: (listener: (kinds: SitePermissionKind[]) => void): (() => void) => {
+    const handler = (_event: IpcRendererEvent, kinds: SitePermissionKind[]): void => {
+      listener(kinds)
+    }
+    ipcRenderer.on(IpcChannel.permissionUse, handler)
+    return () => {
+      ipcRenderer.removeListener(IpcChannel.permissionUse, handler)
     }
   },
 
