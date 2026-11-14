@@ -108,11 +108,17 @@ export interface Settings {
   adBlocker: { enabled: boolean; allowedSites: string[] }
   /** Hidden tabs are put to sleep after this many minutes (0 = never). */
   tabSleepMinutes: TabSleepMinutes
+  /** A screen recording stops by itself after this many minutes. */
+  recordingLimitMinutes: RecordingLimitMinutes
 }
 
 /** Choices for tab sleeping, in minutes (0 = never). */
 export const TAB_SLEEP_MINUTES = [0, 15, 30, 60, 120] as const
 export type TabSleepMinutes = (typeof TAB_SLEEP_MINUTES)[number]
+
+/** Choices for the screen recording time limit, in minutes (no "unlimited"). */
+export const RECORDING_LIMIT_MINUTES = [1, 5, 10, 15, 30, 60] as const
+export type RecordingLimitMinutes = (typeof RECORDING_LIMIT_MINUTES)[number]
 
 /** Upper bound for the ad blocker's site exceptions. */
 export const MAX_ADBLOCK_EXCEPTIONS = 1000
@@ -143,7 +149,9 @@ export const DEFAULT_SETTINGS: Settings = {
   httpsOnly: true,
   adBlocker: { enabled: true, allowedSites: [] },
   // The owner's computer has 7.9 GB of memory; 30 minutes like Chrome's saver.
-  tabSleepMinutes: 30
+  tabSleepMinutes: 30,
+  // A forgotten recording must not fill the disk (~37 MB a minute; owner request 2026-11-14).
+  recordingLimitMinutes: 10
 }
 
 /** Search URL template of an engine ("%s" is the encoded query). */

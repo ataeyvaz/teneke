@@ -48,12 +48,19 @@ export const MAX_CAPTURE_COORDINATE = 100_000
  * names and finishes the file in Videos\Teneke. The UI can only get a video
  * of its own window, and only right after asking main (see ScreenRecorder).
  */
+/** Why a recording stopped by itself: its time limit or the size limit. */
+export type RecordingLimit = 'time' | 'size' | null
+
 export interface RecordingResult {
   ok: boolean
   /** Name of the saved file, e.g. "Teneke 2026-11-14 10.05.07.webm". */
   fileName: string | null
-  /** The size limit was reached and the recording stopped early. */
-  cutOff: boolean
+  limit: RecordingLimit
+}
+
+/** A recording started; the UI stops it at limitMs (main enforces it too). */
+export interface RecordingStarted {
+  limitMs: number
 }
 
 /** Upper bound for one piece of video sent by the UI (bytes). */

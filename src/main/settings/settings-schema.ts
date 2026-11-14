@@ -6,6 +6,7 @@ import {
   SEARCH_ENGINES,
   SECURE_DNS_PROVIDERS,
   TAB_SLEEP_MINUTES,
+  RECORDING_LIMIT_MINUTES,
   type Settings,
   type SettingKey
 } from '@shared/settings'
@@ -139,6 +140,12 @@ export const SETTING_SCHEMAS = {
     TAB_SLEEP_MINUTES.map((m) => z.literal(m)) as [
       z.ZodLiteral<Settings['tabSleepMinutes']>,
       ...z.ZodLiteral<Settings['tabSleepMinutes']>[]
+    ]
+  ),
+  recordingLimitMinutes: z.union(
+    RECORDING_LIMIT_MINUTES.map((m) => z.literal(m)) as [
+      z.ZodLiteral<Settings['recordingLimitMinutes']>,
+      ...z.ZodLiteral<Settings['recordingLimitMinutes']>[]
     ]
   )
 } satisfies { [K in SettingKey]: z.ZodType<Settings[K]> }

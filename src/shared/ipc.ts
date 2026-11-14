@@ -58,7 +58,7 @@ export const IpcChannel = {
   captureShowSaved: 'capture:show-saved',
   /**
    * UI -> main: start a recording (with system sound: boolean). Main opens the
-   * file and allows the UI one capture of its own window (returns boolean).
+   * file and allows the UI one capture of its own window (returns RecordingStarted | null).
    */
   recordStart: 'capture:record-start',
   /** UI -> main: the next piece of the WebM video (Uint8Array; returns false at the size limit). */

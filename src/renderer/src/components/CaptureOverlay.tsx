@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import type { CaptureAction, CaptureFrame, CaptureResult, CaptureTarget } from '@shared/capture'
 import type { Rect } from '@shared/ipc'
+import { RECORDING_LIMIT_MINUTES, type RecordingLimitMinutes } from '@shared/settings'
 import { normalizeSelection, selectionLabel, type Point } from '../lib/capture'
+import { run } from '../lib/ipc'
 
 interface CaptureOverlayProps {
   frame: CaptureFrame
@@ -11,6 +13,8 @@ interface CaptureOverlayProps {
   onRecord: (audio: boolean) => void
   /** A recording is already running (the record button is hidden then). */
   recording: boolean
+  /** Time limit for a recording (a setting; changed right here). */
+  limitMinutes: RecordingLimitMinutes
 }
 
 /** Smaller drags count as a click: the whole visible area is taken. */
@@ -26,7 +30,8 @@ export function CaptureOverlay({
   frame,
   onDone,
   onRecord,
-  recording
+  recording,
+  limitMinutes
 }: CaptureOverlayProps): React.JSX.Element {
   const surface = useRef<HTMLDivElement>(null)
   const [start, setStart] = useState<Point | null>(null)
@@ -191,6 +196,27 @@ export function CaptureOverlay({
                 }}
               />
               Sesli
+            </label>
+            <label
+              className="flex items-center gap-1 px-1 text-neutral-300"
+              title="Kayıt bu süre dolunca kendiliğinden durur ve kaydedilir"
+            >
+              Süre
+              <select
+                aria-label="Kayıt süresi"
+                value={limitMinutes}
+                className="rounded bg-neutral-800 px-1 py-0.5 text-neutral-100 ring-1 ring-neutral-700"
+                onChange={(event) => {
+                  const minutes = Number(event.target.value) as RecordingLimitMinutes
+                  run('setSetting', window.teneke.setSetting('recordingLimitMinutes', minutes))
+                }}
+              >
+                {RECORDING_LIMIT_MINUTES.map((minutes) => (
+                  <option key={minutes} value={minutes}>
+                    {minutes} dk
+                  </option>
+                ))}
+              </select>
             </label>
           </span>
         )}

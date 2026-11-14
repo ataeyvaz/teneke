@@ -2,6 +2,7 @@ import { join } from 'node:path'
 import { app, BaseWindow, Menu, screen, WebContentsView } from 'electron'
 import { ScreenCapture } from '../capture/ScreenCapture'
 import { ScreenRecorder } from '../capture/ScreenRecorder'
+import { recordingLimitMs } from '../capture/capture-files'
 import { resolveDualSearchTemplates } from './dual-search-config'
 import { TITLE_MOTTO } from '@shared/constants'
 import { IpcChannel, type TabList, type TabState } from '@shared/ipc'
@@ -183,6 +184,8 @@ export function createMainWindow(
     gate: sessions.selfCaptureGate,
     sourceId: () => win.getMediaSourceId(),
     videosDir: () => app.getPath('videos'),
+    limitMs: () =>
+      recordingLimitMs(settings.get().recordingLimitMinutes, app.isPackaged, process.env),
     onSaved: (path) => {
       capture.rememberSaved(path)
     }

@@ -6,7 +6,8 @@ import type {
   CaptureFrame,
   CaptureResult,
   CaptureTarget,
-  RecordingResult
+  RecordingResult,
+  RecordingStarted
 } from '@shared/capture'
 import { IpcChannel, type DownloadAction, type DownloadEntry } from '@shared/ipc'
 import type { Settings, SettingKey, WeatherPlace } from '@shared/settings'
@@ -66,7 +67,7 @@ export interface CaptureControl {
 
 /** Screen recordings of one window. Implemented by ScreenRecorder. */
 export interface RecordControl {
-  start(audio: boolean): Promise<boolean>
+  start(audio: boolean): Promise<RecordingStarted | null>
   chunk(bytes: Uint8Array): Promise<boolean>
   stop(durationMs: number): Promise<RecordingResult>
 }

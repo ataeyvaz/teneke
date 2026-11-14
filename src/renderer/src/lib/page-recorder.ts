@@ -9,7 +9,7 @@ import {
   VIDEO_BITS_PER_SECOND
 } from './recording'
 
-const FAILED: RecordingResult = { ok: false, fileName: null, cutOff: false }
+const FAILED: RecordingResult = { ok: false, fileName: null, limit: null }
 const BACKGROUND = '#171717'
 const FRAME_INTERVAL_MS = 1000 / 30
 
@@ -18,7 +18,7 @@ export interface PageRecorderOptions {
   audio: boolean
   /** The current page area (it follows resizes, layout changes, fullscreen). */
   area: () => Rect
-  /** The recording ended by itself (size limit, capture lost) and was saved. */
+  /** The recording ended by itself (time or size limit, capture lost) and was saved. */
   onEnded: (result: RecordingResult) => void
 }
 
@@ -33,18 +33,26 @@ export class PageRecorder {
   private sending: Promise<void> = Promise.resolve()
   private startedAt = 0
   private drawTimer: ReturnType<typeof setInterval> | undefined
+  private limitTimer: ReturnType<typeof setTimeout> | undefined
+  /** Drawing goes on while a stop waits for the encoder's first output. */
+  private drawing = true
+  /** The encoder has given at least one piece of video. */
+  private gotData = false
 
   private constructor(
     private readonly options: PageRecorderOptions,
     private readonly stream: MediaStream,
     private readonly video: HTMLVideoElement,
     private readonly canvas: HTMLCanvasElement,
-    private readonly recorder: MediaRecorder
+    private readonly recorder: MediaRecorder,
+    /** The time limit main gave (main refuses pieces after it, too). */
+    readonly limitMs: number
   ) {}
 
   /** Starts recording; null when it could not start (logged). */
   static async start(options: PageRecorderOptions): Promise<PageRecorder | null> {
-    if (!(await window.teneke.recordStart(options.audio))) return null
+    const started = await window.teneke.recordStart(options.audio)
+    if (!started) return null
     let stream: MediaStream | null = null
     try {
       stream = await navigator.mediaDevices.getDisplayMedia({
@@ -68,7 +76,10 @@ export class PageRecorder {
       const canvas = document.createElement('canvas')
       canvas.width = evenSize(crop.width)
       canvas.height = evenSize(crop.height)
-      const output = canvas.captureStream(30)
+      // Frames are pushed by hand (requestFrame after each drawing): a canvas
+      // stream otherwise only takes a frame when this UI repaints, and a
+      // still UI would give the encoder nothing (an empty video).
+      const output = canvas.captureStream(0)
       for (const track of stream.getAudioTracks()) output.addTrack(track)
       const mimeType = RECORDING_MIME_TYPES.find((type) => MediaRecorder.isTypeSupported(type))
       const recorder = new MediaRecorder(output, {
@@ -76,7 +87,7 @@ export class PageRecorder {
         videoBitsPerSecond: VIDEO_BITS_PER_SECOND,
         audioBitsPerSecond: 128_000
       })
-      const self = new PageRecorder(options, stream, video, canvas, recorder)
+      const self = new PageRecorder(options, stream, video, canvas, recorder, started.limitMs)
       self.begin()
       return self
     } catch (error) {
@@ -101,8 +112,10 @@ export class PageRecorder {
 
   private begin(): void {
     const context = this.canvas.getContext('2d', { alpha: false })
+    const frames = this.recorder.stream.getVideoTracks()[0] as
+      CanvasCaptureMediaStreamTrack | undefined
     const draw = (): void => {
-      if (this.stopping || !context) return
+      if (!this.drawing || !context) return
       const crop = areaInVideo(this.options.area(), windowSize(), videoSize(this.video))
       context.fillStyle = BACKGROUND
       context.fillRect(0, 0, this.canvas.width, this.canvas.height)
@@ -120,6 +133,7 @@ export class PageRecorder {
           to.height
         )
       }
+      frames?.requestFrame()
     }
     // A steady 30 frames a second, not only when the window picture changes:
     // Windows sends no new picture while nothing moves, and the video would
@@ -131,6 +145,7 @@ export class PageRecorder {
     this.recorder.ondataavailable = (event): void => {
       const piece = event.data
       if (piece.size === 0) return
+      this.gotData = true
       this.sending = this.sending.then(async () => {
         try {
           const accepted = await window.teneke.recordChunk(
@@ -151,6 +166,20 @@ export class PageRecorder {
     }
     this.startedAt = performance.now()
     this.recorder.start(CHUNK_INTERVAL_MS)
+    // The chosen length: the recording stops and is saved by itself.
+    this.limitTimer = setTimeout(() => {
+      this.endBySelf()
+    }, this.limitMs)
+  }
+
+  /** Asks the encoder for its output until the first piece comes (bounded). */
+  private async waitForFirstData(): Promise<void> {
+    for (let waited = 0; waited < FIRST_DATA_WAIT_MS; waited += FIRST_DATA_POLL_MS) {
+      if (this.gotData || this.recorder.state !== 'recording') return
+      this.recorder.requestData()
+      await delay(FIRST_DATA_POLL_MS)
+    }
+    console.warn('[ui] The video encoder gave nothing; the recording may be empty')
   }
 
   private endBySelf(): void {
@@ -160,6 +189,11 @@ export class PageRecorder {
 
   private async finish(): Promise<RecordingResult> {
     const duration = this.elapsed()
+    clearTimeout(this.limitTimer)
+    // The VP9 encoder can take over a second to start on a busy computer;
+    // a recording stopped before its first output would be empty.
+    if (!this.gotData) await this.waitForFirstData()
+    this.drawing = false
     clearInterval(this.drawTimer)
     if (this.recorder.state !== 'inactive') {
       const stopped = new Promise<void>((resolve) => {
@@ -185,6 +219,15 @@ export class PageRecorder {
       return FAILED
     }
   }
+}
+
+const FIRST_DATA_WAIT_MS = 3000
+const FIRST_DATA_POLL_MS = 200
+
+function delay(ms: number): Promise<void> {
+  return new Promise((resolve) => {
+    setTimeout(resolve, ms)
+  })
 }
 
 function windowSize(): { width: number; height: number } {

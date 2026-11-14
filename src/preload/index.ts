@@ -13,7 +13,8 @@ import type {
   CaptureFrame,
   CaptureResult,
   CaptureTarget,
-  RecordingResult
+  RecordingResult,
+  RecordingStarted
 } from '@shared/capture'
 
 /**
@@ -72,8 +73,8 @@ const api = {
    * Screen recording. recordStart lets the UI capture its own window once
    * (getDisplayMedia); the video pieces go to main, which writes the file.
    */
-  recordStart: (audio: boolean): Promise<boolean> =>
-    request<boolean>(IpcChannel.recordStart, audio),
+  recordStart: (audio: boolean): Promise<RecordingStarted | null> =>
+    request<RecordingStarted | null>(IpcChannel.recordStart, audio),
   recordChunk: (bytes: Uint8Array): Promise<boolean> =>
     request<boolean>(IpcChannel.recordChunk, bytes),
   recordStop: (durationMs: number): Promise<RecordingResult> =>

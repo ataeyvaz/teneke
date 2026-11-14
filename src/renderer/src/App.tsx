@@ -310,6 +310,7 @@ export function App(): React.JSX.Element {
       {recording && (
         <RecordingIndicator
           elapsed={() => recording.recorder.elapsed()}
+          limitMs={recording.recorder.limitMs}
           withSound={recording.withSound}
           stopping={recording.stopping}
           onStop={stopRecording}
@@ -392,6 +393,7 @@ export function App(): React.JSX.Element {
       frame={captureFrame}
       recording={recording !== null}
       onRecord={startRecording}
+      limitMinutes={settings?.recordingLimitMinutes ?? DEFAULT_SETTINGS.recordingLimitMinutes}
       onDone={(result, action) => {
         setCaptureFrame(null)
         if (result === null || action === null) {

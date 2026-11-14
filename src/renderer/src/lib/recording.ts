@@ -59,8 +59,13 @@ export function formatElapsed(ms: number): string {
 /** What the toolbar tells the user after a recording. */
 export function recordingNotice(result: RecordingResult): string {
   if (!result.ok || result.fileName === null) return 'Video kaydedilemedi'
-  const cut = result.cutOff ? ' (boyut sınırına ulaşıldı, kayıt durdu)' : ''
-  return `Kaydedildi: Videolar\\Teneke\\${result.fileName}${cut}`
+  const why =
+    result.limit === 'time'
+      ? ' (süre doldu, kayıt durdu)'
+      : result.limit === 'size'
+        ? ' (boyut sınırına ulaşıldı, kayıt durdu)'
+        : ''
+  return `Kaydedildi: Videolar\\Teneke\\${result.fileName}${why}`
 }
 
 /** WebM formats to try, best first (VP9 is smaller; VP8 is the fallback). */

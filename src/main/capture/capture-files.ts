@@ -21,3 +21,20 @@ export const CAPTURE_FOLDER_NAME = 'Teneke'
  * need hundreds of MB of memory.
  */
 export const MAX_FULL_PAGE_HEIGHT_PX = 16_384
+
+/** e2e tests only (ignored when packaged): a recording limit in milliseconds. */
+export const RECORDING_LIMIT_TEST_ENV = 'TENEKE_E2E_RECORDING_LIMIT_MS'
+
+/** The recording time limit: the setting, or the e2e override in development builds. */
+export function recordingLimitMs(
+  minutes: number,
+  isPackaged: boolean,
+  env: Readonly<Record<string, string | undefined>>
+): number {
+  const raw = env[RECORDING_LIMIT_TEST_ENV]
+  if (!isPackaged && raw !== undefined) {
+    const ms = Number(raw)
+    if (Number.isFinite(ms) && ms > 0) return ms
+  }
+  return minutes * 60_000
+}

@@ -4,6 +4,8 @@ import { formatElapsed } from '../lib/recording'
 interface RecordingIndicatorProps {
   /** Milliseconds recorded so far. */
   elapsed: () => number
+  /** The recording stops by itself after this long. */
+  limitMs: number
   withSound: boolean
   stopping: boolean
   onStop: () => void
@@ -12,6 +14,7 @@ interface RecordingIndicatorProps {
 /** Toolbar while recording: red dot, time, "Durdur". */
 export function RecordingIndicator({
   elapsed,
+  limitMs,
   withSound,
   stopping,
   onStop
@@ -34,8 +37,9 @@ export function RecordingIndicator({
     >
       <span aria-hidden className="recording-dot h-2.5 w-2.5 rounded-full bg-red-500" />
       <span className="tabular-nums" data-testid="recording-time">
-        {formatElapsed(elapsed())}
+        {formatElapsed(Math.min(elapsed(), limitMs))}
       </span>
+      <span className="text-neutral-400 tabular-nums">/ {formatElapsed(limitMs)}</span>
       {withSound && <span className="text-xs text-red-200">sesli</span>}
       <button
         type="button"

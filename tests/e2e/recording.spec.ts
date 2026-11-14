@@ -151,3 +151,41 @@ test('neither the UI nor a website can capture the screen on its own', async () 
   await ui.getByRole('button', { name: 'Durdur' }).click()
   await expect(ui.getByRole('status', { name: 'Video kaydediliyor' })).toBeHidden()
 })
+
+test('the chosen length is shown and remembered', async () => {
+  await openPage('/second', 'Second Page')
+  await ui.getByRole('button', { name: 'Ekran görüntüsü' }).click()
+  await expect(ui.getByRole('combobox', { name: 'Kayıt süresi' })).toHaveValue('10')
+  await ui.getByRole('combobox', { name: 'Kayıt süresi' }).selectOption('5')
+  await ui.getByRole('button', { name: 'Video kaydet' }).click()
+  await expect(ui.getByRole('status', { name: 'Video kaydediliyor' })).toContainText('/ 5:00')
+  await ui.getByRole('button', { name: 'Durdur' }).click()
+  await expect(ui.getByRole('status', { name: 'Video kaydediliyor' })).toBeHidden()
+  await ui.getByRole('button', { name: 'Ekran görüntüsü' }).click()
+  await expect(ui.getByRole('combobox', { name: 'Kayıt süresi' })).toHaveValue('5')
+})
+
+test('the recording stops by itself when its time is up', async () => {
+  // A 2.5 second limit instead of minutes (development builds only).
+  await app.close()
+  app = await launchApp({ env: { TENEKE_E2E_RECORDING_LIMIT_MS: '2500' } })
+  ui = await uiPage(app)
+  await app.evaluate(({ app: electronApp }, dir) => {
+    electronApp.setPath('videos', dir)
+  }, videos)
+
+  await openPage('/second', 'Second Page')
+  await startRecording()
+  // Nobody presses "Durdur".
+  await expect(ui.getByRole('status', { name: 'Video kaydediliyor' })).toBeHidden({
+    timeout: 10_000
+  })
+  await expect(ui.getByRole('status', { name: 'Ekran görüntüsü sonucu' })).toContainText(
+    'süre doldu'
+  )
+  const files = savedVideos()
+  expect(files).toHaveLength(1)
+  const info = webmInfo(readFileSync(join(savedDir(), files[0] ?? '')))
+  expect(info.durationMs).toBeGreaterThan(1500)
+  expect(info.durationMs).toBeLessThanOrEqual(2500)
+})

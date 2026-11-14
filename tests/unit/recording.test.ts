@@ -9,6 +9,9 @@ import {
   DisplayCaptureGate
 } from '../../src/main/permissions/display-capture-gate'
 import { recordChunkArgs, recordStopArgs } from '../../src/main/ipc/schemas'
+import { recordingLimitMs, RECORDING_LIMIT_TEST_ENV } from '../../src/main/capture/capture-files'
+import { parseSetting } from '../../src/main/settings/settings-schema'
+import { DEFAULT_SETTINGS, RECORDING_LIMIT_MINUTES } from '../../src/shared/settings'
 import { MAX_RECORDING_CHUNK_BYTES, MAX_RECORDING_DURATION_MS } from '../../src/shared/capture'
 import {
   areaInVideo,
@@ -122,6 +125,7 @@ describe('ScreenRecorder', () => {
   let ui: RecorderUi & { throttling: boolean[]; destroyed: boolean }
   let saved: string[]
   let clock: number
+  let limitMs: number
 
   const recorder = (maxBytes?: number): ScreenRecorder =>
     new ScreenRecorder({
@@ -130,6 +134,7 @@ describe('ScreenRecorder', () => {
       sourceId: () => 'window:42:0',
       videosDir: () => videos,
       onSaved: (path) => saved.push(path),
+      limitMs: () => limitMs,
       now: () => new Date(clock),
       ...(maxBytes === undefined ? {} : { maxBytes })
     })
@@ -146,6 +151,7 @@ describe('ScreenRecorder', () => {
     videos = mkdtempSync(join(tmpdir(), 'teneke-rec-test-'))
     gate = new DisplayCaptureGate()
     saved = []
+    limitMs = 60_000
     clock = new Date(2026, 10, 14, 10, 5, 7).getTime()
     ui = {
       id: 5,
@@ -166,7 +172,7 @@ describe('ScreenRecorder', () => {
 
   it('opens the gate for its own UI and window, and writes a file with a duration', async () => {
     const rec = recorder()
-    expect(await rec.start(true)).toBe(true)
+    expect(await rec.start(true)).toEqual({ limitMs: 60_000 })
     expect(rec.isRecording).toBe(true)
     expect(ui.throttling).toEqual([false])
     expect(gate.take(5)).toEqual({ sourceId: 'window:42:0', audio: true })
@@ -177,7 +183,7 @@ describe('ScreenRecorder', () => {
     expect(await rec.chunk(Buffer.from([1, 2, 3]))).toBe(true)
     clock += 3000
     const result = await rec.stop(2400)
-    expect(result).toEqual({ ok: true, fileName: 'Teneke 2026-11-14 10.05.07.webm', cutOff: false })
+    expect(result).toEqual({ ok: true, fileName: 'Teneke 2026-11-14 10.05.07.webm', limit: null })
     expect(ui.throttling).toEqual([false, true])
     expect(rec.isRecording).toBe(false)
 
@@ -193,19 +199,19 @@ describe('ScreenRecorder', () => {
     await rec.start(false)
     await rec.chunk(CHROME_START)
     clock += 1000
-    await rec.stop(60_000)
+    await rec.stop(50_000)
     const bytes = readFileSync(join(videos, 'Teneke', files()[0] ?? ''))
     expect(readDuration(bytes, INFO_END + 3)).toBe(1000)
   })
 
   it('refuses a second recording while one runs, and never overwrites a file', async () => {
     const first = recorder()
-    expect(await first.start(false)).toBe(true)
-    expect(await first.start(false)).toBe(false)
+    expect(await first.start(false)).not.toBeNull()
+    expect(await first.start(false)).toBeNull()
     await first.chunk(CHROME_START)
     await first.stop(10)
     const second = recorder()
-    expect(await second.start(false)).toBe(true)
+    expect(await second.start(false)).not.toBeNull()
     await second.chunk(CHROME_START)
     const result = await second.stop(10)
     expect(result.fileName).toBe('Teneke 2026-11-14 10.05.07 (1).webm')
@@ -218,7 +224,7 @@ describe('ScreenRecorder', () => {
   it('leaves no file when nothing was recorded, and closes the unused gate', async () => {
     const rec = recorder()
     await rec.start(false)
-    expect(await rec.stop(0)).toEqual({ ok: false, fileName: null, cutOff: false })
+    expect(await rec.stop(0)).toEqual({ ok: false, fileName: null, limit: null })
     expect(files()).toEqual([])
     expect(gate.isOpen(5)).toBe(false)
     expect(saved).toEqual([])
@@ -232,12 +238,50 @@ describe('ScreenRecorder', () => {
     expect(await rec.chunk(new Uint8Array(1))).toBe(false)
     const result = await rec.stop(100)
     expect(result.ok).toBe(true)
-    expect(result.cutOff).toBe(true)
+    expect(result.limit).toBe('size')
+  })
+
+  it('stops at the time limit even if the UI keeps sending', async () => {
+    limitMs = 10_000
+    const rec = recorder()
+    await rec.start(false)
+    expect(await rec.chunk(CHROME_START)).toBe(true)
+    // Late pieces right after the limit are still taken (the UI's last ones)...
+    clock += 12_000
+    expect(await rec.chunk(new Uint8Array(4))).toBe(true)
+    // ...but not long after it.
+    clock += 4_000
+    expect(await rec.chunk(new Uint8Array(4))).toBe(false)
+    const result = await rec.stop(16_000)
+    expect(result.limit).toBe('time')
+    // The video says it is as long as the limit.
+    const bytes = readFileSync(join(videos, 'Teneke', files()[0] ?? ''))
+    expect(readDuration(bytes, INFO_END + 3)).toBe(10_000)
+  })
+
+  it('says "time limit" when the UI stopped it at the limit', async () => {
+    limitMs = 5_000
+    const rec = recorder()
+    await rec.start(false)
+    await rec.chunk(CHROME_START)
+    clock += 5_100
+    expect((await rec.stop(5_000)).limit).toBe('time')
+  })
+
+  it('reads the limit when a recording starts', async () => {
+    limitMs = 60_000
+    const rec = recorder()
+    expect(await rec.start(false)).toEqual({ limitMs: 60_000 })
+    limitMs = 1_000
+    await rec.chunk(CHROME_START)
+    clock += 30_000
+    expect(await rec.chunk(new Uint8Array(1))).toBe(true)
+    await rec.stop(30_000)
   })
 
   it('ignores pieces without a recording', async () => {
     expect(await recorder().chunk(CHROME_START)).toBe(false)
-    expect(await recorder().stop(5)).toEqual({ ok: false, fileName: null, cutOff: false })
+    expect(await recorder().stop(5)).toEqual({ ok: false, fileName: null, limit: null })
   })
 
   it('keeps what was recorded when the UI goes away mid-recording', async () => {
@@ -280,6 +324,25 @@ describe('recording IPC arguments', () => {
       expect(recordStopArgs.safeParse(args).success).toBe(false)
     }
   )
+})
+
+describe('recording time limit', () => {
+  it('comes from the setting; the e2e override only in development builds', () => {
+    expect(recordingLimitMs(10, true, {})).toBe(600_000)
+    expect(recordingLimitMs(10, false, { [RECORDING_LIMIT_TEST_ENV]: '2500' })).toBe(2500)
+    expect(recordingLimitMs(10, true, { [RECORDING_LIMIT_TEST_ENV]: '2500' })).toBe(600_000)
+    expect(recordingLimitMs(1, false, { [RECORDING_LIMIT_TEST_ENV]: 'x' })).toBe(60_000)
+  })
+
+  it('accepts only the offered lengths as a setting', () => {
+    for (const minutes of RECORDING_LIMIT_MINUTES) {
+      expect(parseSetting('recordingLimitMinutes', minutes).ok).toBe(true)
+    }
+    for (const bad of [0, 2, 61, -1, 1.5, '10', null, 1e9]) {
+      expect(parseSetting('recordingLimitMinutes', bad).ok).toBe(false)
+    }
+    expect(DEFAULT_SETTINGS.recordingLimitMinutes).toBe(10)
+  })
 })
 
 describe('recording helpers (UI)', () => {
@@ -332,12 +395,11 @@ describe('recording helpers (UI)', () => {
   })
 
   it('tells where the video went', () => {
-    expect(recordingNotice({ ok: true, fileName: 'Teneke 1.webm', cutOff: false })).toBe(
+    expect(recordingNotice({ ok: true, fileName: 'Teneke 1.webm', limit: null })).toBe(
       'Kaydedildi: Videolar\\Teneke\\Teneke 1.webm'
     )
-    expect(recordingNotice({ ok: true, fileName: 'a.webm', cutOff: true })).toContain('sınır')
-    expect(recordingNotice({ ok: false, fileName: null, cutOff: false })).toBe(
-      'Video kaydedilemedi'
-    )
+    expect(recordingNotice({ ok: true, fileName: 'a.webm', limit: 'size' })).toContain('boyut')
+    expect(recordingNotice({ ok: true, fileName: 'a.webm', limit: 'time' })).toContain('süre doldu')
+    expect(recordingNotice({ ok: false, fileName: null, limit: null })).toBe('Video kaydedilemedi')
   })
 })

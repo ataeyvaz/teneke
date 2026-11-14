@@ -1,7 +1,12 @@
 import { existsSync } from 'node:fs'
 import { mkdir, open, unlink, type FileHandle } from 'node:fs/promises'
 import { join } from 'node:path'
-import { MAX_RECORDING_BYTES, type RecordingResult } from '@shared/capture'
+import {
+  MAX_RECORDING_BYTES,
+  type RecordingLimit,
+  type RecordingResult,
+  type RecordingStarted
+} from '@shared/capture'
 import { uniquePath } from '../downloads/download-location'
 import type { DisplayCaptureGate } from '../permissions/display-capture-gate'
 import { CAPTURE_FOLDER_NAME, captureFileName } from './capture-files'
@@ -24,6 +29,8 @@ export interface ScreenRecorderOptions {
   videosDir: () => string
   /** A recording was saved (for "Klasörde göster"). */
   onSaved: (path: string) => void
+  /** The time limit chosen in the settings (read when a recording starts). */
+  limitMs: () => number
   now?: () => Date
   maxBytes?: number
 }
@@ -39,11 +46,20 @@ interface Recording {
   head: Uint8Array
   /** Pieces are written strictly in order. */
   writes: Promise<void>
-  cutOff: boolean
+  limitMs: number
+  /** Why main stopped taking pieces, if it did. */
+  limit: RecordingLimit
   failed: boolean
 }
 
-const FAILED: RecordingResult = { ok: false, fileName: null, cutOff: false }
+const FAILED: RecordingResult = { ok: false, fileName: null, limit: null }
+
+/**
+ * Pieces still arriving this long after the time limit are accepted (the UI
+ * stops on its own timer; its last pieces come a moment later). After that
+ * main refuses them, even if the UI never stops.
+ */
+const LIMIT_GRACE_MS = 5000
 
 /** The file's start is held back at most this long while waiting for its Info. */
 const MAX_HEAD_BYTES = 256 * 1024
@@ -70,12 +86,15 @@ export class ScreenRecorder {
     return this.recording !== null
   }
 
-  /** Opens the file and lets the UI capture its window once. False if busy / failed. */
-  async start(audio: boolean): Promise<boolean> {
+  /**
+   * Opens the file and lets the UI capture its window once. Null if busy or
+   * failed; otherwise the time limit the UI must stop at.
+   */
+  async start(audio: boolean): Promise<RecordingStarted | null> {
     // Two quick clicks: the second waits for nothing and is refused.
-    if (this.recording || this.starting) return false
+    if (this.recording || this.starting) return null
     const { ui, gate } = this.options
-    if (ui.isDestroyed()) return false
+    if (ui.isDestroyed()) return null
     const dir = join(this.options.videosDir(), CAPTURE_FOLDER_NAME)
     let file: FileHandle
     let path: string
@@ -87,7 +106,7 @@ export class ScreenRecorder {
       file = await open(path, 'wx')
     } catch (error) {
       console.error('[record] Could not create the video file:', error)
-      return false
+      return null
     } finally {
       this.starting = false
     }
@@ -99,23 +118,29 @@ export class ScreenRecorder {
       header: undefined,
       head: new Uint8Array(0),
       writes: Promise.resolve(),
-      cutOff: false,
+      limitMs: this.options.limitMs(),
+      limit: null,
       failed: false
     }
     gate.open(ui.id, { sourceId: this.options.sourceId(), audio })
     ui.setBackgroundThrottling(false)
     console.info('[record] Recording started:', path, audio ? '(with sound)' : '')
-    return true
+    return { limitMs: this.recording.limitMs }
   }
 
   /** Appends the next piece. False when there is no recording or the limit is reached. */
   async chunk(bytes: Uint8Array): Promise<boolean> {
     const rec = this.recording
-    if (!rec || rec.failed || rec.cutOff) return false
+    if (!rec || rec.failed || rec.limit) return false
     // The UI capture started: an unused grant must not linger.
     this.options.gate.close(this.options.ui.id)
+    if (this.elapsed(rec) > rec.limitMs + LIMIT_GRACE_MS) {
+      rec.limit = 'time'
+      console.warn('[record] Time limit passed; recording stops')
+      return false
+    }
     if (rec.bytes + bytes.byteLength > this.maxBytes) {
-      rec.cutOff = true
+      rec.limit = 'size'
       console.warn('[record] Size limit reached; recording stops')
       return false
     }
@@ -168,6 +193,7 @@ export class ScreenRecorder {
     const { ui, gate } = this.options
     gate.close(ui.id)
     if (!ui.isDestroyed()) ui.setBackgroundThrottling(true)
+    const limit = rec.limit ?? (this.elapsed(rec) >= rec.limitMs ? 'time' : null)
     // A very short recording: its start may still be held back.
     if (rec.head.byteLength > 0) {
       this.write(rec, rec.head)
@@ -176,8 +202,8 @@ export class ScreenRecorder {
     await rec.writes
     try {
       if (rec.header && !rec.failed) {
-        const elapsed = Math.max(0, this.now().getTime() - rec.startedAt)
-        const duration = encodeDuration(Math.min(durationMs, elapsed), rec.header.timecodeScaleNs)
+        const shown = Math.min(durationMs, this.elapsed(rec), rec.limitMs)
+        const duration = encodeDuration(shown, rec.header.timecodeScaleNs)
         await rec.file.write(duration, 0, duration.byteLength, rec.header.durationOffset)
       }
     } catch (error) {
@@ -201,7 +227,7 @@ export class ScreenRecorder {
     return {
       ok: !rec.failed,
       fileName: rec.path.slice(dir.length + 1),
-      cutOff: rec.cutOff
+      limit
     }
   }
 
@@ -209,8 +235,11 @@ export class ScreenRecorder {
   abandon(): void {
     const rec = this.recording
     if (!rec) return
-    const elapsed = Math.max(0, this.now().getTime() - rec.startedAt)
-    void this.stop(elapsed)
+    void this.stop(this.elapsed(rec))
+  }
+
+  private elapsed(rec: Recording): number {
+    return Math.max(0, this.now().getTime() - rec.startedAt)
   }
 }
 
