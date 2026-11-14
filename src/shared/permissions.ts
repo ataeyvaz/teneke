@@ -1,7 +1,9 @@
 /**
- * Site permissions the user can be asked about (owner decision 2026-11-14).
- * Everything else a website may request (USB, Bluetooth, serial, HID, MIDI,
- * screen sharing...) stays silently denied.
+ * What is decided per site. The first four are asked about in the question
+ * bar (owner decision 2026-11-14); everything else a website may request
+ * (USB, Bluetooth, serial, HID, MIDI, screen sharing...) stays silently
+ * denied. "popups" is never asked about: pop-ups without a click are blocked
+ * and the user may allow them for a site (toolbar mark, site menu).
  *
  * Location is deliberately missing: measured on 2026-11-14, Electron 45 has
  * no working location source without a Google API key (a secret, plus nearby
@@ -12,7 +14,8 @@ export const SITE_PERMISSION_KINDS = [
   'camera',
   'microphone',
   'notifications',
-  'clipboard-read'
+  'clipboard-read',
+  'popups'
 ] as const
 
 export type SitePermissionKind = (typeof SITE_PERMISSION_KINDS)[number]
@@ -25,7 +28,16 @@ export const SITE_PERMISSION_NAMES: Readonly<Record<SitePermissionKind, string>>
   camera: 'Kamera',
   microphone: 'Mikrofon',
   notifications: 'Bildirimler',
-  'clipboard-read': 'Pano okuma'
+  'clipboard-read': 'Pano okuma',
+  popups: 'Açılır pencereler'
+}
+
+/** What the toolbar shows about the active tab's page (main -> UI). */
+export interface SiteStatus {
+  /** Camera / microphone the page was let use since it loaded. */
+  mediaUse: SitePermissionKind[]
+  /** Pop-ups the page tried to open without a click since it loaded. */
+  blockedPopups: number
 }
 
 /** One remembered answer, for the settings list. */

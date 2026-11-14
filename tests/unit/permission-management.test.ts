@@ -10,7 +10,7 @@ import {
   type SitePermissionSettings
 } from '../../src/main/permissions/PermissionPrompts'
 import type { StoredSitePermission } from '../../src/main/permissions/PermissionStore'
-import { SitePermissions } from '../../src/main/permissions/SitePermissions'
+import { MAX_IGNORED_PROMPTS, SitePermissions } from '../../src/main/permissions/SitePermissions'
 import {
   mediaNames,
   siteMenuTemplate,
@@ -164,17 +164,26 @@ describe('siteMenuTemplate', () => {
     camera: null,
     microphone: null,
     notifications: null,
-    'clipboard-read': null
+    'clipboard-read': null,
+    popups: null
   }
+  const NO_POPUPS = { blocked: 0, lastHost: null }
   const actions = () => ({
     decide: vi.fn<SiteMenuActions['decide']>(),
-    reload: vi.fn<SiteMenuActions['reload']>()
+    reload: vi.fn<SiteMenuActions['reload']>(),
+    openBlockedPopup: vi.fn<SiteMenuActions['openBlockedPopup']>()
   })
   const find = (items: SiteMenuItem[], start: string): SiteMenuItem | undefined =>
     items.find((item) => item.label?.startsWith(start))
 
   it('names the site and shows the state of all four permissions', () => {
-    const items = siteMenuTemplate('example.com', { ...none, camera: 'allow' }, [], actions())
+    const items = siteMenuTemplate(
+      'example.com',
+      { ...none, camera: 'allow' },
+      [],
+      NO_POPUPS,
+      actions()
+    )
     expect(items[0]).toEqual({ label: 'example.com için izinler', enabled: false })
     expect(find(items, 'Kamera')?.label).toBe('Kamera: izinli')
     expect(find(items, 'Mikrofon')?.label).toBe('Mikrofon: sorulur')
@@ -184,7 +193,7 @@ describe('siteMenuTemplate', () => {
 
   it('marks the current choice and stores another one when clicked', () => {
     const act = actions()
-    const items = siteMenuTemplate('example.com', { ...none, camera: 'deny' }, [], act)
+    const items = siteMenuTemplate('example.com', { ...none, camera: 'deny' }, [], NO_POPUPS, act)
     const choices = find(items, 'Kamera')?.submenu ?? []
     expect(choices.map((choice) => choice.checked)).toEqual([false, false, true])
 
@@ -198,13 +207,56 @@ describe('siteMenuTemplate', () => {
 
   it('says what the page may be using, and offers a reload', () => {
     const act = actions()
-    const items = siteMenuTemplate('example.com', none, ['camera', 'microphone'], act)
+    const items = siteMenuTemplate('example.com', none, ['camera', 'microphone'], NO_POPUPS, act)
     expect(items[1]).toEqual({
       label: 'Bu sayfa şu an kamerayı ve mikrofonu kullanabilir',
       enabled: false
     })
     items.at(-1)?.click?.()
     expect(act.reload).toHaveBeenCalledTimes(1)
+  })
+
+  it('pop-ups: blocked unless allowed; nothing to ask, so only two choices', () => {
+    const act = actions()
+    const items = siteMenuTemplate('example.com', none, [], NO_POPUPS, act)
+    const popups = find(items, 'Açılır pencereler')
+    expect(popups?.label).toBe('Açılır pencereler: tıklamadan açılanlar engellenir')
+    expect(popups?.submenu?.map((choice) => choice.checked)).toEqual([true, false])
+    popups?.submenu?.[1]?.click?.()
+    expect(act.decide).toHaveBeenCalledWith('popups', 'allow')
+
+    const allowed = siteMenuTemplate(
+      'example.com',
+      { ...none, popups: 'allow' },
+      [],
+      NO_POPUPS,
+      act
+    )
+    expect(find(allowed, 'Açılır pencereler')?.label).toBe('Açılır pencereler: izinli')
+    find(allowed, 'Açılır pencereler')?.submenu?.[0]?.click?.()
+    expect(act.decide).toHaveBeenLastCalledWith('popups', null)
+    // Nothing about blocked pop-ups while none was blocked.
+    expect(find(items, 'Bu sayfa')).toBeUndefined()
+    expect(find(items, 'Engellenen')).toBeUndefined()
+  })
+
+  it('offers to open the last blocked pop-up, naming where it goes', () => {
+    const act = actions()
+    const items = siteMenuTemplate(
+      'example.com',
+      none,
+      [],
+      { blocked: 3, lastHost: 'ads.example' },
+      act
+    )
+    expect(find(items, 'Bu sayfa 3 açılır pencere')?.enabled).toBe(false)
+    find(items, 'Engellenen pencereyi aç: ads.example')?.click?.()
+    expect(act.openBlockedPopup).toHaveBeenCalledTimes(1)
+
+    // Already opened (or its address is not a website): only the count is left.
+    const spent = siteMenuTemplate('example.com', none, [], { blocked: 3, lastHost: null }, act)
+    expect(find(spent, 'Bu sayfa 3 açılır pencere')).toBeDefined()
+    expect(find(spent, 'Engellenen')).toBeUndefined()
   })
 
   it('mediaNames', () => {
@@ -257,5 +309,51 @@ describe('toolbar button and settings list helpers', () => {
       ['a.example', 2],
       ['b.example', 1]
     ])
+  })
+})
+
+describe('a site whose question keeps being ignored', () => {
+  const ignoreOnce = (site: SitePermissions, tabId: number, kind: SitePermissionKind): void => {
+    site.request(tabId, SITE, [kind], vi.fn())
+    site.cancelTab(tabId) // the user walked away without answering
+  }
+
+  it('stops asking after several ignored questions, without storing anything', () => {
+    const { site, prompts } = setup()
+    for (let i = 0; i < MAX_IGNORED_PROMPTS; i++) ignoreOnce(site, 10, 'notifications')
+    const done = vi.fn()
+    site.request(10, SITE, ['notifications'], done)
+    expect(done).toHaveBeenCalledWith(false)
+    expect(prompts.open()).toEqual([])
+    expect(prompts.entries()).toEqual([])
+  })
+
+  it('is counted per site and per permission', () => {
+    const { site, prompts } = setup()
+    for (let i = 0; i < MAX_IGNORED_PROMPTS; i++) ignoreOnce(site, 10, 'notifications')
+    site.request(10, SITE, ['camera'], vi.fn())
+    expect(prompts.open()).toHaveLength(1)
+    site.request(11, 'https://other.example', ['notifications'], vi.fn())
+    expect(prompts.open()).toHaveLength(2)
+  })
+
+  it('an answer shows the user does react: the count starts over', () => {
+    const { site, prompts } = setup()
+    for (let i = 0; i < MAX_IGNORED_PROMPTS - 1; i++) ignoreOnce(site, 10, 'camera')
+    site.request(10, SITE, ['camera'], vi.fn())
+    prompts.answer(prompts.open()[0]?.id ?? 0, 'allow-once')
+    site.forgetTab(10) // "this time" is over
+    for (let i = 0; i < MAX_IGNORED_PROMPTS - 1; i++) ignoreOnce(site, 11, 'camera')
+    site.request(11, SITE, ['camera'], vi.fn())
+    expect(prompts.open()).toHaveLength(1)
+  })
+
+  it('the user can still decide in the site menu', () => {
+    const { site, prompts } = setup()
+    for (let i = 0; i < MAX_IGNORED_PROMPTS; i++) ignoreOnce(site, 10, 'camera')
+    prompts.decide(SITE, 'camera', 'allow')
+    const done = vi.fn()
+    site.request(10, SITE, ['camera'], done)
+    expect(done).toHaveBeenCalledWith(true)
   })
 })

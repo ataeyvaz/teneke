@@ -65,6 +65,9 @@ interface Tab {
   lastShownAt: number
   /** The user typed into the page since it loaded (never put it to sleep). */
   typedInto: boolean
+  /** Pop-ups this page tried to open without a click (count, and the last address). */
+  blockedPopups: number
+  lastBlockedPopup: string | null
   /**
    * Opened by a page (target=_blank, window.open). Such a tab never shows the
    * start page: its blank document may be filled in by the opener.
@@ -136,6 +139,10 @@ export interface TabManagerOptions {
   sleepAfterMs?: () => number
   /** The page in this tab (webContents id) was let use the camera or microphone. */
   holdsMedia?: (contentsId: number) => boolean
+  /** The user allowed this site (origin) to open pop-ups without a click. */
+  popupsAllowed?: (site: string) => boolean
+  /** Something the toolbar shows about a page changed (blocked pop-ups). */
+  onSiteStatusChange?: () => void
   /** Page translation (address bar button); null = not offered. */
   pageTranslation?: PageTranslation | null
   /** Language pages are translated into (also for Google Translate). */
@@ -180,6 +187,8 @@ export class TabManager implements NavigationTarget, CaptureSource {
       siteAdBlock: () => null,
       sleepAfterMs: () => 0,
       holdsMedia: () => false,
+      popupsAllowed: () => false,
+      onSiteStatusChange: noop,
       pageTranslation: null,
       translationTarget: () => 'tr',
       newTabUrl: options.homepage,
@@ -210,9 +219,20 @@ export class TabManager implements NavigationTarget, CaptureSource {
     disposition: Electron.HandlerDetails['disposition']
   ): Electron.WindowOpenHandlerResponse {
     if (this.closingAll || this.window.isDestroyed()) return { action: 'deny' }
-    if (!opener.popupGate.tryOpen(Date.now())) {
-      console.warn('[tabs] Blocked pop-up without a user click:', url)
-      return { action: 'deny' }
+    const now = Date.now()
+    if (!opener.popupGate.tryOpen(now)) {
+      // No click: only for a site the user allowed pop-ups for (the page in
+      // the address bar decides, like every site permission), and not endlessly.
+      const site = siteOf(opener.view.webContents.getURL())
+      const allowed =
+        site !== '' && this.options.popupsAllowed(site) && opener.popupGate.tryOpenAllowed(now)
+      if (!allowed) {
+        console.warn('[tabs] Blocked pop-up without a user click:', url)
+        opener.blockedPopups++
+        opener.lastBlockedPopup = url
+        this.options.onSiteStatusChange()
+        return { action: 'deny' }
+      }
     }
     return {
       action: 'allow',
@@ -255,6 +275,8 @@ export class TabManager implements NavigationTarget, CaptureSource {
       shown: false,
       lastShownAt: Date.now(),
       typedInto: false,
+      blockedPopups: 0,
+      lastBlockedPopup: null,
       fromPage: false,
       onStartPage: url === START_PAGE_URL
     }
@@ -346,6 +368,11 @@ export class TabManager implements NavigationTarget, CaptureSource {
     view.webContents.on('did-navigate', (_event, url) => {
       tab.lastUrl = url
       tab.typedInto = false
+      if (tab.blockedPopups > 0) {
+        tab.blockedPopups = 0
+        tab.lastBlockedPopup = null
+        this.options.onSiteStatusChange()
+      }
       if (tab.phase === 'started') tab.phase = 'responded'
       // The start page stays until the new site's page commits, then the
       // site's view shows (and back to the blank page shows it again).
@@ -818,13 +845,38 @@ export class TabManager implements NavigationTarget, CaptureSource {
    * read from the page itself. Null when the tab shows no website (start
    * page, error page, asleep).
    */
-  activePage(): { contentsId: number; site: string } | null {
+  activePage(): {
+    contentsId: number
+    site: string
+    blockedPopups: number
+    /** Address of the last blocked pop-up (already checked by the navigation guard). */
+    lastBlockedPopup: string | null
+  } | null {
     const tab = this.activeTab()
     if (!tab || !isAlive(tab) || tab.asleep !== null || tab.error !== null || tab.onStartPage) {
       return null
     }
     const site = siteOf(tab.view.webContents.getURL())
-    return site === '' ? null : { contentsId: tab.view.webContents.id, site }
+    if (site === '') return null
+    return {
+      contentsId: tab.view.webContents.id,
+      site,
+      blockedPopups: tab.blockedPopups,
+      lastBlockedPopup: tab.lastBlockedPopup
+    }
+  }
+
+  /**
+   * Site menu "open the blocked pop-up": the last one the active tab's page
+   * tried to open, as a normal tab next to it (no window.opener link).
+   */
+  openBlockedPopup(): boolean {
+    const tab = this.activeTab()
+    const url = tab?.lastBlockedPopup
+    if (!tab || url === null || url === undefined) return false
+    tab.lastBlockedPopup = null
+    this.openTab(url, { background: false, openerId: tab.id })
+    return true
   }
 
   /** While a screenshot selection is on, the pages hide behind its picture. */

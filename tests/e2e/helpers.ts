@@ -64,6 +64,11 @@ const PAGES: Record<string, { title: string; body: string }> = {
     title: 'Popup Auto',
     body: `<script>for (let i = 0; i < 5; i++) window.open('/second?n=' + i)</script>`
   },
+  // Opens one pop-up by itself, a moment after loading (blocked pop-up mark).
+  '/popup-once': {
+    title: 'Popup Once',
+    body: `<p>popup once</p><script>setTimeout(() => { window.open('/child') }, 300)</script>`
+  },
   // Pop-ups opened by the user: links with target=_blank and window.open().
   '/opener': {
     title: 'Opener',

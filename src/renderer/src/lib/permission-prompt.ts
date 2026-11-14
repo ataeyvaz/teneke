@@ -4,7 +4,9 @@ const WANTS: Record<SitePermissionKind, string> = {
   camera: 'kameranı kullanmak',
   microphone: 'mikrofonunu kullanmak',
   notifications: 'sana bildirim göndermek',
-  'clipboard-read': 'panoya kopyaladıklarını okumak'
+  'clipboard-read': 'panoya kopyaladıklarını okumak',
+  // Never asked about in the bar (blocked pop-ups show a toolbar mark instead).
+  popups: 'açılır pencere açmak'
 }
 
 /**
@@ -82,4 +84,9 @@ export function groupBySite(entries: readonly SitePermissionEntry[]): SitePermis
     groups.set(entry.site, group)
   }
   return [...groups.values()]
+}
+
+/** Tooltip of the toolbar's "pop-up blocked" mark. */
+export function blockedPopupsTitle(count: number): string {
+  return `Bu sayfa tıklamadan ${String(count)} açılır pencere açmak istedi; engellendi. Açmak ya da bu siteye izin vermek için tıkla`
 }

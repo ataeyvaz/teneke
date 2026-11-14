@@ -28,6 +28,13 @@ interface Pending extends PermissionPrompt {
 export const MAX_OPEN_PROMPTS = 20
 
 /**
+ * A site whose question the user left unanswered this many times (walked
+ * away, closed the tab) stops asking until the browser restarts. The user
+ * can still decide in the site menu. Chrome quiets sites the same way.
+ */
+export const MAX_IGNORED_PROMPTS = 3
+
+/**
  * Site permission decisions for one browsing session (camera, microphone,
  * notifications, clipboard reading). No Electron imports; unit tested.
  *
@@ -36,7 +43,9 @@ export const MAX_OPEN_PROMPTS = 20
  *  2. kinds remembered as allowed, or allowed "this time" in this tab, pass;
  *  3. whatever is left is asked — one question per tab at a time;
  *  4. no answer is a denial: leaving the page or closing the tab denies
- *     without remembering anything, and so does having nobody to ask.
+ *     without remembering anything, and so does having nobody to ask;
+ *  5. a site ignored MAX_IGNORED_PROMPTS times is not asked about again in
+ *     this run of the browser (denied, nothing stored).
  */
 export class SitePermissions {
   private readonly pending = new Map<number, Pending>()
@@ -48,6 +57,8 @@ export class SitePermissions {
    * means "may be using", not "is using".
    */
   private readonly inUse = new Map<number, Set<SitePermissionKind>>()
+  /** "site kind" -> how often its question went unanswered since startup. */
+  private readonly ignored = new Map<string, number>()
   private presenter: PermissionPresenter | null = null
   private nextId = 1
 
@@ -93,7 +104,11 @@ export class SitePermissions {
       done(true)
       return
     }
-    const refusal = this.cannotAsk(tabId)
+    const refusal =
+      this.cannotAsk(tabId) ??
+      (undecided.some((kind) => this.ignoredCount(site, kind) >= MAX_IGNORED_PROMPTS)
+        ? 'the user ignored this site several times'
+        : null)
     if (refusal || !this.presenter) {
       console.info(`[permissions] Denied without asking (${refusal ?? 'no question bar'}): ${site}`)
       done(false)
@@ -124,6 +139,8 @@ export class SitePermissions {
       const decision = answer === 'allow-always' ? 'allow' : 'deny'
       for (const kind of prompt.kinds) this.memory.set(prompt.site, kind, decision)
     }
+    // The user does react to this site: it may ask again later.
+    for (const kind of prompt.kinds) this.ignored.delete(`${prompt.site} ${kind}`)
     this.close(prompt, answer !== 'deny')
     return true
   }
@@ -131,7 +148,11 @@ export class SitePermissions {
   /** The tab's page is going away (navigation): an open question is denied, nothing is remembered. */
   cancelTab(tabId: number): void {
     for (const prompt of [...this.pending.values()]) {
-      if (prompt.tabId === tabId) this.close(prompt, false)
+      if (prompt.tabId !== tabId) continue
+      for (const kind of prompt.kinds) {
+        this.ignored.set(`${prompt.site} ${kind}`, this.ignoredCount(prompt.site, kind) + 1)
+      }
+      this.close(prompt, false)
     }
     if (this.inUse.delete(tabId)) this.presenter?.usageChanged?.()
   }
@@ -179,6 +200,10 @@ export class SitePermissions {
     if (stored) return stored
     if (tabId !== null && this.once.get(tabId)?.get(site)?.has(kind)) return 'allow'
     return null
+  }
+
+  private ignoredCount(site: string, kind: SitePermissionKind): number {
+    return this.ignored.get(`${site} ${kind}`) ?? 0
   }
 
   private cannotAsk(tabId: number): string | null {

@@ -111,7 +111,8 @@ export class PermissionPrompts implements PermissionPresenter {
       camera: of('camera'),
       microphone: of('microphone'),
       notifications: of('notifications'),
-      'clipboard-read': of('clipboard-read')
+      'clipboard-read': of('clipboard-read'),
+      popups: of('popups')
     }
   }
 

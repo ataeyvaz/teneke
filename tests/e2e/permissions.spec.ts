@@ -318,3 +318,114 @@ test('a tab that was let use the camera is not put to sleep', async () => {
   // ...the one that may be in a call stays.
   expect(await openPages()).toContain(`${site.origin}/ask`)
 })
+
+// ---- Site menu and pop-ups ----
+// The native menu cannot be clicked from a test, so the menu the app builds
+// is caught instead of shown, and its entries are "clicked" by their labels.
+
+interface CaughtItem {
+  label?: string
+  click?: () => void
+  submenu?: CaughtItem[]
+}
+type CaughtMenu = { __siteMenu?: CaughtItem[] }
+
+async function catchMenus(): Promise<void> {
+  await app.evaluate(({ Menu }) => {
+    Menu.buildFromTemplate = ((template: CaughtItem[]) => {
+      ;(globalThis as unknown as CaughtMenu).__siteMenu = template
+      return { popup: () => undefined }
+    }) as unknown as typeof Menu.buildFromTemplate
+  })
+}
+
+/** Opens the site menu and clicks the entry found by label starts (submenu path). */
+async function siteMenuClick(...path: string[]): Promise<string[]> {
+  expect(await ui.evaluate(() => window.teneke.showSiteMenu())).toBe(true)
+  return app.evaluate((_electron, path) => {
+    let items = (globalThis as unknown as CaughtMenu).__siteMenu ?? []
+    const top = items.map((item) => item.label ?? '-')
+    for (const [index, start] of path.entries()) {
+      const item = items.find((candidate) => candidate.label?.startsWith(start))
+      if (!item) throw new Error(`no menu entry "${start}" in: ${top.join(' | ')}`)
+      if (index === path.length - 1) item.click?.()
+      else items = item.submenu ?? []
+    }
+    return top
+  }, path)
+}
+
+const blockedMark = (): Locator => ui.getByRole('button', { name: 'Açılır pencere engellendi' })
+const openUrls = (): Promise<string[]> =>
+  app.evaluate(({ webContents }) =>
+    webContents
+      .getAllWebContents()
+      .map((w) => w.getURL())
+      .filter((url) => url.startsWith('http'))
+      .sort()
+  )
+
+test('site menu: a choice made before the site asks decides without a question', async () => {
+  await catchMenus()
+  const page = await openAsk()
+  const labels = await siteMenuClick('Kamera', 'Her zaman izin ver')
+  expect(labels[0]).toBe(`${site.origin} için izinler`)
+  expect(labels).toContain('Kamera: sorulur')
+
+  await page.click('#camera')
+  await expect.poll(() => result(page, 'camera')).toBe('ok')
+  await expect(bar).toBeHidden()
+
+  expect(await siteMenuClick('Mikrofon', 'Reddet')).toContain('Kamera: izinli')
+  await page.click('#both')
+  await expect.poll(() => result(page, 'both')).toBe('error:NotAllowedError')
+  await expect(bar).toBeHidden()
+
+  // "Sor": the camera is a question again.
+  await siteMenuClick('Kamera', 'Sor')
+  await page.click('#camera')
+  await expect(bar).toContainText('kameranı kullanmak istiyor')
+})
+
+test('a blocked pop-up shows a mark; it can be opened from the menu; leaving the page clears it', async () => {
+  await catchMenus()
+  await typeAddress(ui, `${site.origin}/popup-once`)
+  await expect(blockedMark()).toBeVisible()
+  await expect(blockedMark()).toHaveAttribute('title', /1 açılır pencere/)
+  expect(await openUrls()).toEqual([`${site.origin}/popup-once`])
+
+  const labels = await siteMenuClick('Engellenen pencereyi aç')
+  expect(labels).toContain('Bu sayfa 1 açılır pencere açmak istedi')
+  await expect.poll(openUrls).toEqual([`${site.origin}/child`, `${site.origin}/popup-once`])
+  await expect.poll(() => ui.getByRole('tab').count()).toBe(2)
+
+  // Back on the page that was blocked: the mark is still there; leaving ends it.
+  await ui.getByRole('tab').first().click()
+  await expect(blockedMark()).toBeVisible()
+  await typeAddress(ui, `${site.origin}/second`)
+  await pageAt(app, `${site.origin}/second`)
+  await expect(blockedMark()).toBeHidden()
+})
+
+test('a site the user allowed may open pop-ups without a click — as tabs, never as windows', async () => {
+  await catchMenus()
+  await typeAddress(ui, `${site.origin}/popup-once`)
+  await expect(blockedMark()).toBeVisible()
+  await siteMenuClick('Açılır pencereler', 'Her zaman izin ver')
+
+  await ui.evaluate(() => window.teneke.reload())
+  await expect.poll(openUrls).toEqual([`${site.origin}/child`, `${site.origin}/popup-once`])
+  await expect.poll(() => ui.getByRole('tab').count()).toBe(2)
+  expect(await app.evaluate(({ BaseWindow }) => BaseWindow.getAllWindows().length)).toBe(1)
+  await ui.getByRole('tab').first().click()
+  await expect(blockedMark()).toBeHidden()
+
+  // In the settings list like every remembered answer; ✕ blocks again.
+  expect(await ui.evaluate(() => window.teneke.listSitePermissions())).toEqual([
+    { site: site.origin, label: site.origin, kind: 'popups', decision: 'allow' }
+  ])
+  await ui.evaluate((origin) => window.teneke.removeSitePermission(origin, 'popups'), site.origin)
+  await ui.evaluate(() => window.teneke.reload())
+  await expect(blockedMark()).toBeVisible()
+  await expect.poll(() => ui.getByRole('tab').count()).toBe(2)
+})

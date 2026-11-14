@@ -6,7 +6,7 @@ import { recordingLimitMs } from '../capture/capture-files'
 import { resolveDualSearchTemplates } from './dual-search-config'
 import { PERMISSION_BAR_HEIGHT, TITLE_MOTTO } from '@shared/constants'
 import { IpcChannel, type TabList, type TabState } from '@shared/ipc'
-import type { PermissionPromptView, SitePermissionKind } from '@shared/permissions'
+import type { PermissionPromptView, SiteStatus } from '@shared/permissions'
 import {
   acceptsAnswer,
   pickPrompt,
@@ -14,6 +14,7 @@ import {
   siteLabel,
   type PermissionPrompts
 } from '../permissions/PermissionPrompts'
+import { siteOf } from '../permissions/permission-policy'
 import { siteMenuTemplate } from '../permissions/site-menu'
 import type { DownloadManager } from '../downloads/DownloadManager'
 import type { HttpsFallback, TabManagerOptions } from '../tabs/TabManager'
@@ -191,7 +192,11 @@ export function createMainWindow(
     sleepAfterMs: () =>
       sleepThresholdMs(settings.get().tabSleepMinutes, app.isPackaged, process.env),
     // A tab that may be in a call is never put to sleep.
-    holdsMedia: (contentsId) => prompts.mediaInUse(contentsId).length > 0
+    holdsMedia: (contentsId) => prompts.mediaInUse(contentsId).length > 0,
+    popupsAllowed: (site) => prompts.decisionsFor(site).popups === 'allow',
+    onSiteStatusChange: () => {
+      afterTabListChange()
+    }
   })
   attachShortcuts(uiView.webContents, (action) => {
     tabs.runShortcut(action)
@@ -223,11 +228,12 @@ export function createMainWindow(
     if (win.isDestroyed() || uiView.webContents.isDestroyed()) return
     uiView.webContents.send(IpcChannel.permissionPrompt, prompt?.view ?? null)
   }
-  // Camera / microphone the active tab's page was let use (toolbar mark).
-  let mediaUse: SitePermissionKind[] = []
-  const sendMediaUse = (): void => {
+  // What the toolbar shows about the active tab's page: camera / microphone
+  // it was let use, pop-ups that were blocked.
+  let siteStatus: SiteStatus = { mediaUse: [], blockedPopups: 0 }
+  const sendSiteStatus = (): void => {
     if (win.isDestroyed() || uiView.webContents.isDestroyed()) return
-    uiView.webContents.send(IpcChannel.permissionUse, mediaUse)
+    uiView.webContents.send(IpcChannel.siteStatus, siteStatus)
   }
   ipc.attach(uiView.webContents, tabs, capture, recorder, {
     answer: (promptId, answer) => {
@@ -247,6 +253,14 @@ export function createMainWindow(
           prompts.decisionsFor(page.site),
           prompts.mediaInUse(page.contentsId),
           {
+            blocked: page.blockedPopups,
+            lastHost:
+              page.lastBlockedPopup === null ? null : siteLabel(siteOf(page.lastBlockedPopup))
+          },
+          {
+            openBlockedPopup: () => {
+              tabs.openBlockedPopup()
+            },
             decide: (kind, decision) => {
               if (!prompts.decide(page.site, kind, decision)) {
                 console.warn('[permissions] Could not store a site menu choice')
@@ -286,10 +300,13 @@ export function createMainWindow(
   const updatePrompt = (): void => {
     if (win.isDestroyed()) return
     const page = tabs.activePage()
-    const use = page ? prompts.mediaInUse(page.contentsId) : []
-    if (use.join() !== mediaUse.join()) {
-      mediaUse = use
-      sendMediaUse()
+    const status: SiteStatus = {
+      mediaUse: page ? prompts.mediaInUse(page.contentsId) : [],
+      blockedPopups: page?.blockedPopups ?? 0
+    }
+    if (JSON.stringify(status) !== JSON.stringify(siteStatus)) {
+      siteStatus = status
+      sendSiteStatus()
     }
     const next = pickPrompt(prompts.open(), tabs.shownContentsIds())
     if ((next?.id ?? null) === (prompt?.view.id ?? null)) return
@@ -328,7 +345,7 @@ export function createMainWindow(
     // The reloaded UI starts its own "buttons not usable yet" wait again.
     if (prompt) prompt.shownAt = Date.now()
     sendPrompt()
-    sendMediaUse()
+    sendSiteStatus()
   })
   uiView.webContents.on('render-process-gone', (_event, details) => {
     console.error('[window] UI renderer gone:', details.reason)

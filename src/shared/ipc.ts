@@ -73,10 +73,10 @@ export const IpcChannel = {
   /** main -> UI: the question to show above the page (PermissionPromptView | null). */
   permissionPrompt: 'permissions:prompt',
   /**
-   * main -> UI: camera / microphone the active tab's page was let use since
-   * it loaded (SitePermissionKind[]).
+   * main -> UI: what the toolbar shows about the active tab's page — camera /
+   * microphone it was let use, pop-ups blocked (SiteStatus).
    */
-  permissionUse: 'permissions:use',
+  siteStatus: 'permissions:site-status',
   /** UI -> main: show the native "permissions of this site" menu for the active tab. */
   siteMenu: 'permissions:site-menu',
   /** UI -> main: every remembered site permission (returns SitePermissionEntry[]). */

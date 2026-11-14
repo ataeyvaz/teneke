@@ -10,7 +10,8 @@ import type {
   PermissionAnswer,
   PermissionPromptView,
   SitePermissionEntry,
-  SitePermissionKind
+  SitePermissionKind,
+  SiteStatus
 } from '@shared/permissions'
 import type { Settings, SettingKey, WeatherPlace } from '@shared/settings'
 import type { TranslateAction } from '@shared/translation'
@@ -147,13 +148,13 @@ const api = {
     request<SitePermissionEntry[]>(IpcChannel.listSitePermissions),
   removeSitePermission: (site: string, kind: SitePermissionKind): Promise<SitePermissionEntry[]> =>
     request<SitePermissionEntry[]>(IpcChannel.removeSitePermission, site, kind),
-  onPermissionUse: (listener: (kinds: SitePermissionKind[]) => void): (() => void) => {
-    const handler = (_event: IpcRendererEvent, kinds: SitePermissionKind[]): void => {
-      listener(kinds)
+  onSiteStatus: (listener: (status: SiteStatus) => void): (() => void) => {
+    const handler = (_event: IpcRendererEvent, status: SiteStatus): void => {
+      listener(status)
     }
-    ipcRenderer.on(IpcChannel.permissionUse, handler)
+    ipcRenderer.on(IpcChannel.siteStatus, handler)
     return () => {
-      ipcRenderer.removeListener(IpcChannel.permissionUse, handler)
+      ipcRenderer.removeListener(IpcChannel.siteStatus, handler)
     }
   },
 
