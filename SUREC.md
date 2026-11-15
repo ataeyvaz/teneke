@@ -13,7 +13,7 @@ Bu dosya projenin hafızasıdır. Claude her oturumun başında okur, her görev
 
 - [x] Node.js LTS kuruldu (`node -v` ile kontrol)
 - [x] Git kuruldu (`git -v` ile kontrol)
-- [ ] GitHub hesabı açıldı
+- [x] GitHub hesabı açıldı (`ataeyvaz`, depo `ataeyvaz/teneke`, herkese açık)
 - [x] VS Code + Claude Code eklentisi kuruldu
 - [x] `Desktop/browser` klasörü VS Code'da açıldı, CLAUDE.md, SUREC.md ve `.claude/skills` içinde
 
@@ -144,6 +144,8 @@ Hedef: Büyük sorunları erken yakalamak.
 - Elle test listesi: her maddenin satırında "Nasıl test edersin" sohbette; kısaca: Ayarlar'da yeni bölümler (Reklam engelleyici, Sekme uyutma, Yalnızca HTTPS, Güvenli DNS), `http://neverssl.com` (HTTPS uyarısı), `https://expired.badssl.com` (kırmızı uyarı), reklamlı bir haber sitesi + sağ tık istisna, 30 dk beklemeden test için ayar 15 dk.
 
 ## Faz 5 — Dağıtım
+
+**Kararlar (kullanıcı, 2026-11-15):** (1) yerel commit'ler herkese açık `github.com/ataeyvaz/teneke` deposuna **gizli anahtar taramasından sonra gönderilir**; Faz 5 boyunca commit'leri göndermeye izin var (force push YOK); (2) **şimdilik imzasız** (SmartScreen uyarısı kabul; imzalama sonra); (3) kurulum **tek tık, kullanıcıya** (yönetici izni yok); (4) güncelleme **sessizce indir, kapatınca kur** + araç çubuğunda "Güncelleme hazır". Plan (6 parça): 1 NSIS kurulum dosyası 🔴 · 2 GitHub Actions test 🟢 · 3 sürüm yayını (etiket → Releases) 🔴 · 4 otomatik güncelleme (`electron-updater`, yeni paket — kullanıcıya açıklandı) 🔴 · 5 Renovate 🟢 · 6 güncelleme + geri alma düzeni 🟢. Faz 0 "GitHub hesabı" zaten var (`ataeyvaz`, `gh` ile oturum açık).
 
 - [ ] electron-builder ile Windows kurulum dosyası (NSIS) — electron-builder Faz 1'de kuruldu (`win: dir` + Fuses); NSIS hedefi eklenecek
 - [ ] Kod imzalama (Azure Trusted Signing veya sertifika)
