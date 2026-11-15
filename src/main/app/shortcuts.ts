@@ -25,6 +25,8 @@ export type ShortcutAction =
   | 'bookmarkBar'
   /** Ctrl+Shift+N: a new private window. */
   | 'privateWindow'
+  /** Ctrl+Shift+H: the hidden tabs list. */
+  | 'hiddenTabs'
   /** Ctrl+F: find in page. */
   | 'find'
   /** Ctrl+P: print the page. */
@@ -62,6 +64,7 @@ export function shortcutOf(input: ShortcutInput): ShortcutAction | null {
       if (key === 'tab') return 'previousTab'
       if (key === 'o') return 'bookmarks'
       if (key === 'n') return 'privateWindow'
+      if (key === 'h') return 'hiddenTabs'
       if (key === 'b') return 'bookmarkBar'
       return null
     }

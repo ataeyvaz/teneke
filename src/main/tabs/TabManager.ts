@@ -83,6 +83,15 @@ interface Tab {
   fromPage: boolean
   /** Showed the start page at the last check (layout changes when it flips). */
   onStartPage: boolean
+  /** Hidden by the user: not in the strip, skipped by Ctrl+Tab and Ctrl+1..9. */
+  hidden: boolean
+  /**
+   * A new tab's blank start page is still loading, and an address the user
+   * asked for meanwhile waits for it (see openTab): loading it on top of the
+   * unfinished blank page could let the blank page win.
+   */
+  blankLoading: boolean
+  queuedUrl: string | null
 }
 
 /** Address of a new tab that shows the browser's start page. */
@@ -245,8 +254,25 @@ export class TabManager implements NavigationTarget, CaptureSource {
   openTab(url: string, placement: TabPlacement = { background: false, openerId: null }): number {
     const view = this.createContentView()
     const tab = this.addTab(view, url, placement)
+    if (url === START_PAGE_URL) {
+      // Measured 2026-11-15: an address loaded while the blank page is still
+      // committing could be lost (the tab stayed blank). It waits instead.
+      tab.blankLoading = true
+      view.webContents.once('did-stop-loading', () => {
+        tab.blankLoading = false
+        const queued = tab.queuedUrl
+        tab.queuedUrl = null
+        if (queued !== null && tab.view === view && isAlive(tab)) this.load(view, queued)
+      })
+    }
     this.load(view, url)
     return tab.id
+  }
+
+  /** Loads an address in a tab, after its blank start page if that is still loading. */
+  private loadInTab(tab: Tab, url: string): void {
+    if (tab.blankLoading) tab.queuedUrl = url
+    else this.load(tab.view, url)
   }
 
   /**
@@ -321,7 +347,10 @@ export class TabManager implements NavigationTarget, CaptureSource {
       visitId: null,
       visitUrl: null,
       fromPage: false,
-      onStartPage: url === START_PAGE_URL
+      onStartPage: url === START_PAGE_URL,
+      hidden: false,
+      blankLoading: false,
+      queuedUrl: null
     }
     this.wireView(tab, view)
 
@@ -416,6 +445,10 @@ export class TabManager implements NavigationTarget, CaptureSource {
     view.webContents.on('zoom-changed', (_event, direction) => {
       this.zoomContents(view.webContents, direction === 'in' ? 'in' : 'out')
       this.emitIfActive(tab)
+    })
+    // The hidden tabs list shows which hidden tab plays sound.
+    view.webContents.on('audio-state-changed', () => {
+      if (tab.hidden) this.emitList()
     })
     view.webContents.on('page-title-updated', (_event, title) => {
       if (tab.visitId !== null) this.options.visitTitle(tab.visitId, title)
@@ -694,7 +727,8 @@ export class TabManager implements NavigationTarget, CaptureSource {
   /** Switches to a tab (tab strip click). The page gets the keyboard focus. */
   activateTab(id: number): boolean {
     const tab = this.find(id)
-    if (!tab) return false
+    // A hidden tab is shown through showHiddenTab only.
+    if (!tab || tab.hidden) return false
     this.activate(id)
     // The start page and the error page live in the UI: the focus stays there.
     if (tab.error === null && !tab.onStartPage && !tab.view.webContents.isDestroyed()) {
@@ -705,9 +739,14 @@ export class TabManager implements NavigationTarget, CaptureSource {
 
   /** Moves a tab to another position in the strip (drag and drop). */
   moveTab(id: number, toIndex: number): boolean {
-    if (!this.find(id)) return false
+    const moved = this.find(id)
+    if (!moved || moved.hidden) return false
     const order = moveTo(this.ids(), id, toIndex)
-    this.tabs = order.map((tabId) => this.find(tabId)).filter((tab) => tab !== undefined)
+    // Hidden tabs keep their place after the visible ones.
+    this.tabs = [
+      ...order.map((tabId) => this.find(tabId)).filter((tab) => tab !== undefined),
+      ...this.tabs.filter((tab) => tab.hidden)
+    ]
     this.emitList()
     return true
   }
@@ -770,7 +809,23 @@ export class TabManager implements NavigationTarget, CaptureSource {
         }
       })
     }
+    const hiddenCount = this.tabs.filter((t) => t.hidden).length
     items.push(
+      { type: 'separator' },
+      {
+        label: 'Sekmeyi gizle',
+        enabled: this.ids().length > 1,
+        click: () => {
+          this.hideTab(id)
+        }
+      },
+      {
+        label: `Gizli sekmeleri göster (${String(hiddenCount)}) — Ctrl+Shift+H`,
+        enabled: hiddenCount > 0,
+        click: () => {
+          this.options.onOpenPanel('hiddenTabs')
+        }
+      },
       { type: 'separator' },
       {
         label: 'Sekmeyi kapat',
@@ -781,6 +836,39 @@ export class TabManager implements NavigationTarget, CaptureSource {
     )
     Menu.buildFromTemplate(items).popup({ window: this.window })
     return true
+  }
+
+  /**
+   * Hides a tab: it leaves the strip and Ctrl+Tab / Ctrl+1..9 skip it; it
+   * keeps running (sound plays on). The last visible tab cannot be hidden.
+   */
+  hideTab(id: number): boolean {
+    const tab = this.find(id)
+    if (!tab || tab.hidden || this.ids().length < 2) return false
+    const split = this.split
+    if (split && (split.leftId === id || split.rightId === id)) this.exitSplit()
+    const next = this.activeTabId === id ? activeAfterClose(this.ids(), id) : null
+    tab.hidden = true
+    if (next !== null) this.activate(next)
+    else {
+      this.applyLayout()
+      this.emitList()
+    }
+    return true
+  }
+
+  /** Shows a hidden tab again (where it was in the order) and switches to it. */
+  showHiddenTab(id: number): boolean {
+    const tab = this.find(id)
+    if (!tab?.hidden) return false
+    tab.hidden = false
+    this.activateTab(id)
+    return true
+  }
+
+  showAllHiddenTabs(): void {
+    for (const tab of this.tabs) tab.hidden = false
+    this.emitList()
   }
 
   /** Shows tab `id` next to the active tab (from the tab menu). */
@@ -818,7 +906,7 @@ export class TabManager implements NavigationTarget, CaptureSource {
   /** Loads an already-validated http(s) URL in the active tab. */
   navigateActive(url: string): void {
     const tab = this.activeTab()
-    if (tab) this.load(tab.view, url)
+    if (tab) this.loadInTab(tab, url)
   }
 
   /**
@@ -854,14 +942,14 @@ export class TabManager implements NavigationTarget, CaptureSource {
     const left = split?.dualSearch ? this.find(split.leftId) : undefined
     const right = split?.dualSearch ? this.find(split.rightId) : undefined
     if (left && right) {
-      this.load(left.view, leftUrl)
-      this.load(right.view, rightUrl)
+      this.loadInTab(left, leftUrl)
+      this.loadInTab(right, rightUrl)
       return
     }
     const active = this.activeTab()
     if (!active) return
     this.split = null
-    this.load(active.view, leftUrl)
+    this.loadInTab(active, leftUrl)
     const rightId = this.openTab(rightUrl, { background: true, openerId: active.id })
     this.split = { leftId: active.id, rightId, dualSearch: true }
     this.activate(active.id)
@@ -900,6 +988,7 @@ export class TabManager implements NavigationTarget, CaptureSource {
       case 'help':
       case 'history':
       case 'bookmarks':
+      case 'hiddenTabs':
         this.options.onOpenPanel(action)
         break
       case 'bookmark':
@@ -1115,7 +1204,16 @@ export class TabManager implements NavigationTarget, CaptureSource {
   /** All tabs in strip order. */
   tabList(): TabList {
     return {
-      tabs: this.tabs.map(summaryOf),
+      tabs: this.tabs.filter((tab) => !tab.hidden).map(summaryOf),
+      hidden: this.tabs
+        .filter((tab) => tab.hidden)
+        .map((tab) => ({
+          ...summaryOf(tab),
+          audible:
+            tab.asleep === null &&
+            !tab.view.webContents.isDestroyed() &&
+            tab.view.webContents.isCurrentlyAudible()
+        })),
       activeId: this.activeTabId,
       split: this.split ? { ...this.split } : null,
       dualSearchEnabled: this.options.isDualSearchEnabled(),
@@ -1179,7 +1277,10 @@ export class TabManager implements NavigationTarget, CaptureSource {
     const ids: number[] = []
     for (const savedTab of saved.tabs) {
       if (savedTab.startPage) {
-        ids.push(this.openTab(this.options.newTabUrl(), { background: true, openerId: null }))
+        const id = this.openTab(this.options.newTabUrl(), { background: true, openerId: null })
+        const opened = this.find(id)
+        if (opened && savedTab.hidden === true) opened.hidden = true
+        ids.push(id)
         continue
       }
       const current = savedTab.entries[savedTab.index]
@@ -1187,6 +1288,7 @@ export class TabManager implements NavigationTarget, CaptureSource {
       const view = this.createContentView()
       const tab = this.addTab(view, current.url, { background: true, openerId: null })
       tab.onStartPage = false
+      tab.hidden = savedTab.hidden === true
       tab.asleep = {
         entries: savedTab.entries.map(({ url, title }) => ({ url, title })),
         index: savedTab.index,
@@ -1195,7 +1297,14 @@ export class TabManager implements NavigationTarget, CaptureSource {
       }
       ids.push(tab.id)
     }
-    const active = ids[saved.activeIndex] ?? ids[0]
+    // At least one tab stays visible; the active tab is a visible one.
+    if (this.ids().length === 0) for (const tab of this.tabs) tab.hidden = false
+    const visible = new Set(this.ids())
+    const savedActive = ids[saved.activeIndex]
+    const active =
+      savedActive !== undefined && visible.has(savedActive)
+        ? savedActive
+        : ids.find((id) => visible.has(id))
     if (active === undefined) return
     if (keep !== null) {
       this.activate(keep)
@@ -1367,6 +1476,11 @@ export class TabManager implements NavigationTarget, CaptureSource {
       if (!this.window.isDestroyed()) this.options.onLastTabClosed()
       return
     }
+    // Only hidden tabs are left: they stay hidden, a new tab takes the strip.
+    if (this.ids().length === 0) {
+      this.openTab(this.options.newTabUrl())
+      return
+    }
     if (this.activeTabId === tab.id && next !== null) this.activate(next)
     else this.emitList()
   }
@@ -1453,8 +1567,9 @@ export class TabManager implements NavigationTarget, CaptureSource {
     return this.tabs.find((tab) => tab.id === id)
   }
 
+  /** The tabs of the strip, in order (hidden tabs left out). */
   private ids(): number[] {
-    return this.tabs.map((tab) => tab.id)
+    return this.tabs.filter((tab) => !tab.hidden).map((tab) => tab.id)
   }
 
   private activeTab(): Tab | undefined {
@@ -1517,6 +1632,11 @@ function exitPageFullscreen(contents: Electron.WebContents): void {
 
 /** One tab as saved in the session; null when there is nothing to bring back. */
 function savedTabOf(tab: Tab): SavedTab | null {
+  const saved = savedPageOf(tab)
+  return saved && tab.hidden ? { ...saved, hidden: true } : saved
+}
+
+function savedPageOf(tab: Tab): SavedTab | null {
   if (tab.onStartPage && tab.error === null) return { startPage: true }
   if (tab.asleep) {
     const history = savableHistory(tab.asleep.entries, tab.asleep.index)

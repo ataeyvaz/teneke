@@ -107,3 +107,19 @@ describe('completeWithCom', () => {
     expect(completeWithCom(input)).toBe(expected)
   })
 })
+
+describe('hidden tabs shortcut', () => {
+  it('Ctrl+Shift+H opens the hidden tabs; Ctrl+H stays the history', () => {
+    const at = (shift: boolean): ReturnType<typeof shortcutOf> =>
+      shortcutOf({
+        type: 'keyDown',
+        key: shift ? 'H' : 'h',
+        control: true,
+        alt: false,
+        shift,
+        meta: false
+      })
+    expect(at(true)).toBe('hiddenTabs')
+    expect(at(false)).toBe('history')
+  })
+})

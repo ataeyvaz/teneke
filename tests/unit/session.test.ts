@@ -220,3 +220,24 @@ describe('SessionRecorder', () => {
     expect(DEFAULT_SETTINGS.restoreSession).toBe(true)
   })
 })
+
+describe('hidden tabs in the saved session', () => {
+  it('keeps the hidden mark', () => {
+    const session = {
+      version: 1,
+      windows: [
+        win([
+          { startPage: false, entries: [page(1)], index: 0 },
+          { startPage: false, entries: [page(2)], index: 0, hidden: true },
+          { startPage: true, hidden: true }
+        ])
+      ]
+    }
+    expect(readSavedSession(session)).toEqual(session)
+  })
+
+  it('refuses anything but "true" as the mark', () => {
+    const bad = { version: 1, windows: [win([{ startPage: true, hidden: 'yes' }] as never)] }
+    expect(readSavedSession(bad)).toBeNull()
+  })
+})

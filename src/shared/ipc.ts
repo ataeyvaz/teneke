@@ -19,6 +19,12 @@ export const IpcChannel = {
   reopenClosedTab: 'tab:reopen-closed',
   /** Right-click on a tab: main shows the native tab menu. */
   tabMenu: 'tab:menu',
+  /** UI -> main: hide a tab (id); false for the last visible tab. */
+  hideTab: 'tab:hide',
+  /** UI -> main: show a hidden tab again and switch to it (id). */
+  showHiddenTab: 'tab:unhide',
+  /** UI -> main: show every hidden tab again. */
+  showAllHiddenTabs: 'tab:unhide-all',
   /** HTTPS-only warning: open the failed site over plain HTTP after all. */
   continueOverHttp: 'nav:continue-http',
   /** Deceptive site warning: "Riski anlıyorum, siteye git" for the active tab; returns whether done. */
@@ -154,7 +160,7 @@ export const IpcChannel = {
 } as const
 
 /** Panels the main process may ask the UI to show (keyboard shortcuts). */
-export const UI_PANELS = ['help', 'history', 'bookmarks', 'find'] as const
+export const UI_PANELS = ['help', 'history', 'bookmarks', 'find', 'hiddenTabs'] as const
 export type UiPanel = (typeof UI_PANELS)[number]
 
 /** Upper bound for anything typed into the address bar. */
@@ -210,8 +216,17 @@ export interface PageArea {
   ring: Rect | null
 }
 
+/** A hidden tab, for the hidden tabs list. */
+export interface HiddenTabSummary extends TabSummary {
+  /** Playing sound right now. */
+  audible: boolean
+}
+
 export interface TabList {
+  /** The tabs of the strip (hidden tabs are not among them). */
   tabs: TabSummary[]
+  /** Hidden tabs, in their order (Ctrl+Shift+H). */
+  hidden: HiddenTabSummary[]
   activeId: number | null
   /** Set while split view is on. */
   split: SplitPair | null

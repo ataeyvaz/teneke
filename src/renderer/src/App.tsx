@@ -14,6 +14,7 @@ import { BookmarkBar } from './components/BookmarkBar'
 import { FindBar } from './components/FindBar'
 import { FIND_BAR_HEIGHT, type FindResult } from '@shared/page-tools'
 import { BookmarksPanel } from './components/BookmarksPanel'
+import { HiddenTabsPanel } from './components/HiddenTabsPanel'
 import { BOOKMARK_BAR_HEIGHT, type BookmarkEntry } from '@shared/bookmarks'
 import { PdfBasketPanel } from './components/PdfBasketPanel'
 import { SettingsPanel } from './components/SettingsPanel'
@@ -57,12 +58,13 @@ const NO_RECT: Rect = { x: 0, y: 0, width: 0, height: 0 }
 const PRIVATE_WINDOW = new URLSearchParams(window.location.search).get('private') === '1'
 
 /** Panels the UI draws over the page area, one at a time. */
-type Panel = 'settings' | 'downloads' | 'help' | 'pdf' | 'history' | 'bookmarks'
+type Panel = 'settings' | 'downloads' | 'help' | 'pdf' | 'history' | 'bookmarks' | 'hiddenTabs'
 
 const EMPTY_LIST: TabList = {
   tabs: [],
   activeId: null,
   split: null,
+  hidden: [],
   dualSearchEnabled: false,
   area: { content: NO_RECT, panes: [], ring: null }
 }
@@ -591,6 +593,13 @@ export function App(): React.JSX.Element {
       onSaved={(result) => {
         if (result.ok) setPanel(null)
         setNotice({ text: pdfNotice(result), saved: result.ok })
+      }}
+    />
+  ) : panel === 'hiddenTabs' ? (
+    <HiddenTabsPanel
+      tabs={tabList.hidden}
+      onClose={() => {
+        setPanel(null)
       }}
     />
   ) : bookmarksOpen ? (

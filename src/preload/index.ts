@@ -65,6 +65,10 @@ const api = {
   moveTab: (id: number, toIndex: number): Promise<void> => invoke(IpcChannel.moveTab, id, toIndex),
   reopenClosedTab: (): Promise<void> => invoke(IpcChannel.reopenClosedTab),
   showTabMenu: (id: number): Promise<void> => invoke(IpcChannel.tabMenu, id),
+  /** Hidden tabs (Ctrl+Shift+H): hide one, show one again, show all. */
+  hideTab: (id: number): Promise<boolean> => request<boolean>(IpcChannel.hideTab, id),
+  showHiddenTab: (id: number): Promise<boolean> => request<boolean>(IpcChannel.showHiddenTab, id),
+  showAllHiddenTabs: (): Promise<void> => invoke(IpcChannel.showAllHiddenTabs),
   toggleSplit: (): Promise<void> => invoke(IpcChannel.toggleSplit),
   translatePage: (action: TranslateAction): Promise<boolean> =>
     request<boolean>(IpcChannel.translatePage, action),

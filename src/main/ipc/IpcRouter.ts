@@ -79,6 +79,11 @@ export interface NavigationTarget {
   reopenClosedTab(): void
   /** Native right-click menu for a tab of the strip. */
   showTabMenu(id: number): boolean
+  /** Hides a tab (never the last visible one); false when it cannot be hidden. */
+  hideTab(id: number): boolean
+  /** Shows a hidden tab again and switches to it. */
+  showHiddenTab(id: number): boolean
+  showAllHiddenTabs(): void
   /** HTTPS-only warning: load the recorded http:// address; false if none. */
   continueOverHttp(): boolean
   /** Deceptive site warning: open the stopped page anyway; false when none is shown. */
@@ -391,6 +396,11 @@ export class IpcRouter {
     this.handle(IpcChannel.suggest, suggestArgs, (_target, [text], window) => window.suggest(text))
     this.handle(IpcChannel.setOverlay, booleanArgs, (_target, [raised], window) => {
       window.overlay(raised)
+    })
+    this.handle(IpcChannel.hideTab, tabIdArgs, (target, [id]) => target.hideTab(id))
+    this.handle(IpcChannel.showHiddenTab, tabIdArgs, (target, [id]) => target.showHiddenTab(id))
+    this.handle(IpcChannel.showAllHiddenTabs, noArgs, (target) => {
+      target.showAllHiddenTabs()
     })
     this.handle(IpcChannel.tabMenu, tabIdArgs, (target, [id]) => {
       if (!target.showTabMenu(id)) warnUnknownTab(IpcChannel.tabMenu, id)

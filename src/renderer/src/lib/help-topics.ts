@@ -171,6 +171,14 @@ export const HELP_TOPICS: readonly HelpTopic[] = [
         ]
       },
       {
+        heading: 'Bir sekmeyi gizlemek',
+        steps: [
+          'Sekmeye sağ tıkla ve “Sekmeyi gizle”yi seç. Sekme şeritten kalkar; Ctrl+Tab ve Ctrl+1…9 ile gezerken de çıkmaz. Sayfa açık kalır (ses çalıyorsa çalmaya devam eder).',
+          'Geri getirmek için Ctrl+Shift+H’ye bas (ya da bir sekmeye sağ tıkla: “Gizli sekmeleri göster”). Listeden “Göster” ile tek tek, “Hepsini göster” ile hepsini geri getir; ✕ ile kapat.'
+        ],
+        note: 'Tek görünen sekme gizlenemez. Gizli sekmeler tarayıcıyı kapatıp açınca da gizli kalır.'
+      },
+      {
         heading: 'Sekme uyutma (bellek tasarrufu)',
         steps: [
           'Uzun süre bakmadığın sekmeler belleği boşaltır; tıklayınca kaldığı yerden yeniden yüklenir.',
@@ -574,6 +582,7 @@ export const HELP_TOPICS: readonly HelpTopic[] = [
       ['F1', 'Yardım'],
       ['Ctrl+H', 'Geçmiş'],
       ['Ctrl+Shift+N', 'Gizli pencere'],
+      ['Ctrl+Shift+H', 'Gizli sekmeler'],
       ['Ctrl+D', 'Sayfayı yer imlerine ekle / çıkar'],
       ['Ctrl+Shift+O', 'Yer imleri'],
       ['Ctrl+Shift+B', 'Yer imi çubuğu: her zaman / yalnız yeni sekmede'],

@@ -24,7 +24,8 @@ export interface SavedEntry {
 
 /** A tab: its back/forward list, or the start page. */
 export type SavedTab =
-  { startPage: true } | { startPage: false; entries: SavedEntry[]; index: number }
+  | { startPage: true; hidden?: true }
+  | { startPage: false; entries: SavedEntry[]; index: number; hidden?: true }
 
 export interface SavedWindow {
   tabs: SavedTab[]
@@ -71,11 +72,12 @@ const entrySchema = z.object({
   title: z.string().max(MAX_HISTORY_TITLE_LENGTH)
 })
 const tabSchema = z.union([
-  z.object({ startPage: z.literal(true) }),
+  z.object({ startPage: z.literal(true), hidden: z.literal(true).optional() }),
   z.object({
     startPage: z.literal(false),
     entries: z.array(entrySchema).max(MAX_SAVED_ENTRIES * 4),
-    index: z.number().int().min(0)
+    index: z.number().int().min(0),
+    hidden: z.literal(true).optional()
   })
 ])
 const windowSchema = z.object({
@@ -102,15 +104,16 @@ export function readSavedSession(raw: unknown): SavedSession | null {
     // Old positions -> new positions (tabs that are dropped shift the rest).
     const moved = new Map<number, number>()
     saved.tabs.slice(0, MAX_SAVED_TABS).forEach((tab, position) => {
+      const hidden = tab.hidden === true ? { hidden: true as const } : {}
       if (tab.startPage) {
         moved.set(position, tabs.length)
-        tabs.push({ startPage: true })
+        tabs.push({ startPage: true, ...hidden })
         return
       }
       const history = savableHistory(tab.entries, tab.index)
       if (!history) return
       moved.set(position, tabs.length)
-      tabs.push({ startPage: false, ...history })
+      tabs.push({ startPage: false, ...history, ...hidden })
     })
     if (tabs.length === 0) continue
     const left = saved.split ? moved.get(saved.split[0]) : undefined
