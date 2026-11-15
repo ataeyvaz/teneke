@@ -16,6 +16,7 @@ import { IpcChannel, type DownloadAction, type DownloadEntry } from '@shared/ipc
 import type { PermissionAnswer, SitePermissionEntry, SitePermissionKind } from '@shared/permissions'
 import type { Settings, SettingKey, WeatherPlace } from '@shared/settings'
 import type { BookmarkEntry } from '@shared/bookmarks'
+import type { ZoomAction } from '@shared/page-tools'
 import {
   HISTORY_PAGE_SIZE,
   type HistoryCursor,
@@ -35,6 +36,8 @@ import {
   bookmarkOpenArgs,
   bookmarkRenameArgs,
   captureFinishArgs,
+  findArgs,
+  zoomArgs,
   historyIdArgs,
   historyListArgs,
   historyOpenArgs,
@@ -133,6 +136,12 @@ export interface WindowTargets {
   overlay(raised: boolean): void
   /** Bookmarks the active tab's page or removes its bookmark; whether it is bookmarked now. */
   toggleBookmark(): boolean
+  /** Find in the active tab; '' clears the highlights. */
+  findInPage(text: string, forward: boolean, again: boolean): void
+  /** The find bar opened / closed: room above the page; closing ends the search. */
+  findBar(open: boolean): void
+  /** Zooms the active tab. */
+  zoom(action: ZoomAction): void
 }
 
 /** App-wide services the UI may use (settings are shared by all windows). */
@@ -366,6 +375,15 @@ export class IpcRouter {
     this.handle(IpcChannel.bookmarksMove, bookmarkMoveArgs, (_target, [id, toIndex]) =>
       this.services.bookmarks.move(id, toIndex)
     )
+    this.handle(IpcChannel.findInPage, findArgs, (_target, [text, forward, again], window) => {
+      window.findInPage(text, forward, again)
+    })
+    this.handle(IpcChannel.setFindBar, booleanArgs, (_target, [open], window) => {
+      window.findBar(open)
+    })
+    this.handle(IpcChannel.zoom, zoomArgs, (_target, [action], window) => {
+      window.zoom(action)
+    })
     this.handle(IpcChannel.suggest, suggestArgs, (_target, [text], window) => window.suggest(text))
     this.handle(IpcChannel.setOverlay, booleanArgs, (_target, [raised], window) => {
       window.overlay(raised)

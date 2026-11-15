@@ -22,6 +22,9 @@ export interface ContextMenuActions {
   openLinkInNewTab?: (url: string) => void
   /** Ad blocker state of this page's site, with an on/off switch (web pages only). */
   siteAdBlock?: { blocked: boolean; toggle: () => void }
+  /** "Sayfada bul" and "Yazdır" (web pages only). */
+  findInPage?: () => void
+  print?: () => void
 }
 
 /** Only plain web addresses may be copied or downloaded from a page menu. */
@@ -103,6 +106,11 @@ export function buildContextMenu(
       { label: 'İleri', enabled: actions.canGoForward, click: actions.goForward },
       { label: 'Yenile', click: actions.reload }
     ])
+    const tools: MenuItemConstructorOptions[] = []
+    if (actions.findInPage)
+      tools.push({ label: 'Sayfada bul… (Ctrl+F)', click: actions.findInPage })
+    if (actions.print) tools.push({ label: 'Yazdır… (Ctrl+P)', click: actions.print })
+    if (tools.length > 0) sections.push(tools)
     const adBlock = actions.siteAdBlock
     if (adBlock) {
       sections.push([

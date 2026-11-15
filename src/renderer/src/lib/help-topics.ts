@@ -228,6 +228,37 @@ export const HELP_TOPICS: readonly HelpTopic[] = [
     ]
   },
   {
+    id: 'page-tools',
+    title: 'Sayfada bul, yakınlaştırma, yazdırma',
+    summary: 'Sayfada kelime aramak, yazıyı büyütmek ve sayfayı yazdırmak ya da PDF yapmak.',
+    recipes: [
+      {
+        heading: 'Sayfada bul',
+        steps: [
+          'Ctrl+F’ye bas (ya da sayfada sağ tıkla: “Sayfada bul…”). Sayfanın üstünde bir arama şeridi açılır.',
+          'Aradığını yaz: bulunanlar sarıyla işaretlenir, kaç tane olduğu yazar (“3/12”).',
+          'Enter sonrakine, Shift+Enter öncekine gider. Esc şeridi kapatır.'
+        ]
+      },
+      {
+        heading: 'Yakınlaştırmak ve uzaklaştırmak',
+        steps: [
+          'Ctrl ile + (büyüt) ya da − (küçült) tuşuna bas; Ctrl’yi basılı tutup fare tekerleğini çevirmek de olur.',
+          'Oran %100 değilse adres çubuğunun yanında yazar (ör. “%125”); ona tıklamak ya da Ctrl+0 %100’e döndürür.'
+        ],
+        note: 'Yakınlaştırma site başınadır: aynı sitenin diğer sekmeleri de büyür. Tarayıcı kapanınca %100’e döner.'
+      },
+      {
+        heading: 'Yazdırmak ya da yazılı PDF yapmak',
+        steps: [
+          'Ctrl+P’ye bas (ya da sayfada sağ tıkla: “Yazdır…”). Windows’un yazdırma penceresi açılır.',
+          'Yazıcını seç; PDF istiyorsan yazıcı olarak “Microsoft Print to PDF”i seç ve kaydet.'
+        ],
+        note: 'Bu PDF’te yazılar seçilebilir. Ekran görüntülerinden resim PDF’i yapmak için “Ekran görüntüsü ve video kaydı” konusuna bak.'
+      }
+    ]
+  },
+  {
     id: 'layout',
     title: 'Görünüm',
     summary: 'Adres çubuğunun ve sekmelerin yeri.',
@@ -502,6 +533,9 @@ export const HELP_TOPICS: readonly HelpTopic[] = [
       ['Ctrl+D', 'Sayfayı yer imlerine ekle / çıkar'],
       ['Ctrl+Shift+O', 'Yer imleri'],
       ['Ctrl+Shift+B', 'Yer imi çubuğu: her zaman / yalnız yeni sekmede'],
+      ['Ctrl+F', 'Sayfada bul'],
+      ['Ctrl+P', 'Yazdır'],
+      ['Ctrl + / Ctrl − / Ctrl+0', 'Yakınlaştır / uzaklaştır / %100'],
       ['Ctrl+L, F6, Alt+D', 'Adres çubuğuna git'],
       ['Ctrl+Enter', 'Yazdığını “www.….com” yapıp aç'],
       ['Win+H', 'Sesle yaz (Windows); adres çubuğunda komut söylemek için'],

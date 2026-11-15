@@ -11,6 +11,7 @@ import { IpcChannel, type TabList, type TabState, type UiPanel } from '@shared/i
 import type { HistoryStore } from '../history/HistoryStore'
 import type { BookmarkStore } from '../bookmarks/BookmarkStore'
 import { BOOKMARK_BAR_HEIGHT } from '@shared/bookmarks'
+import { FIND_BAR_HEIGHT } from '@shared/page-tools'
 import type { Suggestion } from '@shared/history'
 import {
   combineSuggestions,
@@ -206,6 +207,10 @@ export function createMainWindow(
     onHtmlFullscreenChange: setHtmlFullscreen,
     onFocusAddress: focusAddress,
     onOpenPanel: openPanel,
+    onFindResult: (result) => {
+      if (win.isDestroyed() || uiView.webContents.isDestroyed()) return
+      uiView.webContents.send(IpcChannel.findResult, result)
+    },
     onBookmarkShortcut: (action) => {
       if (action === 'bookmark') toggleBookmark()
       else {
@@ -292,6 +297,9 @@ export function createMainWindow(
     if (win.isDestroyed() || uiView.webContents.isDestroyed()) return
     uiView.webContents.send(IpcChannel.siteStatus, siteStatus)
   }
+  // The find bar (Ctrl+F) takes a strip right above the page while open.
+  let findOpen = false
+
   // The star / Ctrl+D: the page bookmarked is the active tab's, as main sees it.
   const toggleBookmark = (): boolean => {
     const state = tabs.activeState()
@@ -375,7 +383,19 @@ export function createMainWindow(
     pdf: pdfBasket,
     suggest,
     overlay: setOverlay,
-    toggleBookmark: () => toggleBookmark()
+    toggleBookmark: () => toggleBookmark(),
+    findInPage: (text, forward, again) => {
+      tabs.findInPage(text, forward, again)
+    },
+    findBar: (open) => {
+      if (findOpen === open) return
+      findOpen = open
+      if (!open) tabs.stopFind()
+      layout()
+    },
+    zoom: (action) => {
+      tabs.zoom(action)
+    }
   })
 
   const layout = (): void => {
@@ -385,6 +405,7 @@ export function createMainWindow(
     // "Always" bookmark bar: right above the page (on new tabs only, the UI
     // draws it inside the start page instead).
     const bookmarkBar = settings.get().bookmarkBar === 'always' ? BOOKMARK_BAR_HEIGHT : 0
+    const findBar = findOpen ? FIND_BAR_HEIGHT : 0
     if (htmlFullscreen) {
       // A question must be seen even while a page fills the screen: the UI
       // comes back just for its bar, above the page.
@@ -397,7 +418,9 @@ export function createMainWindow(
     // around the page area, and it draws the start page, the error page and
     // the panels where a page is hidden (the layout setting places the bars).
     uiView.setBounds({ x: 0, y: 0, width, height })
-    tabs.setBounds(contentArea({ width, height }, settings.get().layout, bar + bookmarkBar))
+    tabs.setBounds(
+      contentArea({ width, height }, settings.get().layout, bar + bookmarkBar + findBar)
+    )
   }
   layout()
   win.on('resize', layout)
@@ -444,6 +467,12 @@ export function createMainWindow(
     capture.cancel()
     // ...and no open suggestion list: the pages come back on top.
     setOverlay(false)
+    // ...and no find bar.
+    if (findOpen) {
+      findOpen = false
+      tabs.stopFind()
+      layout()
+    }
     // ...and no recorder: keep what was recorded so far.
     recorder.abandon()
     const state = tabs.activeState()

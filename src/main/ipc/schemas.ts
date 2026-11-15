@@ -7,6 +7,7 @@ import {
 } from '@shared/ipc'
 import { MAX_SITE_KEY_LENGTH, PERMISSION_ANSWERS, SITE_PERMISSION_KINDS } from '@shared/permissions'
 import type { SettingKey } from '@shared/settings'
+import { MAX_FIND_TEXT_LENGTH, ZOOM_ACTIONS } from '@shared/page-tools'
 import { MAX_BOOKMARKS, MAX_BOOKMARK_TITLE_LENGTH } from '@shared/bookmarks'
 import { MAX_HISTORY_QUERY_LENGTH, OPEN_DISPOSITIONS } from '@shared/history'
 import { TRANSLATE_ACTIONS } from '@shared/translation'
@@ -144,3 +145,14 @@ export const bookmarkRenameArgs = z.tuple([
     .max(MAX_BOOKMARK_TITLE_LENGTH)
     .refine((value) => !/\p{Cc}/u.test(value), 'Control characters are not allowed')
 ])
+
+/** Find in page: the text, the direction and whether it continues a search. */
+export const findArgs = z.tuple([
+  z
+    .string()
+    .max(MAX_FIND_TEXT_LENGTH)
+    .refine((value) => !/\p{Cc}/u.test(value), 'Control characters are not allowed'),
+  z.boolean(),
+  z.boolean()
+])
+export const zoomArgs = z.tuple([z.enum(ZOOM_ACTIONS)])

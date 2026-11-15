@@ -55,11 +55,25 @@ describe('shortcutOf', () => {
     ['Tab', {}],
     ['Tab', { shift: true }],
     ['w', { control: true, shift: true }],
-    ['0', { control: true }],
+    // Ctrl+0 resets the zoom (since 2026-11-15); with Alt it is nothing.
+    ['0', { control: true, alt: true }],
     ['1', { control: true, alt: true }],
     ['t', { alt: true }]
   ] as const)('ignores %s with %j', (key, mods) => {
     expect(press(key, mods)).toBeNull()
+  })
+
+  it.each([
+    ['f', { control: true }, 'find'],
+    ['p', { control: true }, 'print'],
+    ['+', { control: true }, 'zoomIn'],
+    // Turkish keyboards: "+" is Shift+4.
+    ['+', { control: true, shift: true }, 'zoomIn'],
+    ['=', { control: true }, 'zoomIn'],
+    ['-', { control: true }, 'zoomOut'],
+    ['0', { control: true }, 'zoomReset']
+  ] as const)('%s with %j: %s', (key, mods, action) => {
+    expect(press(key, mods)).toBe(action)
   })
 
   it('reads the digit of tab-number shortcuts', () => {

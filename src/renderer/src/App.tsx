@@ -11,6 +11,8 @@ import { DownloadsPanel } from './components/DownloadsPanel'
 import { HelpPanel } from './components/HelpPanel'
 import { HistoryPanel } from './components/HistoryPanel'
 import { BookmarkBar } from './components/BookmarkBar'
+import { FindBar } from './components/FindBar'
+import { FIND_BAR_HEIGHT, type FindResult } from '@shared/page-tools'
 import { BookmarksPanel } from './components/BookmarksPanel'
 import { BOOKMARK_BAR_HEIGHT, type BookmarkEntry } from '@shared/bookmarks'
 import { PdfBasketPanel } from './components/PdfBasketPanel'
@@ -42,7 +44,8 @@ const EMPTY_STATE: TabState = {
   canGoForward: false,
   error: null,
   startPage: false,
-  translation: null
+  translation: null,
+  zoom: 100
 }
 
 const NO_RECT: Rect = { x: 0, y: 0, width: 0, height: 0 }
@@ -101,6 +104,14 @@ export function App(): React.JSX.Element {
   // The address bar's suggestion list is open: this view sits above the
   // pages, so its page area must stay clear (the pages show through).
   const [overlay, setOverlay] = useState(false)
+  // Find in page (Ctrl+F): a strip above the page; main makes room for it.
+  const [findOpen, setFindOpen] = useState(false)
+  const [findToken, setFindToken] = useState(0)
+  const [findResult, setFindResult] = useState<FindResult | null>(null)
+  useEffect(() => window.teneke.onFindResult(setFindResult), [])
+  useEffect(() => {
+    run('setFindBar', window.teneke.setFindBar(findOpen))
+  }, [findOpen])
   useEffect(() => {
     run('setOverlay', window.teneke.setOverlay(overlay))
   }, [overlay])
@@ -165,7 +176,10 @@ export function App(): React.JSX.Element {
   useEffect(
     () =>
       window.teneke.onOpenPanel((requested) => {
-        setPanel(requested)
+        if (requested === 'find') {
+          setFindOpen(true)
+          setFindToken((token) => token + 1)
+        } else setPanel(requested)
       }),
     []
   )
@@ -266,6 +280,8 @@ export function App(): React.JSX.Element {
     if (panelOpen && (seenTab.id !== tab.id || tab.loadPhase === 'started')) {
       setPanel(null)
     }
+    // Another tab: the find bar searched the previous one.
+    if (findOpen && seenTab.id !== tab.id) setFindOpen(false)
     // Another tab: the frozen picture no longer shows what is on screen.
     if (captureFrame && seenTab.id !== tab.id) leaveCapture()
   }
@@ -344,6 +360,19 @@ export function App(): React.JSX.Element {
         }
       />
       {tab.translation !== null && <TranslateButton offer={tab.translation} />}
+      {tab.zoom !== 100 && (
+        <button
+          type="button"
+          title="Yakınlaştırma. Tıkla: %100’e dön (Ctrl+0)"
+          aria-label={`Yakınlaştırma %${String(tab.zoom)}, sıfırla`}
+          onClick={() => {
+            run('zoom', window.teneke.zoom('reset'))
+          }}
+          className="flex h-8 shrink-0 items-center rounded-full bg-neutral-700/60 px-3 text-sm text-neutral-100 tabular-nums hover:bg-neutral-700 focus-visible:outline-2 focus-visible:outline-sky-500"
+        >
+          %{tab.zoom}
+        </button>
+      )}
       {blockedPopups > 0 && (
         <button
           type="button"
@@ -622,12 +651,34 @@ export function App(): React.JSX.Element {
           style={at({
             x: area.content.x,
             y:
-              area.content.y - (permissionPrompt ? PERMISSION_BAR_HEIGHT : 0) - BOOKMARK_BAR_HEIGHT,
+              area.content.y -
+              (permissionPrompt ? PERMISSION_BAR_HEIGHT : 0) -
+              (findOpen ? FIND_BAR_HEIGHT : 0) -
+              BOOKMARK_BAR_HEIGHT,
             width: area.content.width,
             height: BOOKMARK_BAR_HEIGHT
           })}
         >
           <BookmarkBar bookmarks={bookmarks} />
+        </div>
+      )}
+      {findOpen && (
+        <div
+          className="fixed flex flex-col"
+          style={at({
+            x: area.content.x,
+            y: area.content.y - (permissionPrompt ? PERMISSION_BAR_HEIGHT : 0) - FIND_BAR_HEIGHT,
+            width: area.content.width,
+            height: FIND_BAR_HEIGHT
+          })}
+        >
+          <FindBar
+            result={findResult}
+            focusToken={findToken}
+            onClose={() => {
+              setFindOpen(false)
+            }}
+          />
         </div>
       )}
       {permissionPrompt && (

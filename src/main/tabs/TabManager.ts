@@ -32,6 +32,7 @@ import { googleTranslateUrl, type PageTranslation } from '../translation/PageTra
 import { isActivatingInput, PopupGate } from './popup-gate'
 import { siteOf } from '../permissions/permission-policy'
 import { isFragmentChange } from '../history/history-policy'
+import { nextZoom, type FindResult, type ZoomAction } from '@shared/page-tools'
 import { isTypingInput, shouldSleep } from './tab-sleep'
 import {
   activeAfterClose,
@@ -129,6 +130,8 @@ export interface TabManagerOptions {
   onFocusAddress?: () => void
   /** F1 / Ctrl+H: asked to show one of the UI's panels (a UI concern). */
   onOpenPanel?: (panel: UiPanel) => void
+  /** The search in the active tab found something (find bar). */
+  onFindResult?: (result: FindResult) => void
   /** Ctrl+D / Ctrl+Shift+B: bookmark the page / switch the bookmark bar (a window concern). */
   onBookmarkShortcut?: (action: 'bookmark' | 'bookmarkBar') => void
   /**
@@ -188,6 +191,8 @@ export class TabManager implements NavigationTarget, CaptureSource {
   /** Last page area sent to the UI (it draws start pages, ring, panels there). */
   private lastArea = ''
   private sleepTimer: NodeJS.Timeout | null = null
+  /** The page being searched by the find bar. */
+  private findContents: Electron.WebContents | null = null
   private readonly window: BaseWindow
   private readonly options: Required<TabManagerOptions>
 
@@ -199,6 +204,7 @@ export class TabManager implements NavigationTarget, CaptureSource {
       onFocusAddress: noop,
       onOpenPanel: noop,
       onBookmarkShortcut: noop,
+      onFindResult: noop,
       recordVisit: () => null,
       visitTitle: noop,
       onLastTabClosed: noop,
@@ -387,6 +393,16 @@ export class TabManager implements NavigationTarget, CaptureSource {
       else if (tab.phase !== 'idle') tab.phase = 'done'
       changed()
     })
+    // Find in page: results of the active tab go to the find bar.
+    view.webContents.on('found-in-page', (_event, result) => {
+      if (tab.id !== this.activeTabId) return
+      this.options.onFindResult({ active: result.activeMatchOrdinal, matches: result.matches })
+    })
+    // Ctrl + mouse wheel (or pinch): Electron leaves the zoom to the app.
+    view.webContents.on('zoom-changed', (_event, direction) => {
+      this.zoomContents(view.webContents, direction === 'in' ? 'in' : 'out')
+      this.emitIfActive(tab)
+    })
     view.webContents.on('page-title-updated', (_event, title) => {
       if (tab.visitId !== null) this.options.visitTitle(tab.visitId, title)
       changed()
@@ -514,6 +530,12 @@ export class TabManager implements NavigationTarget, CaptureSource {
               }
             }
           }),
+          findInPage: () => {
+            this.options.onOpenPanel('find')
+          },
+          print: () => {
+            this.printContents(contents)
+          },
           canGoBack: contents.navigationHistory.canGoBack(),
           canGoForward: contents.navigationHistory.canGoForward(),
           goBack: () => {
@@ -562,6 +584,65 @@ export class TabManager implements NavigationTarget, CaptureSource {
   }
 
   /** New tab (start page or home page); the address bar gets the focus (Ctrl+T, "+"). */
+  /** The active tab's page, when it shows a website (not asleep, no error, no start page). */
+  private activePageContents(): Electron.WebContents | null {
+    const tab = this.activeTab()
+    if (!tab || !isAlive(tab) || tab.asleep !== null || tab.error !== null || tab.onStartPage) {
+      return null
+    }
+    return tab.view.webContents
+  }
+
+  /** Find in page (find bar). An empty text clears the highlights. */
+  findInPage(text: string, forward: boolean, again: boolean): void {
+    const contents = this.activePageContents()
+    if (!contents || text === '') {
+      this.stopFind('clearSelection')
+      this.options.onFindResult({ active: 0, matches: 0 })
+      return
+    }
+    if (this.findContents !== contents) this.stopFind('clearSelection')
+    this.findContents = contents
+    contents.findInPage(text, { forward, findNext: !again })
+  }
+
+  /** The find bar closed (or the search moved to another tab). */
+  stopFind(action: 'clearSelection' | 'keepSelection' = 'keepSelection'): void {
+    const contents = this.findContents
+    this.findContents = null
+    if (contents && !contents.isDestroyed()) contents.stopFindInPage(action)
+  }
+
+  /** Ctrl + / - / 0 and the zoom indicator: the active tab's page. */
+  zoom(action: ZoomAction): void {
+    const contents = this.activePageContents()
+    if (!contents) return
+    this.zoomContents(contents, action)
+    const tab = this.activeTab()
+    if (tab) this.emitIfActive(tab)
+  }
+
+  private zoomContents(contents: Electron.WebContents, action: ZoomAction): void {
+    if (contents.isDestroyed()) return
+    const percent = Math.round(contents.getZoomFactor() * 100)
+    contents.setZoomFactor(nextZoom(percent, action) / 100)
+  }
+
+  /** Ctrl+P: the operating system's print dialog for the active tab's page. */
+  print(): void {
+    const contents = this.activePageContents()
+    if (contents) this.printContents(contents)
+  }
+
+  private printContents(contents: Electron.WebContents): void {
+    if (contents.isDestroyed()) return
+    contents.print({}, (success, reason) => {
+      if (!success && reason !== 'Print job canceled' && reason !== 'cancelled') {
+        console.warn('[tabs] Printing failed:', reason)
+      }
+    })
+  }
+
   openInNewTab(url: string): void {
     this.openTab(url, { background: false, openerId: this.activeTabId })
   }
@@ -796,6 +877,21 @@ export class TabManager implements NavigationTarget, CaptureSource {
       case 'bookmark':
       case 'bookmarkBar':
         this.options.onBookmarkShortcut(action)
+        break
+      case 'find':
+        this.options.onOpenPanel('find')
+        break
+      case 'print':
+        this.print()
+        break
+      case 'zoomIn':
+        this.zoom('in')
+        break
+      case 'zoomOut':
+        this.zoom('out')
+        break
+      case 'zoomReset':
+        this.zoom('reset')
         break
       case 'nextTab':
       case 'previousTab': {
@@ -1317,7 +1413,8 @@ function stateOf(tab: Tab, translation: TabTranslation | null): TabState {
       canGoForward: tab.asleep.index < tab.asleep.entries.length - 1,
       error: null,
       startPage: tab.onStartPage,
-      translation: null
+      translation: null,
+      zoom: 100
     }
   }
   const history = contents.navigationHistory
@@ -1331,7 +1428,8 @@ function stateOf(tab: Tab, translation: TabTranslation | null): TabState {
     canGoForward: history.canGoForward(),
     error: tab.error,
     startPage: tab.onStartPage && tab.error === null,
-    translation: tab.error === null ? translation : null
+    translation: tab.error === null ? translation : null,
+    zoom: Math.round(contents.getZoomFactor() * 100)
   }
 }
 

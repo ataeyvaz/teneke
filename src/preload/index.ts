@@ -16,6 +16,7 @@ import type {
 } from '@shared/permissions'
 import type { Settings, SettingKey, WeatherPlace } from '@shared/settings'
 import type { BookmarkEntry } from '@shared/bookmarks'
+import type { FindResult, ZoomAction } from '@shared/page-tools'
 import type { HistoryCursor, HistoryPage, OpenDisposition, Suggestion } from '@shared/history'
 import type { TranslateAction } from '@shared/translation'
 import type {
@@ -251,6 +252,20 @@ const api = {
       ipcRenderer.removeListener(IpcChannel.bookmarksChanged, handler)
     }
   },
+  /** Find in page (the active tab), the find bar's room, and zoom. */
+  findInPage: (text: string, forward: boolean, again: boolean): Promise<void> =>
+    invoke(IpcChannel.findInPage, text, forward, again),
+  setFindBar: (open: boolean): Promise<void> => invoke(IpcChannel.setFindBar, open),
+  onFindResult: (listener: (result: FindResult) => void): (() => void) => {
+    const handler = (_event: IpcRendererEvent, result: FindResult): void => {
+      listener(result)
+    }
+    ipcRenderer.on(IpcChannel.findResult, handler)
+    return () => {
+      ipcRenderer.removeListener(IpcChannel.findResult, handler)
+    }
+  },
+  zoom: (action: ZoomAction): Promise<void> => invoke(IpcChannel.zoom, action),
   /** Address bar suggestions (visits by id, searches as text). */
   suggest: (text: string): Promise<Suggestion[]> => request<Suggestion[]>(IpcChannel.suggest, text),
   /** The suggestion list opened / closed: the UI goes above / below the pages. */

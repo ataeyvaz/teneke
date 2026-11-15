@@ -23,6 +23,14 @@ export type ShortcutAction =
   | 'bookmarks'
   /** Ctrl+Shift+B: bookmark bar always / on new tabs only. */
   | 'bookmarkBar'
+  /** Ctrl+F: find in page. */
+  | 'find'
+  /** Ctrl+P: print the page. */
+  | 'print'
+  /** Ctrl + / Ctrl - / Ctrl+0: zoom. */
+  | 'zoomIn'
+  | 'zoomOut'
+  | 'zoomReset'
   /** Ctrl+1..8: that tab; Ctrl+9: the last tab. */
   | `selectTab${TabDigit}`
 
@@ -43,6 +51,8 @@ export function shortcutOf(input: ShortcutInput): ShortcutAction | null {
   if (input.alt) return null
 
   if (input.control) {
+    // "+" needs Shift on many keyboards (Turkish: Shift+4); "=" is next to it on US ones.
+    if (key === '+' || key === '=') return 'zoomIn'
     if (key === 'r' || key === 'f5')
       return input.shift || key === 'f5' ? 'reloadIgnoringCache' : 'reload'
     if (input.shift) {
@@ -55,6 +65,10 @@ export function shortcutOf(input: ShortcutInput): ShortcutAction | null {
     if (key === 'l') return 'focusAddress'
     if (key === 'h') return 'history'
     if (key === 'd') return 'bookmark'
+    if (key === 'f') return 'find'
+    if (key === 'p') return 'print'
+    if (key === '-') return 'zoomOut'
+    if (key === '0') return 'zoomReset'
     if (key === 't') return 'newTab'
     if (key === 'w' || key === 'f4') return 'closeTab'
     if (key === 'tab' || key === 'pagedown') return 'nextTab'

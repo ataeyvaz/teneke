@@ -130,6 +130,17 @@ export const IpcChannel = {
   bookmarksMove: 'bookmarks:move',
   /** main -> UI: the bookmarks changed (BookmarkEntry[]). */
   bookmarksChanged: 'bookmarks:changed',
+  /**
+   * UI -> main: find text in the active tab (text, forward, again); an empty
+   * text clears the highlights. Results come back as findResult.
+   */
+  findInPage: 'find:query',
+  /** UI -> main: the find bar opened / closed (boolean); closing ends the search. */
+  setFindBar: 'find:bar',
+  /** main -> UI: matches of the current search (FindResult). */
+  findResult: 'find:result',
+  /** UI -> main: zoom the active tab (ZoomAction). */
+  zoom: 'page:zoom',
   /** UI -> main: suggestions for text typed in the address bar; returns Suggestion[]. */
   suggest: 'suggest:query',
   /**
@@ -141,7 +152,7 @@ export const IpcChannel = {
 } as const
 
 /** Panels the main process may ask the UI to show (keyboard shortcuts). */
-export const UI_PANELS = ['help', 'history', 'bookmarks'] as const
+export const UI_PANELS = ['help', 'history', 'bookmarks', 'find'] as const
 export type UiPanel = (typeof UI_PANELS)[number]
 
 /** Upper bound for anything typed into the address bar. */
@@ -246,6 +257,8 @@ export interface TabState {
   startPage: boolean
   /** Page translation offer; null when there is nothing to offer. */
   translation: TabTranslation | null
+  /** Zoom of the page in percent (100 = normal). */
+  zoom: number
 }
 
 /** What the downloads panel can do with one download (by id, never by path). */
