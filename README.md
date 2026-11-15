@@ -36,15 +36,19 @@ Sistem gereksinimi: Windows 10 veya 11, 64 bit.
 - Geçmiş, yer imleri, oturumu kaldığı yerden açma
 - Sayfada bulma, yakınlaştırma, yazdırma
 - Ekran görüntüsü, ekran kaydı, görüntülerden PDF oluşturma
-- Sayfa çevirisi (bilgisayarda yapılır)
+- Sayfa çevirisi (desteklenen dillerde bilgisayarda; diğer dillerde Google Çeviri ile)
 - İndirme yöneticisi
 - Yerleşik yardım (F1)
 
 ## Gizlilik
 
-Teneke kullanım verisi (telemetri) toplamaz. Bağlandığı yerler yalnızca: açtığınız siteler, seçtiğiniz
-arama motoru, reklam engelleme ve güvenli gezinme listelerinin indirildiği adresler ve güncelleme denetimi
-için bu GitHub deposu.
+Teneke kullanım verisi (telemetri) toplamaz. Açtığınız sitelerin dışında bağlandığı yerler:
+
+- seçtiğiniz arama motoru (ve açıksa arama önerileri),
+- reklam engelleme ve güvenli gezinme listelerinin indirildiği adresler,
+- hava durumu kutusu açıksa Open-Meteo,
+- çeviri kullanılırsa dil modellerinin indirildiği adres, diğer dillerde Google Çeviri,
+- güncelleme denetimi için bu GitHub deposu.
 
 ## Geliştiriciler için
 
