@@ -15,7 +15,12 @@ import type {
 import { IpcChannel, type DownloadAction, type DownloadEntry } from '@shared/ipc'
 import type { PermissionAnswer, SitePermissionEntry, SitePermissionKind } from '@shared/permissions'
 import type { Settings, SettingKey, WeatherPlace } from '@shared/settings'
-import { HISTORY_PAGE_SIZE, type HistoryCursor, type HistoryPage } from '@shared/history'
+import {
+  HISTORY_PAGE_SIZE,
+  type HistoryCursor,
+  type HistoryPage,
+  type Suggestion
+} from '@shared/history'
 import {
   analyzeAddressBarInput,
   analyzeAddressInput,
@@ -35,6 +40,7 @@ import {
   pdfItemArgs,
   pdfMoveArgs,
   pdfSaveArgs,
+  suggestArgs,
   permissionAnswerArgs,
   recordChunkArgs,
   recordStopArgs,
@@ -116,6 +122,10 @@ export interface WindowTargets {
   record: RecordControl
   permissions: PermissionControl
   pdf: PdfControl
+  /** Address bar suggestions for this window (the private window has none from history). */
+  suggest(text: string): Promise<Suggestion[]>
+  /** Puts the UI view above the pages (suggestion list open) or back below them. */
+  overlay(raised: boolean): void
 }
 
 /** App-wide services the UI may use (settings are shared by all windows). */
@@ -318,6 +328,10 @@ export class IpcRouter {
     )
     this.handle(IpcChannel.historyClear, noArgs, () => {
       this.services.history.clear()
+    })
+    this.handle(IpcChannel.suggest, suggestArgs, (_target, [text], window) => window.suggest(text))
+    this.handle(IpcChannel.setOverlay, booleanArgs, (_target, [raised], window) => {
+      window.overlay(raised)
     })
     this.handle(IpcChannel.tabMenu, tabIdArgs, (target, [id]) => {
       if (!target.showTabMenu(id)) warnUnknownTab(IpcChannel.tabMenu, id)

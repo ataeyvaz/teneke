@@ -86,6 +86,16 @@ export const HELP_TOPICS: readonly HelpTopic[] = [
         ]
       },
       {
+        heading: 'Yazarken öneriler',
+        steps: [
+          'Adres çubuğuna yazmaya başla: altında daha önce gittiğin sayfalar (saat simgesi) ve arama önerileri (büyüteç) listelenir.',
+          'Ok tuşlarıyla seç, Enter’a bas ya da fareyle tıkla. Esc listeyi kapatır.',
+          'Arama önerilerini kapatmak için Ayarlar’daki “Arama” bölümünde “Yazarken arama önerileri göster”i kapat.'
+        ],
+        setting: 'search',
+        note: 'Arama önerileri açıkken yazdığın her harf arama motoruna gider. Geçmişten gelen öneriler bilgisayarından çıkmaz. Başında “https://” olan tam adresler hiçbir zaman gönderilmez.'
+      },
+      {
         heading: 'Sesle arama yapmak ve siteye gitmek',
         steps: [
           'Adres çubuğuna tıkla (ya da Ctrl+L).',

@@ -123,3 +123,65 @@ test('the UI can only name visits by id', async () => {
   ).rejects.toThrow()
   expect(await tabUrl(app)).toBe(`${site.origin}/`)
 })
+
+/** Which view is on top: the browser UI ('ui') or a website ('page'). */
+const topView = (): Promise<string> =>
+  app.evaluate(({ BaseWindow }) => {
+    const children = BaseWindow.getAllWindows()[0]?.contentView.children ?? []
+    const top = children.at(-1)
+    if (!top || !('webContents' in top)) return 'none'
+    return (top as Electron.WebContentsView).webContents.getURL().startsWith('app://')
+      ? 'ui'
+      : 'page'
+  })
+
+test('typing shows visits under the address bar, above the page; arrows and Enter open one', async () => {
+  await visit('/')
+  await visit('/second')
+  await visit('/tall')
+  await expect.poll(recorded).toHaveLength(3)
+  const address = ui.getByLabel('Adres çubuğu')
+  const list = ui.getByRole('listbox', { name: 'Öneriler' })
+  expect(await topView()).toBe('page')
+
+  await address.click()
+  await address.fill('second')
+  await expect(list).toBeVisible()
+  const options = list.getByRole('option')
+  await expect(options.first()).toContainText('Second Page')
+  // The list covers the page: the browser UI is above it while it is open.
+  await expect.poll(topView).toBe('ui')
+
+  // Esc closes the list (the typed text stays); the page is on top again.
+  await address.press('Escape')
+  await expect(list).toBeHidden()
+  await expect.poll(topView).toBe('page')
+  await expect(address).toHaveValue('second')
+
+  await address.fill('secon')
+  await expect(list).toBeVisible()
+  await address.press('ArrowDown')
+  await expect(options.first()).toHaveAttribute('aria-selected', 'true')
+  await address.press('Enter')
+  await expect.poll(() => tabUrl(app)).toBe(`${site.origin}/second`)
+  await expect(list).toBeHidden()
+  await expect.poll(topView).toBe('page')
+})
+
+test('a click on a suggestion opens it; nothing is suggested in an empty bar', async () => {
+  await visit('/')
+  await visit('/second')
+  await expect.poll(recorded).toHaveLength(2)
+  const address = ui.getByLabel('Adres çubuğu')
+  const list = ui.getByRole('listbox', { name: 'Öneriler' })
+
+  await address.click()
+  await address.fill('')
+  await new Promise((resolve) => setTimeout(resolve, 400))
+  await expect(list).toBeHidden()
+
+  await address.fill('teneke test')
+  await list.getByRole('option', { name: /Teneke Test Page/ }).click()
+  await expect.poll(() => tabUrl(app)).toBe(`${site.origin}/`)
+  await expect.poll(topView).toBe('page')
+})

@@ -121,3 +121,11 @@ export const historyListArgs = z.tuple([
     .strict()
     .nullable()
 ])
+
+/** Text typed in the address bar, for suggestions (may be empty). */
+export const suggestArgs = z.tuple([
+  z
+    .string()
+    .max(MAX_ADDRESS_INPUT_LENGTH)
+    .refine((value) => !/\p{Cc}/u.test(value), 'Control characters are not allowed')
+])

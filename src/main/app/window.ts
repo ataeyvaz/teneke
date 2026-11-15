@@ -9,6 +9,12 @@ import { resolveDualSearchTemplates } from './dual-search-config'
 import { PERMISSION_BAR_HEIGHT, TITLE_MOTTO } from '@shared/constants'
 import { IpcChannel, type TabList, type TabState, type UiPanel } from '@shared/ipc'
 import type { HistoryStore } from '../history/HistoryStore'
+import type { Suggestion } from '@shared/history'
+import {
+  combineSuggestions,
+  fetchSuggestions,
+  MAX_HISTORY_SUGGESTIONS
+} from '../history/suggestions'
 import type { PermissionPromptView, SiteStatus } from '@shared/permissions'
 import {
   acceptsAnswer,
@@ -80,7 +86,9 @@ export function createMainWindow(
       session: sessions.uiSession
     }
   })
-  uiView.setBackgroundColor('#171717')
+  // Clear: the UI paints its own background, except over the page area while
+  // the address bar's suggestion list is open above the pages (see overlay).
+  uiView.setBackgroundColor('#00000000')
   guardUiNavigation(uiView.webContents, ui.origin)
   // Right-click in the address bar: cut / copy / paste / select all.
   uiView.webContents.on('context-menu', (_event, params) => {
@@ -141,6 +149,7 @@ export function createMainWindow(
   const setHtmlFullscreen = (fullscreen: boolean): void => {
     if (win.isDestroyed() || htmlFullscreen === fullscreen) return
     htmlFullscreen = fullscreen
+    if (fullscreen) setOverlay(false)
     uiView.setVisible(!fullscreen)
     win.setFullScreen(fullscreen)
     layout()
@@ -271,6 +280,28 @@ export function createMainWindow(
     if (win.isDestroyed() || uiView.webContents.isDestroyed()) return
     uiView.webContents.send(IpcChannel.siteStatus, siteStatus)
   }
+  // Address bar suggestions: visits from this profile's history and, when the
+  // setting allows, the search engine's (the private window gets neither).
+  const suggest = async (text: string): Promise<Suggestion[]> => {
+    if (!history) return []
+    const visits = history.suggest(text, MAX_HISTORY_SUGGESTIONS)
+    const current = settings.get()
+    const searches = current.searchSuggestions
+      ? await fetchSuggestions(sessions.servicesSession, current.searchEngine, text)
+      : []
+    return combineSuggestions(text, visits, searches)
+  }
+  // The suggestion list must cover the page: the UI view goes above the
+  // pages while it is open, and back below them afterwards.
+  let raised = false
+  const setOverlay = (raise: boolean): void => {
+    if (win.isDestroyed() || raised === raise) return
+    if (raise && htmlFullscreen) return
+    raised = raise
+    if (raise) win.contentView.addChildView(uiView)
+    else win.contentView.addChildView(uiView, 0)
+  }
+
   const permissionControl: PermissionControl = {
     answer: (promptId, answer) => {
       const shown = prompt ? { id: prompt.view.id, shownAt: prompt.shownAt } : null
@@ -316,7 +347,9 @@ export function createMainWindow(
     capture,
     record: recorder,
     permissions: permissionControl,
-    pdf: pdfBasket
+    pdf: pdfBasket,
+    suggest,
+    overlay: setOverlay
   })
 
   const layout = (): void => {
@@ -380,6 +413,8 @@ export function createMainWindow(
     if (win.isDestroyed()) return
     // A reloaded UI has no selection screen: never leave the pages hidden.
     capture.cancel()
+    // ...and no open suggestion list: the pages come back on top.
+    setOverlay(false)
     // ...and no recorder: keep what was recorded so far.
     recorder.abandon()
     const state = tabs.activeState()

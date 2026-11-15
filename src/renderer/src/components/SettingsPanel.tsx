@@ -292,6 +292,14 @@ export function SettingsPanel({
               }}
             />
             <Toggle
+              label="Yazarken arama önerileri göster"
+              hint="Adres çubuğuna yazdığın her harf seçili arama motoruna gider ve öneriler gelir. DuckDuckGo, Google ve Brave öneri verir; Bing ve Startpage vermez. Geçmişten gelen öneriler her durumda bu bilgisayarda kalır. Gizli pencerede kapalıdır."
+              checked={settings.searchSuggestions}
+              onChange={(enabled) => {
+                run('setSetting', window.teneke.setSetting('searchSuggestions', enabled))
+              }}
+            />
+            <Toggle
               label="Adres çubuğunda komutları anla"
               hint="“gmail adresine git” yazınca ya da söyleyince Gmail açılır; “kuş ara” kuş araması yapar. Sesle yazmak için adres çubuğundayken Win+H’ye bas (Windows’un sesle yazması; sesin Microsoft’a gider)."
               checked={settings.addressCommands}

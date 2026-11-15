@@ -95,6 +95,12 @@ export function App(): React.JSX.Element {
   const [tab, setTab] = useState<TabState>(EMPTY_STATE)
   const [tabList, setTabList] = useState<TabList>(EMPTY_LIST)
   const [focusToken, setFocusToken] = useState(0)
+  // The address bar's suggestion list is open: this view sits above the
+  // pages, so its page area must stay clear (the pages show through).
+  const [overlay, setOverlay] = useState(false)
+  useEffect(() => {
+    run('setOverlay', window.teneke.setOverlay(overlay))
+  }, [overlay])
   const online = useOnline()
 
   useEffect(() => window.teneke.onTabState(setTab), [])
@@ -313,6 +319,8 @@ export function App(): React.JSX.Element {
       <AddressBar
         url={tab.startPage ? '' : tab.url}
         focusToken={focusToken}
+        listOpensUp={barAtBottom}
+        onListChange={setOverlay}
         commandSites={
           (settings ?? DEFAULT_SETTINGS).addressCommands
             ? (settings ?? DEFAULT_SETTINGS).startPage.customSites
@@ -557,7 +565,7 @@ export function App(): React.JSX.Element {
   ) : null
 
   return (
-    <div className="flex h-screen flex-col bg-neutral-900">
+    <div className={`flex h-screen flex-col ${overlay ? '' : 'bg-neutral-900'}`}>
       {!tabsOnLeft && <TabStrip list={tabList} />}
       {!barAtBottom && toolbar}
       <div className="flex min-h-0 flex-1">

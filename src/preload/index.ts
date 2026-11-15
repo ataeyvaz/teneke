@@ -15,7 +15,7 @@ import type {
   SiteStatus
 } from '@shared/permissions'
 import type { Settings, SettingKey, WeatherPlace } from '@shared/settings'
-import type { HistoryCursor, HistoryPage, OpenDisposition } from '@shared/history'
+import type { HistoryCursor, HistoryPage, OpenDisposition, Suggestion } from '@shared/history'
 import type { TranslateAction } from '@shared/translation'
 import type {
   CaptureAction,
@@ -227,6 +227,10 @@ const api = {
     request<boolean>(IpcChannel.historyOpen, id, disposition),
   historyRemove: (id: number): Promise<boolean> => request<boolean>(IpcChannel.historyRemove, id),
   historyClear: (): Promise<void> => invoke(IpcChannel.historyClear),
+  /** Address bar suggestions (visits by id, searches as text). */
+  suggest: (text: string): Promise<Suggestion[]> => request<Suggestion[]>(IpcChannel.suggest, text),
+  /** The suggestion list opened / closed: the UI goes above / below the pages. */
+  setOverlay: (raised: boolean): Promise<void> => invoke(IpcChannel.setOverlay, raised),
 
   /** Subscribe to active tab updates. Returns an unsubscribe function. */
   onTabState: (listener: (state: TabState) => void): (() => void) => {

@@ -115,7 +115,15 @@ export const IpcChannel = {
   /** UI -> main: delete one visit (id); returns whether it existed. */
   historyRemove: 'history:remove',
   /** UI -> main: delete the whole history. */
-  historyClear: 'history:clear'
+  historyClear: 'history:clear',
+  /** UI -> main: suggestions for text typed in the address bar; returns Suggestion[]. */
+  suggest: 'suggest:query',
+  /**
+   * UI -> main: the address bar's suggestion list opened / closed (boolean).
+   * While open the UI view is put above the pages (its page area is clear)
+   * so the list can cover them.
+   */
+  setOverlay: 'ui:overlay'
 } as const
 
 /** Panels the main process may ask the UI to show (keyboard shortcuts). */

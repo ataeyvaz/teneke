@@ -1,6 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { addressCommand, commandAddressLabel, type NamedSite } from '@shared/address-commands'
 import { MAX_ADDRESS_INPUT_LENGTH } from '@shared/ipc'
+import type { Suggestion } from '@shared/history'
+import { hostLabel } from '../lib/history'
 import { completeWithCom } from '../lib/address'
 import { addressBarLabel, securityOf } from '../lib/display'
 import { run } from '../lib/ipc'
@@ -14,7 +16,14 @@ interface AddressBarProps {
    * user added to the start page; null when the setting is off.
    */
   commandSites: readonly NamedSite[] | null
+  /** The address bar is at the bottom: the suggestion list opens upward. */
+  listOpensUp: boolean
+  /** The suggestion list opened (true) or closed: it must cover the page. */
+  onListChange: (open: boolean) => void
 }
+
+/** Suggestions are asked for this long after the last key press. */
+const SUGGEST_DELAY_MS = 120
 
 /**
  * Shows the site (e.g. "example.com") while idle; shows the full URL and lets
@@ -27,7 +36,13 @@ interface AddressBarProps {
  * replaces it and Ctrl+C copies the full URL; a second click places the caret.
  * Esc first brings back the original address, a second Esc leaves the bar.
  */
-export function AddressBar({ url, focusToken, commandSites }: AddressBarProps): React.JSX.Element {
+export function AddressBar({
+  url,
+  focusToken,
+  commandSites,
+  listOpensUp,
+  onListChange
+}: AddressBarProps): React.JSX.Element {
   const inputRef = useRef<HTMLInputElement>(null)
   const [draft, setDraft] = useState<string | null>(null)
   const editing = draft !== null
@@ -38,6 +53,37 @@ export function AddressBar({ url, focusToken, commandSites }: AddressBarProps): 
     draft !== null && draft !== url && commandSites !== null
       ? addressCommand(draft, commandSites)
       : null
+  // Suggestions for what is typed (history and search), and the one the
+  // arrow keys picked (-1: none, Enter does what was typed).
+  const [suggestions, setSuggestions] = useState<Suggestion[]>([])
+  const [selected, setSelected] = useState(-1)
+  const listOpen = editing && suggestions.length > 0
+  useEffect(() => {
+    onListChange(listOpen)
+  }, [listOpen, onListChange])
+  useEffect(() => {
+    let current = true
+    const timer = setTimeout(() => {
+      if (draft === null || draft.trim() === '' || draft === url) {
+        setSuggestions([])
+        return
+      }
+      window.teneke
+        .suggest(draft)
+        .then((list) => {
+          if (!current) return
+          setSuggestions(list)
+          setSelected(-1)
+        })
+        .catch((error: unknown) => {
+          console.error('[ui] suggest failed:', error)
+        })
+    }, SUGGEST_DELAY_MS)
+    return () => {
+      current = false
+      clearTimeout(timer)
+    }
+  }, [draft, url])
   // Select everything once the full URL has replaced the site label.
   const selectOnEdit = useRef(false)
   // The click that focused the bar must not collapse that selection on mouseup.
@@ -56,6 +102,14 @@ export function AddressBar({ url, focusToken, commandSites }: AddressBarProps): 
     if (focusToken > 0) inputRef.current?.focus()
   }, [focusToken])
 
+  /** Opens a suggestion: a visit by its id (main looks it up), a search as typed text. */
+  const choose = (suggestion: Suggestion): void => {
+    if (suggestion.kind === 'search') run('navigate', window.teneke.navigate(suggestion.text))
+    else run('historyOpen', window.teneke.historyOpen(suggestion.id, 'current'))
+    setSuggestions([])
+    inputRef.current?.blur()
+  }
+
   const submit = (complete = false): void => {
     const typed = (draft ?? '').trim()
     const text = complete ? completeWithCom(typed) : typed
@@ -65,7 +119,7 @@ export function AddressBar({ url, focusToken, commandSites }: AddressBarProps): 
 
   return (
     <form
-      className="flex h-8 min-w-0 flex-1 items-center gap-2 rounded-full bg-neutral-800 px-3 focus-within:outline-2 focus-within:outline-sky-500"
+      className="relative flex h-8 min-w-0 flex-1 items-center gap-2 rounded-full bg-neutral-800 px-3 focus-within:outline-2 focus-within:outline-sky-500"
       onSubmit={(event) => {
         event.preventDefault()
         submit()
@@ -119,6 +173,27 @@ export function AddressBar({ url, focusToken, commandSites }: AddressBarProps): 
           setDraft(event.target.value)
         }}
         onKeyDown={(event) => {
+          // The suggestion list: arrows pick, Enter opens the pick, Esc closes it.
+          if (listOpen && (event.key === 'ArrowDown' || event.key === 'ArrowUp')) {
+            event.preventDefault()
+            const step = event.key === 'ArrowDown' ? 1 : -1
+            setSelected((index) => {
+              const count = suggestions.length
+              return ((index + 1 + step + count + 1) % (count + 1)) - 1
+            })
+            return
+          }
+          const picked = suggestions[selected]
+          if (listOpen && event.key === 'Enter' && !event.ctrlKey && picked) {
+            event.preventDefault()
+            choose(picked)
+            return
+          }
+          if (listOpen && event.key === 'Escape') {
+            event.preventDefault()
+            setSuggestions([])
+            return
+          }
           if (event.key === 'Escape') {
             event.preventDefault()
             if (draft !== null && draft !== url) {
@@ -148,6 +223,70 @@ export function AddressBar({ url, focusToken, commandSites }: AddressBarProps): 
             ? `↵ ${commandAddressLabel(command.address)} açılır`
             : `↵ Aranır: ${command.query}`}
         </span>
+      )}
+      {listOpen && (
+        <ul
+          role="listbox"
+          aria-label="Öneriler"
+          className={`absolute inset-x-0 z-30 overflow-hidden rounded-xl bg-neutral-800 py-1 text-sm shadow-2xl ring-1 ring-neutral-700 ${
+            listOpensUp ? 'bottom-full mb-2' : 'top-full mt-2'
+          }`}
+        >
+          {suggestions.map((suggestion, index) => (
+            <li
+              key={
+                suggestion.kind === 'search' ? `s:${suggestion.text}` : `h:${String(suggestion.id)}`
+              }
+              role="option"
+              aria-selected={index === selected}
+              // mousedown, not click: the input keeps the focus (no blur first).
+              onMouseDown={(event) => {
+                event.preventDefault()
+                choose(suggestion)
+              }}
+              onMouseEnter={() => {
+                setSelected(index)
+              }}
+              className={`flex cursor-pointer items-center gap-3 px-3 py-1.5 ${
+                index === selected ? 'bg-sky-600/40' : 'hover:bg-neutral-700'
+              }`}
+            >
+              <svg
+                viewBox="0 0 24 24"
+                className="size-4 shrink-0 text-neutral-400"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                aria-hidden="true"
+              >
+                {suggestion.kind === 'search' ? (
+                  <>
+                    <circle cx="11" cy="11" r="6" />
+                    <path d="m20 20-4.5-4.5" />
+                  </>
+                ) : (
+                  <>
+                    <circle cx="12" cy="12" r="8" />
+                    <path d="M12 8v4l3 2" />
+                  </>
+                )}
+              </svg>
+              {suggestion.kind === 'search' ? (
+                <span className="truncate text-neutral-100">{suggestion.text}</span>
+              ) : (
+                <span className="flex min-w-0 items-baseline gap-2">
+                  <span className="truncate text-neutral-100">
+                    {suggestion.title === '' ? hostLabel(suggestion.url) : suggestion.title}
+                  </span>
+                  <span className="shrink-0 truncate text-xs text-sky-300">
+                    {hostLabel(suggestion.url)}
+                  </span>
+                </span>
+              )}
+            </li>
+          ))}
+        </ul>
       )}
     </form>
   )
