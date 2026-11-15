@@ -78,9 +78,13 @@ async function main() {
 
   console.log('Run')
   const port = 9300 + Math.floor(Math.random() * 500)
-  const child = spawn(exe, [`--user-data-dir=${profile}`, `--remote-debugging-port=${String(port)}`], {
-    stdio: 'ignore'
-  })
+  const child = spawn(
+    exe,
+    [`--user-data-dir=${profile}`, `--remote-debugging-port=${String(port)}`],
+    {
+      stdio: 'ignore'
+    }
+  )
   try {
     let browser = null
     for (let i = 0; i < 40 && !browser; i++) {
