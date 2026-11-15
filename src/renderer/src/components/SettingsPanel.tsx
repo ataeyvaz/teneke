@@ -241,6 +241,16 @@ export function SettingsPanel({
               </Button>
             )}
           </div>
+          <div className="mt-4">
+            <Toggle
+              label="Hızlı indirme (paralel bağlantı, deneysel)"
+              hint="Büyük dosyaları aynı anda birkaç parçada indirir. Yalnız sunucu buna izin veriyorsa ve bağlantı başına hız sınırı koyuyorsa hızlanır (denemede 2,4 kat); hat yavaşsa fark etmez, bazı siteler çok bağlantıyı engelleyebilir. Tarayıcıyı kapatıp açınca geçerli olur."
+              checked={settings.parallelDownloads}
+              onChange={(enabled) => {
+                run('setSetting', window.teneke.setSetting('parallelDownloads', enabled))
+              }}
+            />
+          </div>
         </Section>
 
         <Section

@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs'
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
@@ -182,4 +182,52 @@ test('downloaded files carry the "from the internet" mark for Windows and antivi
   const mark = join(folder, 'teneke-indirme.txt:Zone.Identifier')
   await expect.poll(() => existsSync(mark)).toBe(true)
   expect(readFileSync(mark, 'utf8')).toMatch(/ZoneId=\d/)
+})
+
+// "Hızlı indirme" (parallel connections) applies at the next start.
+test('fast download: off, one connection; on after a restart, several pieces at once', async () => {
+  test.setTimeout(90_000)
+  const profile = mkdtempSync(join(tmpdir(), 'teneke-parallel-'))
+  const run = async (): Promise<void> => {
+    await app.close()
+    app = await launchApp({ profile })
+    ui = await uiPage(app)
+    await app.evaluate(({ dialog }, chosen) => {
+      dialog.showOpenDialog = () => Promise.resolve({ canceled: false, filePaths: [chosen] })
+    }, folder)
+    await ui.evaluate(() => window.teneke.chooseDownloadDirectory())
+  }
+  const ranged = (): string[] => site.rangeRequests?.() ?? []
+  const done = (): Promise<boolean> =>
+    ui.evaluate(async () =>
+      (await window.teneke.getDownloads()).some(
+        (d) => d.fileName === 'ranged.bin' && d.status === 'completed'
+      )
+    )
+  try {
+    await run()
+    expect((await ui.evaluate(() => window.teneke.getSettings())).parallelDownloads).toBe(false)
+    await typeAddress(ui, `${site.origin}/ranged.bin`)
+    await expect.poll(done, { timeout: 20_000 }).toBe(true)
+    expect(ranged()).toEqual(['none'])
+    await ui.evaluate(() => window.teneke.clearDownloads())
+    rmSync(join(folder, 'ranged.bin'), { force: true })
+
+    expect(await ui.evaluate(() => window.teneke.setSetting('parallelDownloads', true))).toBe(true)
+    await run()
+    await typeAddress(ui, `${site.origin}/ranged.bin`)
+    await expect.poll(done, { timeout: 20_000 }).toBe(true)
+    // The first request, then pieces from further into the file.
+    const second = ranged().slice(1)
+    expect(second[0]).toBe('none')
+    expect(second.some((range) => range.startsWith('bytes='))).toBe(true)
+    expect(statSync(join(folder, 'ranged.bin')).size).toBe(6 * 1024 * 1024)
+  } finally {
+    await app.close().catch(() => undefined)
+    try {
+      rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 })
+    } catch (error) {
+      console.warn('Could not remove test profile:', error)
+    }
+  }
 })

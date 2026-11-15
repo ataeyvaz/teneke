@@ -162,7 +162,8 @@ export const SETTING_SCHEMAS = {
   searchSuggestions: z.boolean(),
   bookmarkBar: z.enum(BOOKMARK_BAR_MODES),
   restoreSession: z.boolean(),
-  safeBrowsing: z.boolean()
+  safeBrowsing: z.boolean(),
+  parallelDownloads: z.boolean()
 } satisfies { [K in SettingKey]: z.ZodType<Settings[K]> }
 
 export function isSettingKey(value: unknown): value is SettingKey {

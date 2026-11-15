@@ -313,6 +313,15 @@ export const HELP_TOPICS: readonly HelpTopic[] = [
         setting: 'downloads'
       },
       {
+        heading: 'Hızlı indirme (deneysel)',
+        steps: [
+          'Ayarlar’daki “İndirmeler” bölümünde “Hızlı indirme”yi aç ve tarayıcıyı kapatıp yeniden aç.',
+          'Büyük dosyalar aynı anda birkaç parçada iner. Yalnız sunucu buna izin veriyorsa ve her bağlantıya hız sınırı koyuyorsa hızlanır.'
+        ],
+        setting: 'downloads',
+        note: 'Hattın kendisi yavaşsa fark etmez. Bir site indirmeyi yarıda keserse ya da engellerse bu ayarı kapat.'
+      },
+      {
         heading: 'Program dosyaları (.exe gibi)',
         steps: [
           'Program türündeki dosyalar inince saklamak isteyip istemediğin sorulur; sen onaylamadan dosya kullanılamaz.'

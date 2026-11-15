@@ -142,6 +142,18 @@ function prepareUiSession(ui: UiSource): void {
 if (!app.requestSingleInstanceLock()) {
   app.quit()
 } else {
+  // The database and the settings are read before Chromium starts: some
+  // settings are startup switches that cannot change while it runs.
+  const db = openUserDatabase()
+  const settings = new SettingsStore(db)
+  // "Hızlı indirme" (owner decision 2026-11-12: measure, then a setting that
+  // is off by default). Measured 2026-11-15: Chromium's own parallel
+  // downloading works in Electron 45 (3 connections, 2.4x faster from a
+  // server that limits each connection; no harm from servers without ranges).
+  if (settings.get().parallelDownloads) {
+    app.commandLine.appendSwitch('enable-features', 'ParallelDownloading')
+  }
+
   app.on('second-instance', () => {
     const [win] = BaseWindow.getAllWindows()
     if (win) {
@@ -153,7 +165,6 @@ if (!app.requestSingleInstanceLock()) {
   app
     .whenReady()
     .then(() => {
-      const db = openUserDatabase()
       // Site permissions (camera, microphone...): remembered answers come
       // from the database; anything undecided is asked in the question bar
       // of the window showing the tab.
@@ -167,7 +178,6 @@ if (!app.requestSingleInstanceLock()) {
       if (process.platform !== 'darwin') Menu.setApplicationMenu(null)
       const ui = resolveUiSource()
       prepareUiSession(ui)
-      const settings = new SettingsStore(db)
       // Browsing history: visits older than the setting allows are deleted at
       // startup, every few hours and when the setting changes.
       const history = new HistoryStore(db)

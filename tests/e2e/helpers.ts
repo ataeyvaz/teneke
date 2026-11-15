@@ -22,6 +22,8 @@ declare global {
 export interface TestSite {
   origin: string
   close: () => Promise<void>
+  /** Range headers of the requests for /ranged.bin ("none" without one). */
+  rangeRequests?: () => string[]
 }
 
 const PAGES: Record<string, { title: string; body: string }> = {
@@ -166,6 +168,7 @@ const PAGES: Record<string, { title: string; body: string }> = {
 }
 
 export async function startTestSite(): Promise<TestSite> {
+  const ranged: string[] = []
   const server: Server = createServer((req, res) => {
     // A file download (the name tries to escape the download folder).
     if (req.url === '/download.txt') {
@@ -178,6 +181,43 @@ export async function startTestSite(): Promise<TestSite> {
     }
     // A slow download (2 MB in 64 KB steps every 100 ms, about 3 s) so the
     // panel can show progress and pause / resume / cancel can be tried.
+    // 6 MB that a server sends at 1 MB/s per connection, in pieces on request
+    // (Range) with a validator: what parallel downloading needs.
+    if (req.url === '/ranged.bin') {
+      const size = 6 * 1024 * 1024
+      ranged.push(req.headers.range ?? 'none')
+      const match = /bytes=(\d+)-(\d*)/.exec(req.headers.range ?? '')
+      const start = match ? Number(match[1]) : 0
+      const end = match?.[2] ? Number(match[2]) : size - 1
+      const headers = {
+        'Content-Type': 'application/octet-stream',
+        'Accept-Ranges': 'bytes',
+        ETag: '"ranged-1"',
+        'Content-Disposition': 'attachment; filename="ranged.bin"',
+        'Content-Length': String(end - start + 1)
+      }
+      res.writeHead(
+        match ? 206 : 200,
+        match
+          ? { ...headers, 'Content-Range': `bytes ${String(start)}-${String(end)}/${String(size)}` }
+          : headers
+      )
+      let at = start
+      const timer = setInterval(() => {
+        if (at > end || res.destroyed) {
+          clearInterval(timer)
+          res.end()
+          return
+        }
+        const next = Math.min(end + 1, at + 100 * 1024)
+        res.write(Buffer.alloc(next - at, 3))
+        at = next
+      }, 100)
+      req.on('close', () => {
+        clearInterval(timer)
+      })
+      return
+    }
     if (req.url === '/slow.bin') {
       const chunk = Buffer.alloc(64 * 1024, 7)
       const steps = 32
@@ -227,6 +267,7 @@ export async function startTestSite(): Promise<TestSite> {
   const { port } = server.address() as AddressInfo
   return {
     origin: `http://127.0.0.1:${String(port)}`,
+    rangeRequests: () => [...ranged],
     close: () =>
       new Promise<void>((resolve, reject) => {
         server.close((error) => {

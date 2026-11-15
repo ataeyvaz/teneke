@@ -149,3 +149,13 @@ describe('setting rules', () => {
     expect(searchTemplateOf('duckduckgo')).toBe('https://duckduckgo.com/?q=%s')
   })
 })
+
+describe('fast download setting', () => {
+  it('is off by default and only takes true / false', () => {
+    expect(DEFAULT_SETTINGS.parallelDownloads).toBe(false)
+    const store = new SettingsStore(memoryDb())
+    expect(store.set('parallelDownloads', true)).toBe(true)
+    expect(store.get().parallelDownloads).toBe(true)
+    expect(store.set('parallelDownloads', 'yes')).toBe(false)
+  })
+})

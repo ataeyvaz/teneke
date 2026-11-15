@@ -133,6 +133,8 @@ export interface Settings {
   restoreSession: boolean
   /** Warn before deceptive (phishing) and malicious sites (lists checked on this computer). */
   safeBrowsing: boolean
+  /** Download big files over several connections at once (applies after a restart). */
+  parallelDownloads: boolean
 }
 
 /** Choices for tab sleeping, in minutes (0 = never). */
@@ -186,7 +188,9 @@ export const DEFAULT_SETTINGS: Settings = {
   bookmarkBar: 'new-tab',
   // Owner decision 2026-11-15: continue where you left off.
   restoreSession: true,
-  safeBrowsing: true
+  safeBrowsing: true,
+  // Owner decision 2026-11-12: experimental, off by default.
+  parallelDownloads: false
 }
 
 /** Search URL template of an engine ("%s" is the encoded query). */

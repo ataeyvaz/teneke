@@ -128,7 +128,7 @@ test('opening the settings with their own button marks nothing', async () => {
     .getByRole('navigation', { name: 'Yardım konuları' })
     .getByRole('button', { name: 'İndirmeler', exact: true })
     .click()
-  await help.getByRole('button', { name: 'Bu ayarı aç: İndirmeler →' }).click()
+  await help.getByRole('button', { name: 'Bu ayarı aç: İndirmeler →' }).first().click()
   await expect(settings.locator('#settings-downloads')).toHaveAttribute('data-marked', 'true')
   await settings.press('Escape')
 
