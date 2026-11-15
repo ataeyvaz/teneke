@@ -52,6 +52,7 @@ export class SessionManager {
     this.agents = buildUserAgents(app.userAgentFallback, app.getName(), app.getVersion())
     app.userAgentFallback = this.agents.own
     this.content.setUserAgent(this.agents.own)
+    this.installHeaders(this.content)
   }
 
   /**
@@ -98,6 +99,7 @@ export class SessionManager {
     const ses = session.fromPartition(`teneke-private-${randomUUID()}`)
     this.permissions.apply(ses, { site })
     ses.setUserAgent(this.agents.own)
+    this.installHeaders(ses)
     this.applyIdentity(ses)
     this.privateSessions.add(ses)
     return ses
@@ -121,10 +123,19 @@ export class SessionManager {
     return ses === this.content || this.privateSessions.has(ses)
   }
 
+  /** The header hook, before the session sends anything (see installRequestHeaders). */
+  private installHeaders(ses: Session): void {
+    installRequestHeaders(
+      ses,
+      () => this.identity?.hints ?? {},
+      (url) => this.userAgentFor(url)
+    )
+  }
+
+  /** The page identity is known: the languages follow (the hints are read per request). */
   private applyIdentity(ses: Session): void {
     if (!this.identity) return
     ses.setUserAgent(this.agents.own, this.identity.languages)
-    installRequestHeaders(ses, this.identity.hints, (url) => this.userAgentFor(url))
   }
 
   /** The user agent a site gets (see site-identity.ts). */

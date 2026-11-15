@@ -89,14 +89,20 @@ export function withClientHints(
  * Installs the header hook on a session: client hints + per-site user agent. Note: Electron allows one
  * onBeforeSendHeaders listener per session; a later feature that needs this
  * hook (e.g. the ad blocker in Phase 4) must be chained through here.
+ *
+ * Installed ONCE, when the session is set up and no request exists yet:
+ * replacing the listener while a request is on its way can stall that
+ * request (seen on CI 2026-11-15: an address typed right at startup never
+ * loaded). `hints` is read per request, so the client hints that become known
+ * a moment later apply from then on without touching the listener.
  */
 export function installRequestHeaders(
   ses: Session,
-  hints: Record<string, string>,
+  hints: () => Record<string, string>,
   userAgentFor: (url: string) => string
 ): void {
   ses.webRequest.onBeforeSendHeaders((details, callback) => {
-    const headers = withClientHints(details.url, details.requestHeaders, hints)
+    const headers = withClientHints(details.url, details.requestHeaders, hints())
     // Per-site identity (site-identity.ts) for every request to that site,
     // including ones from its service workers.
     headers['User-Agent'] = userAgentFor(details.url)
