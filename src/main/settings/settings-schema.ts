@@ -133,6 +133,7 @@ export const SETTING_SCHEMAS = {
   weather,
   dualSearch: z.boolean(),
   hideGoogleAi: z.boolean(),
+  addressCommands: z.boolean(),
   secureDns,
   httpsOnly: z.boolean(),
   adBlocker,

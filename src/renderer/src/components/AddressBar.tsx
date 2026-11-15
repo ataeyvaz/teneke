@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { addressCommand, commandAddressLabel, type NamedSite } from '@shared/address-commands'
 import { MAX_ADDRESS_INPUT_LENGTH } from '@shared/ipc'
 import { completeWithCom } from '../lib/address'
 import { addressBarLabel, securityOf } from '../lib/display'
@@ -8,6 +9,11 @@ interface AddressBarProps {
   url: string
   /** Changes whenever the main process asks to focus the address bar. */
   focusToken: number
+  /**
+   * Commands ("gmail adresine git", "kuş ara") are understood: the sites the
+   * user added to the start page; null when the setting is off.
+   */
+  commandSites: readonly NamedSite[] | null
 }
 
 /**
@@ -21,11 +27,17 @@ interface AddressBarProps {
  * replaces it and Ctrl+C copies the full URL; a second click places the caret.
  * Esc first brings back the original address, a second Esc leaves the bar.
  */
-export function AddressBar({ url, focusToken }: AddressBarProps): React.JSX.Element {
+export function AddressBar({ url, focusToken, commandSites }: AddressBarProps): React.JSX.Element {
   const inputRef = useRef<HTMLInputElement>(null)
   const [draft, setDraft] = useState<string | null>(null)
   const editing = draft !== null
   const security = securityOf(url)
+  // What Enter will do with a command, shown before it is pressed. Only a
+  // preview: the main process decides again from the text itself.
+  const command =
+    draft !== null && draft !== url && commandSites !== null
+      ? addressCommand(draft, commandSites)
+      : null
   // Select everything once the full URL has replaced the site label.
   const selectOnEdit = useRef(false)
   // The click that focused the bar must not collapse that selection on mouseup.
@@ -125,6 +137,18 @@ export function AddressBar({ url, focusToken }: AddressBarProps): React.JSX.Elem
           }
         }}
       />
+      {command && (
+        <span
+          role="status"
+          aria-label="Komut"
+          title="Enter’a basınca yapılacak olan (Ayarlar → Arama’dan kapatılabilir)"
+          className="max-w-[45%] shrink-0 truncate rounded-full bg-sky-500/20 px-2 py-0.5 text-xs text-sky-200"
+        >
+          {command.kind === 'go'
+            ? `↵ ${commandAddressLabel(command.address)} açılır`
+            : `↵ Aranır: ${command.query}`}
+        </span>
+      )}
     </form>
   )
 }

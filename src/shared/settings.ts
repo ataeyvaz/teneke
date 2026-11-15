@@ -97,6 +97,11 @@ export interface Settings {
   dualSearch: boolean
   /** Open every Google search in its plain "Web" view, without AI Overview / AI Mode. */
   hideGoogleAi: boolean
+  /**
+   * The address bar understands commands, typed or dictated: "gmail adresine
+   * git", "kuş ara" (shared/address-commands.ts).
+   */
+  addressCommands: boolean
   /** Encrypted DNS (DNS-over-HTTPS). */
   secureDns: SecureDnsChoice
   /** Upgrade http:// pages to https://; warn when a site has no HTTPS. */
@@ -145,6 +150,8 @@ export const DEFAULT_SETTINGS: Settings = {
   dualSearch: false,
   // The owner asked for Google without AI answers (2026-11-12).
   hideGoogleAi: true,
+  // The owner asked for voice commands in the address bar (2026-11-15).
+  addressCommands: true,
   secureDns: 'automatic',
   httpsOnly: true,
   adBlocker: { enabled: true, allowedSites: [] },

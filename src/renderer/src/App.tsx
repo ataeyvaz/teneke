@@ -301,7 +301,15 @@ export function App(): React.JSX.Element {
       )}
       <LoadIndicator phase={tab.loadPhase} online={online} />
       {/* A new tab shows an empty address bar, ready for typing. */}
-      <AddressBar url={tab.startPage ? '' : tab.url} focusToken={focusToken} />
+      <AddressBar
+        url={tab.startPage ? '' : tab.url}
+        focusToken={focusToken}
+        commandSites={
+          (settings ?? DEFAULT_SETTINGS).addressCommands
+            ? (settings ?? DEFAULT_SETTINGS).startPage.customSites
+            : null
+        }
+      />
       {tab.translation !== null && <TranslateButton offer={tab.translation} />}
       {blockedPopups > 0 && (
         <button

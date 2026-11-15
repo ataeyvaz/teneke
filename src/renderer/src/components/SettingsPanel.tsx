@@ -261,6 +261,14 @@ export function SettingsPanel({
               }}
             />
             <Toggle
+              label="Adres çubuğunda komutları anla"
+              hint="“gmail adresine git” yazınca ya da söyleyince Gmail açılır; “kuş ara” kuş araması yapar. Sesle yazmak için adres çubuğundayken Win+H’ye bas (Windows’un sesle yazması; sesin Microsoft’a gider)."
+              checked={settings.addressCommands}
+              onChange={(enabled) => {
+                run('setSetting', window.teneke.setSetting('addressCommands', enabled))
+              }}
+            />
+            <Toggle
               label="Google'da yapay zeka özetini gizle"
               hint="Google aramaları yapay zeka özeti ve AI Modu olmadan, yalnızca web sonuçlarıyla açılır (Google'ın resmî olmayan “Web” görünümü)."
               checked={settings.hideGoogleAi}

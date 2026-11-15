@@ -1,3 +1,4 @@
+import { addressCommand, type NamedSite } from '@shared/address-commands'
 import type { UserAgents } from '../sessions/site-identity'
 /**
  * Pure URL rules for navigation and external links. No Electron imports, so
@@ -110,6 +111,33 @@ export function analyzeAddressInput(rawInput: string, searchTemplate: string): A
   }
 
   return search()
+}
+
+/**
+ * The address bar's Enter: commands first ("gmail adresine git", "kuş ara";
+ * shared/address-commands.ts), then the normal rules. A command only ever
+ * produces text that goes through the same rules as typed text, so it cannot
+ * reach anything typing could not. `ownSites`: the sites the user added to
+ * the start page (they can be named in a command); null turns commands off.
+ */
+export function analyzeAddressBarInput(
+  rawInput: string,
+  searchTemplate: string,
+  ownSites: readonly NamedSite[] | null
+): AddressInput {
+  const command = ownSites === null ? null : addressCommand(rawInput, ownSites)
+  if (command?.kind === 'search') {
+    return {
+      kind: 'search',
+      url: searchUrl(searchTemplate, command.query),
+      query: command.query
+    }
+  }
+  if (command?.kind === 'go') {
+    const target = analyzeAddressInput(command.address, searchTemplate)
+    if (target.kind === 'url' && target.url !== 'about:blank') return target
+  }
+  return analyzeAddressInput(rawInput, searchTemplate)
 }
 
 /** A search URL from a template such as "https://duckduckgo.com/?q=%s". */

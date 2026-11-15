@@ -86,6 +86,27 @@ export const HELP_TOPICS: readonly HelpTopic[] = [
         ]
       },
       {
+        heading: 'Sesle arama yapmak ve siteye gitmek',
+        steps: [
+          'Adres çubuğuna tıkla (ya da Ctrl+L).',
+          'Win+H’ye bas: Windows’un sesle yazması açılır. Mikrofon simgesi dinlerken konuş.',
+          'Bir siteye gitmek için “gmail adresine git”, arama yapmak için “kuş ara” de.',
+          'Adres çubuğunun sağında ne yapılacağı görünür (“mail.google.com açılır” ya da “Aranır: kuş”). Doğruysa Enter’a bas.'
+        ],
+        note: 'Sesi yazıya Windows çevirir; bu sırada sesin Microsoft’a gider. Teneke yalnız yazıya dökülen cümleyi anlar. Windows’ta sesle yazma kapalıysa önce Windows ayarlarından açman gerekir.'
+      },
+      {
+        heading: 'Adres çubuğunun anladığı komutlar',
+        steps: [
+          'Siteye git: “youtube adresine git”, “vikipedi sitesini aç”, “sahibinden nokta com adresine git”, “go to gmail”.',
+          'Kısa hali, yalnız bilinen siteler için: “youtube aç”, “gmail git”, “open github”.',
+          'Arama: “kuş ara”, “istanbul hava durumu ara”, “search for birds”.',
+          'Komutları yazarak da kullanabilirsin. Kapatmak için Ayarlar’daki “Arama” bölümünde “Adres çubuğunda komutları anla”yı kapat.'
+        ],
+        setting: 'search',
+        note: 'Bilinen siteler: başlangıç sayfasındaki siteler ve kendi eklediklerin. Tanınmayan tek kelimelik bir adın sonuna “.com” eklenir; Enter’dan önce gösterilen adrese bak.'
+      },
+      {
         heading: 'Arama motorunu değiştirmek',
         steps: ['Ayarlar’da “Arama motoru” bölümünden birini seç.'],
         setting: 'search-engine'
@@ -403,6 +424,7 @@ export const HELP_TOPICS: readonly HelpTopic[] = [
       ['F1', 'Yardım'],
       ['Ctrl+L, F6, Alt+D', 'Adres çubuğuna git'],
       ['Ctrl+Enter', 'Yazdığını “www.….com” yapıp aç'],
+      ['Win+H', 'Sesle yaz (Windows); adres çubuğunda komut söylemek için'],
       ['Ctrl+T', 'Yeni sekme'],
       ['Ctrl+W, Ctrl+F4', 'Sekmeyi kapat'],
       ['Ctrl+Shift+T', 'Kapatılan sekmeyi geri aç'],

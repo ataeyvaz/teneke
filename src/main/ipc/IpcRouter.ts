@@ -12,7 +12,7 @@ import type {
 import { IpcChannel, type DownloadAction, type DownloadEntry } from '@shared/ipc'
 import type { PermissionAnswer, SitePermissionEntry, SitePermissionKind } from '@shared/permissions'
 import type { Settings, SettingKey, WeatherPlace } from '@shared/settings'
-import { analyzeAddressInput, type AddressInput } from '../app/url-policy'
+import { analyzeAddressBarInput, analyzeAddressInput, type AddressInput } from '../app/url-policy'
 import {
   booleanArgs,
   captureFinishArgs,
@@ -131,7 +131,14 @@ export class IpcRouter {
   /** Register channel handlers once, after app 'ready'. */
   register(): void {
     this.handle(IpcChannel.navigate, navigateArgs, (target, [input]) => {
-      target.navigateInput(analyzeAddressInput(input, this.services.searchTemplate()))
+      const settings = this.services.settings()
+      target.navigateInput(
+        analyzeAddressBarInput(
+          input,
+          this.services.searchTemplate(),
+          settings.addressCommands ? settings.startPage.customSites : null
+        )
+      )
     })
     this.handle(IpcChannel.getSettings, noArgs, () => this.services.settings())
     this.handle(IpcChannel.setSetting, setSettingArgs, (_target, [key, value]) => {
