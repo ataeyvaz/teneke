@@ -29,6 +29,7 @@ import { PermissionManager } from './permissions/PermissionManager'
 import { PermissionPrompts } from './permissions/PermissionPrompts'
 import { HistoryStore } from './history/HistoryStore'
 import { BookmarkStore } from './bookmarks/BookmarkStore'
+import { SafeBrowsing, THREATS_TEST_ENV } from './safety/SafeBrowsing'
 import { SessionRecorder, SessionStore } from './session/SessionRecorder'
 import { historyCutoff } from './history/history-policy'
 
@@ -236,6 +237,26 @@ if (!app.requestSingleInstanceLock()) {
       app.on('web-contents-created', (_event, contents) => {
         if (sessions.isWebSession(contents.session)) blocker.attach(contents)
       })
+      // Deceptive / malicious sites: checked first, against lists kept on this
+      // computer (owner decision 2026-11-15); stopped pages show a warning.
+      const safeBrowsing = new SafeBrowsing({
+        enabled: () => settings.get().safeBrowsing,
+        directory: join(app.getPath('userData'), 'Safe Browsing'),
+        fetchList: async (url, etag) => {
+          const response = await sessions.servicesSession.fetch(url, {
+            signal: AbortSignal.timeout(10 * 60 * 1000),
+            credentials: 'omit',
+            headers: etag === null ? {} : { 'If-None-Match': etag }
+          })
+          return {
+            status: response.status,
+            text: response.status === 200 ? await response.text() : '',
+            etag: response.headers.get('etag')
+          }
+        }
+      })
+      void safeBrowsing.start(app.isPackaged ? undefined : process.env[THREATS_TEST_ENV])
+      requests.addBeforeRequest('safe-browsing', safeBrowsing.rule)
       requests.addBeforeRequest('ad-blocker', blocker.rule)
       requests.addHeadersReceived('ad-blocker', blocker.headersRule)
       const httpsUpgrader = new HttpsUpgrader(() => settings.get().httpsOnly)
@@ -302,6 +323,7 @@ if (!app.requestSingleInstanceLock()) {
       ipc.register()
       app.on('will-quit', () => {
         sessionRecorder.stop()
+        safeBrowsing.stop()
         weather.stop()
         downloads.dispose()
         translator.dispose()
@@ -348,6 +370,7 @@ if (!app.requestSingleInstanceLock()) {
         settings,
         downloads,
         httpsFallback: httpsUpgrader,
+        safeBrowsing,
         siteAdBlock,
         bookmarks,
         pageTranslation,

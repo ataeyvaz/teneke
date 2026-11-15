@@ -18,6 +18,10 @@ interface ErrorPageProps {
  */
 export function ErrorPage({ error, canGoBack, onHome }: ErrorPageProps): React.JSX.Element {
   const text = describeLoadError(error.description)
+  // The site is on a deceptive / malicious site list: stopped before loading.
+  if (error.threat !== null) {
+    return <ThreatWarning error={error} canGoBack={canGoBack} onHome={onHome} />
+  }
   // An http:// address was upgraded and HTTPS did not work (any reason,
   // including a certificate problem): the user may continue over HTTP.
   if (error.httpsUpgradeFailed) {
@@ -162,6 +166,84 @@ function NoHttpsWarning({ error, canGoBack, onHome }: ErrorPageProps): React.JSX
             şifresiz açılır.
           </p>
           <p>Hata kodu: {error.description}</p>
+        </details>
+      </div>
+    </main>
+  )
+}
+
+const THREAT_TEXT = {
+  phishing: {
+    title: 'Sahte site uyarısı',
+    lead: 'sitesi kimlik avı (sahte site) olarak biliniyor.',
+    body: 'Bu tür siteler tanıdığın bir şirketi ya da bankayı taklit eder ve şifreni, kart bilgilerini ya da kişisel bilgilerini çalmaya çalışır. Bu sitede hiçbir bilgi girme.'
+  },
+  malware: {
+    title: 'Zararlı site uyarısı',
+    lead: 'sitesi zararlı yazılım dağıtan bir site olarak biliniyor.',
+    body: 'Bu site bilgisayarına virüs ya da başka zararlı programlar bulaştırmaya çalışabilir. Buradan hiçbir şey indirme ve açma.'
+  }
+} as const
+
+function ThreatWarning({ error, canGoBack, onHome }: ErrorPageProps): React.JSX.Element {
+  const text = THREAT_TEXT[error.threat ?? 'phishing']
+  return (
+    <main
+      role="alert"
+      aria-label={text.title}
+      className="flex flex-1 flex-col items-center justify-center overflow-y-auto bg-red-800 p-8 text-white"
+    >
+      <div className="max-w-xl space-y-4">
+        <svg
+          viewBox="0 0 24 24"
+          className="size-14 text-white"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z" />
+          <path d="M12 9v4M12 17h.01" />
+        </svg>
+        <h1 className="text-3xl font-semibold">{text.title}</h1>
+        <p className="text-lg">
+          <strong className="break-all">{hostOf(error.url)}</strong> {text.lead}
+        </p>
+        <p className="text-red-50">{text.body}</p>
+        <div className="flex flex-wrap gap-2 pt-2">
+          <button
+            type="button"
+            autoFocus
+            className="rounded-md bg-white px-5 py-2.5 font-semibold text-red-900 hover:bg-red-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+            onClick={() => {
+              if (canGoBack) run('back', window.teneke.back())
+              else onHome()
+            }}
+          >
+            Güvenli yere dön
+          </button>
+        </div>
+        <details className="pt-4 text-sm text-red-100">
+          <summary className="cursor-pointer">Ayrıntılar</summary>
+          <p className="mt-2">
+            Teneke bu adresi, bu bilgisayarda tutulan açık sahte ve zararlı site listeleriyle
+            karşılaştırdı (Phishing.Database, URLhaus). Adres kimseye gönderilmedi.
+          </p>
+          <p className="mt-1 break-all">Adres: {formatDisplayUrl(error.url)}</p>
+          <p className="mt-3">
+            Bu sitenin güvenli olduğundan eminsen (liste yanılmış olabilir):{' '}
+            <button
+              type="button"
+              className="underline underline-offset-2 hover:text-white focus-visible:outline-2 focus-visible:outline-white"
+              onClick={() => {
+                run('proceedPastThreat', window.teneke.proceedPastThreat())
+              }}
+            >
+              Riski anlıyorum, siteye git
+            </button>
+          </p>
         </details>
       </div>
     </main>

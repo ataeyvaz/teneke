@@ -9,6 +9,7 @@ import {
   type Session
 } from 'electron'
 import type {
+  Threat,
   LoadPhase,
   PageArea,
   Rect,
@@ -154,6 +155,12 @@ export interface TabManagerOptions {
   userAgentFor?: (url: string) => string
   /** HTTPS-only mode: failed upgrades offer "continue over HTTP". */
   httpsFallback?: HttpsFallback
+  /** Deceptive / malicious site check (SafeBrowsing). */
+  safeBrowsing?: {
+    threatFor(webContentsId: number, failedUrl: string): Threat | null
+    allow(url: string): void
+    forget(webContentsId: number): void
+  }
   /**
    * Ad blocker state for a page's site (right-click menu); null when the
    * blocker is off or the page is not a website.
@@ -217,6 +224,7 @@ export class TabManager implements NavigationTarget, CaptureSource {
       onPageInput: noop,
       userAgentFor: (): string => '',
       httpsFallback: { fallbackFor: () => null, allowHttp: noop, forget: noop },
+      safeBrowsing: { threatFor: () => null, allow: noop, forget: noop },
       siteAdBlock: () => null,
       sleepAfterMs: () => 0,
       holdsMedia: () => false,
@@ -460,7 +468,8 @@ export class TabManager implements NavigationTarget, CaptureSource {
         code,
         description,
         url: failedUrl,
-        httpsUpgradeFailed: tab.httpFallbackUrl !== null
+        httpsUpgradeFailed: tab.httpFallbackUrl !== null,
+        threat: this.options.safeBrowsing.threatFor(view.webContents.id, failedUrl)
       }
       tab.lastUrl = failedUrl
       tab.phase = 'failed'
@@ -583,6 +592,7 @@ export class TabManager implements NavigationTarget, CaptureSource {
     const webContentsId = view.webContents.id
     view.webContents.once('destroyed', () => {
       this.options.httpsFallback.forget(webContentsId)
+      this.options.safeBrowsing.forget(webContentsId)
       this.options.pageTranslation?.forget({ id: webContentsId })
       // The page of a tab put to sleep: the tab itself stays.
       if (tab.view !== view) return
@@ -944,6 +954,21 @@ export class TabManager implements NavigationTarget, CaptureSource {
    * HTTPS-only warning: the user chose to open the site over plain HTTP. The
    * address is the one main recorded for the failed upgrade (never from the UI).
    */
+  /**
+   * Deceptive site warning, "Riski anlıyorum, siteye git": the stopped page
+   * opens (its site is let through until the browser closes). Only while the
+   * warning is on screen, and only the address main stopped.
+   */
+  proceedPastThreat(): boolean {
+    const tab = this.activeTab()
+    const error = tab?.error
+    if (!tab || !error || error.threat === null) return false
+    console.warn(`[safety] The user opened a listed ${error.threat} site anyway`)
+    this.options.safeBrowsing.allow(error.url)
+    this.load(tab.view, error.url)
+    return true
+  }
+
   continueOverHttp(): boolean {
     const tab = this.activeTab()
     const url = tab?.httpFallbackUrl ?? null

@@ -16,6 +16,7 @@ export const SETTINGS_SECTIONS = [
   { id: 'ad-blocker', title: 'Reklam ve izleyici engelleyici' },
   { id: 'site-permissions', title: 'Site izinleri' },
   { id: 'tab-sleep', title: 'Sekme uyutma' },
+  { id: 'safe-browsing', title: 'Sahte ve zararlı site uyarısı' },
   { id: 'https-only', title: 'Yalnızca HTTPS' },
   { id: 'secure-dns', title: 'Güvenli DNS' }
 ] as const

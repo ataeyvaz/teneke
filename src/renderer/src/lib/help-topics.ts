@@ -482,6 +482,16 @@ export const HELP_TOPICS: readonly HelpTopic[] = [
         note: 'Belirli bir sağlayıcı seçersen ve ona ulaşılamazsa siteler açılmaz; emin değilsen “Otomatik”te bırak.'
       },
       {
+        heading: 'Sahte ya da zararlı site uyarısı',
+        steps: [
+          'Kimlik avı (sahte giriş sayfası) ya da zararlı yazılım dağıtan bir site olarak bilinen bir adrese gidersen sayfa açılmaz, kırmızı bir uyarı çıkar.',
+          '“Güvenli yere dön”e bas. Siteye yine de gitmen gerekiyorsa “Ayrıntılar”ı aç; oradaki küçük bağlantı siteyi tarayıcı kapanana kadar açar.',
+          'Uyarıyı kapatmak için Ayarlar’daki “Sahte ve zararlı site uyarısı” bölümünü kullan.'
+        ],
+        setting: 'safe-browsing',
+        note: 'Listeler bu bilgisayarda karşılaştırılır; gittiğin adresler kimseye gönderilmez. Hiçbir liste her sahte siteyi bilmez: şifre girmeden önce adres çubuğundaki site adına bak.'
+      },
+      {
         heading: 'Sertifika uyarısı çıkarsa',
         steps: [
           'Bir sitenin güvenlik belgesi geçersizse Teneke siteyi açmaz ve bir uyarı sayfası gösterir.',

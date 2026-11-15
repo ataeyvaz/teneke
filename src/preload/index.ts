@@ -68,6 +68,8 @@ const api = {
   toggleSplit: (): Promise<void> => invoke(IpcChannel.toggleSplit),
   translatePage: (action: TranslateAction): Promise<boolean> =>
     request<boolean>(IpcChannel.translatePage, action),
+  /** Deceptive site warning: open the stopped page anyway (main knows which address). */
+  proceedPastThreat: (): Promise<boolean> => request<boolean>(IpcChannel.proceedPastThreat),
   /** HTTPS-only warning: open the site over plain HTTP (main knows which address). */
   continueOverHttp: (): Promise<boolean> => request<boolean>(IpcChannel.continueOverHttp),
   setDualSearch: (enabled: boolean): Promise<void> => invoke(IpcChannel.setDualSearch, enabled),

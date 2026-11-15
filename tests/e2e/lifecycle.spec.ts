@@ -17,9 +17,13 @@ test('closing the window quits the app without errors', async () => {
   await uiPage(app)
 
   const exited = app.waitForEvent('close', { timeout: 10_000 })
-  await app.evaluate(({ BaseWindow }) => {
-    BaseWindow.getAllWindows()[0]?.close()
-  })
+  // The app may quit before this call returns its answer (that is the point):
+  // a "target closed" here is expected. What counts is checked below.
+  await app
+    .evaluate(({ BaseWindow }) => {
+      BaseWindow.getAllWindows()[0]?.close()
+    })
+    .catch(() => undefined)
   await exited
 
   expect(errors).toEqual([])

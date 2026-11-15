@@ -436,6 +436,20 @@ export function SettingsPanel({
         </Section>
 
         <Section
+          id="safe-browsing"
+          description="Kimlik avı (sahte giriş sayfaları) ve zararlı yazılım dağıtan siteler açılmadan önce uyarılırsın. Listeler günde bir kez indirilir ve bu bilgisayarda karşılaştırılır; gittiğin adresler hiçbir yere gönderilmez."
+        >
+          <Toggle
+            label="Sahte ve zararlı sitelerde uyar"
+            hint="Kaynaklar: Phishing.Database (kimlik avı) ve URLhaus (zararlı yazılım). Hiçbir liste her sahte siteyi bilmez: adres çubuğunda sitenin adını yine de kontrol et."
+            checked={settings.safeBrowsing}
+            onChange={(enabled) => {
+              run('setSetting', window.teneke.setSetting('safeBrowsing', enabled))
+            }}
+          />
+        </Section>
+
+        <Section
           id="https-only"
           description="Şifresiz (http://) adresler şifreli (https://) açılır. Site desteklemiyorsa önce uyarılırsın."
         >

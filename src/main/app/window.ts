@@ -72,6 +72,7 @@ export interface WindowDeps {
   settings: SettingsStore
   downloads: DownloadManager
   httpsFallback: HttpsFallback
+  safeBrowsing: TabManagerOptions['safeBrowsing']
   siteAdBlock: TabManagerOptions['siteAdBlock']
   bookmarks: BookmarkStore
   pageTranslation: TabManagerOptions['pageTranslation']
@@ -100,6 +101,7 @@ export function createMainWindow(deps: WindowDeps, kind: WindowKind): BaseWindow
     settings,
     downloads,
     httpsFallback,
+    safeBrowsing,
     siteAdBlock,
     bookmarks,
     pageTranslation,
@@ -266,6 +268,7 @@ export function createMainWindow(deps: WindowDeps, kind: WindowKind): BaseWindow
     },
     userAgentFor: (url) => sessions.userAgentFor(url),
     httpsFallback,
+    safeBrowsing,
     siteAdBlock,
     pageTranslation,
     translationTarget: () => settings.get().translationTarget,

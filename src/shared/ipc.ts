@@ -21,6 +21,8 @@ export const IpcChannel = {
   tabMenu: 'tab:menu',
   /** HTTPS-only warning: open the failed site over plain HTTP after all. */
   continueOverHttp: 'nav:continue-http',
+  /** Deceptive site warning: "Riski anlıyorum, siteye git" for the active tab; returns whether done. */
+  proceedPastThreat: 'safety:proceed',
   /** Address bar translate button: TranslateAction for the active tab; returns whether done. */
   translatePage: 'page:translate',
   /** Toolbar "Yan yana" button: enter or leave split view. */
@@ -231,7 +233,12 @@ export interface TabLoadError {
    * UI offers "continue over HTTP" (main remembers which address).
    */
   httpsUpgradeFailed: boolean
+  /** The page was stopped because its site is on a deceptive / malicious site list. */
+  threat: Threat | null
 }
+
+/** Why a site was stopped: a deceptive (phishing) or a malicious (malware) site. */
+export type Threat = 'phishing' | 'malware'
 
 /**
  * Stage of the current main-page load (drives the toolbar load indicator).

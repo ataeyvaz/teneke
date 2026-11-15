@@ -81,6 +81,8 @@ export interface NavigationTarget {
   showTabMenu(id: number): boolean
   /** HTTPS-only warning: load the recorded http:// address; false if none. */
   continueOverHttp(): boolean
+  /** Deceptive site warning: open the stopped page anyway; false when none is shown. */
+  proceedPastThreat(): boolean
   /** Translate button: translate / show original / open in Google Translate. */
   translatePage(action: TranslateAction): Promise<boolean>
   /** Enters split view with the active tab and its neighbour, or leaves it. */
@@ -269,6 +271,8 @@ export class IpcRouter {
       target.reopenClosedTab()
     })
     this.handle(IpcChannel.continueOverHttp, noArgs, (target) => target.continueOverHttp())
+    // The address is the one main stopped, never one sent by the UI.
+    this.handle(IpcChannel.proceedPastThreat, noArgs, (target) => target.proceedPastThreat())
     this.handle(IpcChannel.translatePage, translateArgs, (target, [action]) =>
       target.translatePage(action)
     )
