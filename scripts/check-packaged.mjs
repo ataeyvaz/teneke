@@ -138,10 +138,10 @@ async function main() {
       .flatMap((c) => c.pages())
       .map((p) => p.url())
     check(urls.includes('app://ui/index.html'), 'browser UI loads from app://ui')
-    check(
-      urls.some((u) => u.startsWith('http')),
-      `a web content view exists (${urls.filter((u) => u.startsWith('http')).join(', ') || 'none'})`
-    )
+    // A new profile opens the start page (about:blank, drawn by the UI);
+    // older versions opened a website.
+    const tabs = urls.filter((u) => u === 'about:blank' || u.startsWith('http'))
+    check(tabs.length > 0, `a web content view exists (${tabs.join(', ') || 'none'})`)
     // Built-in SQLite (node:sqlite) works in the packaged, fused app.
     check(existsSync(join(profile, 'teneke.db')), 'settings database created in the profile')
     check(!output.includes('[storage] Could not open'), 'database opened without falling back')

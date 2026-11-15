@@ -1,4 +1,6 @@
-# Packaging configuration (Phase 1: unpacked app + fuses; installer/signing/updates: Phase 5).
+# Packaging configuration. `npm run pack`: unpacked app (Fuses check);
+# `npm run dist`: Windows installer (Phase 5). Not code-signed yet (owner
+# decision 2026-11-15): Windows SmartScreen warns before the first run.
 appId: com.ataeyvaz.teneke
 productName: Teneke
 directories:
@@ -26,3 +28,24 @@ electronFuses:
 win:
   target:
     - dir
+
+# Owner decisions 2026-11-15: one click, for the current user (no admin
+# rights; updates install without a prompt), like Chrome.
+nsis:
+  oneClick: true
+  perMachine: false
+  allowElevation: false
+  createDesktopShortcut: always
+  createStartMenuShortcut: true
+  shortcutName: Teneke
+  # Uninstalling keeps the user's profile (bookmarks, history, settings).
+  deleteAppDataOnUninstall: false
+  runAfterFinish: true
+  artifactName: Teneke-Setup-${version}.${ext}
+
+# Where releases (and updates) are published: the GitHub repository.
+publish:
+  provider: github
+  owner: ataeyvaz
+  repo: teneke
+  releaseType: release
