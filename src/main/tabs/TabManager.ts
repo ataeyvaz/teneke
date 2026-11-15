@@ -97,6 +97,9 @@ interface Tab {
 /** Address of a new tab that shows the browser's start page. */
 export const START_PAGE_URL = 'about:blank'
 
+/** An address typed while a new tab's blank page loads waits at most this long. */
+const BLANK_WAIT_MS = 1500
+
 /** What a sleeping tab keeps to come back exactly where it was. */
 interface SleepingPage {
   entries: Electron.NavigationEntry[]
@@ -256,13 +259,27 @@ export class TabManager implements NavigationTarget, CaptureSource {
     const tab = this.addTab(view, url, placement)
     if (url === START_PAGE_URL) {
       // Measured 2026-11-15: an address loaded while the blank page is still
-      // committing could be lost (the tab stayed blank). It waits instead.
+      // committing could be lost (the tab stayed blank). It waits instead —
+      // for the blank page to stop loading, or at most BLANK_WAIT_MS (seen
+      // on CI: the tab stuck "loading" with the address never loaded).
       tab.blankLoading = true
-      view.webContents.once('did-stop-loading', () => {
+      let released = false
+      const release = (why: string): void => {
+        if (released) return
+        released = true
+        clearTimeout(fallback)
         tab.blankLoading = false
         const queued = tab.queuedUrl
         tab.queuedUrl = null
-        if (queued !== null && tab.view === view && isAlive(tab)) this.load(view, queued)
+        if (queued === null) return
+        console.info(`[tabs] Tab ${String(tab.id)}: loading the waiting address (${why})`)
+        if (tab.view === view && isAlive(tab)) this.load(view, queued)
+      }
+      const fallback = setTimeout(() => {
+        release('blank page still loading')
+      }, BLANK_WAIT_MS)
+      view.webContents.once('did-stop-loading', () => {
+        release('blank page loaded')
       })
     }
     this.load(view, url)
@@ -271,8 +288,10 @@ export class TabManager implements NavigationTarget, CaptureSource {
 
   /** Loads an address in a tab, after its blank start page if that is still loading. */
   private loadInTab(tab: Tab, url: string): void {
-    if (tab.blankLoading) tab.queuedUrl = url
-    else this.load(tab.view, url)
+    if (tab.blankLoading) {
+      console.info(`[tabs] Tab ${String(tab.id)}: address waits for the blank page`)
+      tab.queuedUrl = url
+    } else this.load(tab.view, url)
   }
 
   /**

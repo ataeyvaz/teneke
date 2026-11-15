@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process'
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { createServer, type Server } from 'node:http'
 import { createServer as createHttpsServer } from 'node:https'
 import type { AddressInfo } from 'node:net'
@@ -355,6 +355,20 @@ export async function launchApp(
     env: { ...env, ...options.env },
     timeout: 20_000
   })
+  // The main process' log of this run, kept in test-results/main-logs (CI
+  // uploads test-results when a test fails): rare failures leave evidence.
+  const logDir = join('test-results', 'main-logs')
+  mkdirSync(logDir, { recursive: true })
+  const logFile = join(logDir, `${String(Date.now())}-${String(app.process().pid ?? 0)}.log`)
+  const keep = (chunk: Buffer): void => {
+    try {
+      appendFileSync(logFile, chunk)
+    } catch {
+      // A log is only evidence; never fail a test over it.
+    }
+  }
+  app.process().stdout?.on('data', keep)
+  app.process().stderr?.on('data', keep)
   // 'close' fires after the app process exited, so no file is locked any more.
   // Synchronous on purpose: the test runner may exit right after the last test.
   app.once('close', () => {
