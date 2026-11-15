@@ -32,6 +32,7 @@ import { googleTranslateUrl, type PageTranslation } from '../translation/PageTra
 import { isActivatingInput, PopupGate } from './popup-gate'
 import { siteOf } from '../permissions/permission-policy'
 import { isFragmentChange } from '../history/history-policy'
+import { savableHistory, type SavedTab, type SavedWindow } from '../session/session-state'
 import { nextZoom, type FindResult, type ZoomAction } from '@shared/page-tools'
 import { isTypingInput, shouldSleep } from './tab-sleep'
 import {
@@ -193,6 +194,8 @@ export class TabManager implements NavigationTarget, CaptureSource {
   private sleepTimer: NodeJS.Timeout | null = null
   /** The page being searched by the find bar. */
   private findContents: Electron.WebContents | null = null
+  /** The tabs as they were when closing them all started (session restore). */
+  private closingSnapshot: SavedWindow | null = null
   private readonly window: BaseWindow
   private readonly options: Required<TabManagerOptions>
 
@@ -500,6 +503,7 @@ export class TabManager implements NavigationTarget, CaptureSource {
       // "Stay": the tab (and the window, if it was closing) stays open.
       tab.closeRequested = false
       this.onAllClosed = null
+      this.closingSnapshot = null
     })
     // Per-site identity: choose the site's user agent before each main-frame
     // navigation, so the page's navigator.userAgent matches its requests.
@@ -809,6 +813,9 @@ export class TabManager implements NavigationTarget, CaptureSource {
    * search is on; everything else loads in the active tab as usual.
    */
   navigateInput(input: AddressInput): void {
+    // Typed before the first tab opened (the window shows a moment before
+    // it): open one rather than losing what was typed.
+    if (!this.activeTab()) this.openTab(START_PAGE_URL)
     if (input.kind === 'search' && this.options.isDualSearchEnabled()) this.dualSearch(input.query)
     else this.navigateActive(input.url)
   }
@@ -1086,6 +1093,8 @@ export class TabManager implements NavigationTarget, CaptureSource {
    * runs and the window stays open.
    */
   requestCloseAll(onAllClosed: () => void): void {
+    // The session keeps the tabs as they are now, not as they close one by one.
+    this.closingSnapshot = this.snapshot()
     if (this.tabs.length === 0) {
       onAllClosed()
       return
@@ -1096,6 +1105,75 @@ export class TabManager implements NavigationTarget, CaptureSource {
       if (contents.isDestroyed()) continue
       contents.close({ waitForBeforeUnload: !contents.isCrashed() })
     }
+  }
+
+  /**
+   * The tabs to save for "restore the last session": each with its back /
+   * forward list (addresses and titles only), the active tab and the split.
+   */
+  snapshot(): SavedWindow {
+    if (this.closingSnapshot) return this.closingSnapshot
+    const tabs: SavedTab[] = []
+    const positions = new Map<number, number>()
+    for (const tab of this.tabs) {
+      const saved = savedTabOf(tab)
+      if (!saved) continue
+      positions.set(tab.id, tabs.length)
+      tabs.push(saved)
+    }
+    const at = (id: number | null | undefined): number | undefined =>
+      id === null || id === undefined ? undefined : positions.get(id)
+    const left = at(this.split?.leftId)
+    const right = at(this.split?.rightId)
+    return {
+      tabs,
+      activeIndex: at(this.activeTabId) ?? 0,
+      split: left !== undefined && right !== undefined ? [left, right] : null
+    }
+  }
+
+  /**
+   * Opens a saved window's tabs. They start asleep (nothing loads) and load
+   * when shown: only the active tab (and the other split pane) loads now.
+   */
+  restore(saved: SavedWindow): void {
+    // A tab the user already opened (typed an address right away) stays in front.
+    const keep = this.activeTabId
+    const ids: number[] = []
+    for (const savedTab of saved.tabs) {
+      if (savedTab.startPage) {
+        ids.push(this.openTab(this.options.newTabUrl(), { background: true, openerId: null }))
+        continue
+      }
+      const current = savedTab.entries[savedTab.index]
+      if (!current) continue
+      const view = this.createContentView()
+      const tab = this.addTab(view, current.url, { background: true, openerId: null })
+      tab.onStartPage = false
+      tab.asleep = {
+        entries: savedTab.entries.map(({ url, title }) => ({ url, title })),
+        index: savedTab.index,
+        title: current.title,
+        url: current.url
+      }
+      ids.push(tab.id)
+    }
+    const active = ids[saved.activeIndex] ?? ids[0]
+    if (active === undefined) return
+    if (keep !== null) {
+      this.activate(keep)
+      this.emitList()
+      return
+    }
+    const left = saved.split ? ids[saved.split[0]] : undefined
+    const right = saved.split ? ids[saved.split[1]] : undefined
+    if (left !== undefined && right !== undefined && left !== right) {
+      this.enterSplit(left, right, active === left || active === right ? active : left)
+    } else {
+      this.activate(active)
+    }
+    this.applyLayout()
+    this.emitList()
   }
 
   setBounds(bounds: Rectangle): void {
@@ -1398,6 +1476,22 @@ function exitPageFullscreen(contents: Electron.WebContents): void {
     .catch((error: unknown) => {
       console.warn('[tabs] Could not leave page fullscreen:', error)
     })
+}
+
+/** One tab as saved in the session; null when there is nothing to bring back. */
+function savedTabOf(tab: Tab): SavedTab | null {
+  if (tab.onStartPage && tab.error === null) return { startPage: true }
+  if (tab.asleep) {
+    const history = savableHistory(tab.asleep.entries, tab.asleep.index)
+    return history ? { startPage: false, ...history } : null
+  }
+  const contents = tab.view.webContents
+  if (contents.isDestroyed()) return null
+  const history = savableHistory(
+    contents.navigationHistory.getAllEntries(),
+    contents.navigationHistory.getActiveIndex()
+  )
+  return history ? { startPage: false, ...history } : null
 }
 
 function stateOf(tab: Tab, translation: TabTranslation | null): TabState {

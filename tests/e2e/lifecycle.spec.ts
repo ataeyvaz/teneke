@@ -102,3 +102,30 @@ for (const [answer, label, expectExit] of [
     }
   })
 }
+
+// Regression (2026-11-15): the window shows a moment before its first tab
+// opens; an address typed in that moment used to be lost (the tab stayed on
+// the start page). Measured by typing as early as the address bar exists.
+test('an address typed right at startup is not lost', async () => {
+  const site = await startTestSite()
+  const app = await launchApp()
+  try {
+    const ui = await uiPage(app)
+    await ui.getByLabel('Adres çubuğu').waitFor()
+    await ui.evaluate((url) => window.teneke.navigate(url), `${site.origin}/second`)
+    await expect.poll(() => tabUrl(app), { timeout: 10_000 }).toBe(`${site.origin}/second`)
+    // ...and no second, empty tab was opened after it.
+    await new Promise((resolve) => setTimeout(resolve, 1500))
+    const tabs = await app.evaluate(
+      ({ BaseWindow, WebContentsView }) =>
+        (BaseWindow.getAllWindows()[0]?.contentView.children ?? []).filter(
+          (view) =>
+            view instanceof WebContentsView && !view.webContents.getURL().startsWith('app://')
+        ).length
+    )
+    expect(tabs).toBe(1)
+  } finally {
+    await app.close()
+    await site.close()
+  }
+})

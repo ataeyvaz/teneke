@@ -28,6 +28,7 @@ import { PermissionManager } from './permissions/PermissionManager'
 import { PermissionPrompts } from './permissions/PermissionPrompts'
 import { HistoryStore } from './history/HistoryStore'
 import { BookmarkStore } from './bookmarks/BookmarkStore'
+import { SessionRecorder, SessionStore } from './session/SessionRecorder'
 import { historyCutoff } from './history/history-policy'
 
 /** How often visits past the retention setting are deleted while running. */
@@ -169,6 +170,14 @@ if (!app.requestSingleInstanceLock()) {
       // startup, every few hours and when the setting changes.
       const history = new HistoryStore(db)
       const bookmarks = new BookmarkStore(db)
+      // Session restore: the tabs of last time (owner decision 2026-11-15: on
+      // by default). Read once at startup, then kept up to date.
+      const sessionStore = new SessionStore(db)
+      const savedSession = settings.get().restoreSession ? sessionStore.load() : null
+      const sessionRecorder = new SessionRecorder(sessionStore, () => settings.get().restoreSession)
+      app.on('before-quit', () => {
+        sessionRecorder.save()
+      })
       const pruneHistory = (): void => {
         const cutoff = historyCutoff(settings.get().historyDays, Date.now())
         if (cutoff === null) return
@@ -183,6 +192,8 @@ if (!app.requestSingleInstanceLock()) {
       setInterval(pruneHistory, HISTORY_PRUNE_INTERVAL_MS).unref()
       let historyDays = settings.get().historyDays
       settings.subscribe((current) => {
+        // Turned off: the saved session is deleted right away.
+        if (!current.restoreSession) sessionRecorder.save()
         if (current.historyDays === historyDays) return
         historyDays = current.historyDays
         pruneHistory()
@@ -289,6 +300,7 @@ if (!app.requestSingleInstanceLock()) {
       })
       ipc.register()
       app.on('will-quit', () => {
+        sessionRecorder.stop()
         weather.stop()
         downloads.dispose()
         translator.dispose()
@@ -310,8 +322,27 @@ if (!app.requestSingleInstanceLock()) {
         prompts,
         history,
         bookmarks,
-        pageTranslation
+        pageTranslation,
+        { recorder: sessionRecorder, restore: savedSession?.windows[0] ?? null }
       )
+      // More windows were open last time: each comes back with its tabs.
+      for (const restore of savedSession?.windows.slice(1) ?? []) {
+        createMainWindow(
+          sessions,
+          ipc,
+          ui,
+          weather,
+          settings,
+          downloads,
+          httpsUpgrader,
+          siteAdBlock,
+          prompts,
+          history,
+          bookmarks,
+          pageTranslation,
+          { recorder: sessionRecorder, restore }
+        )
+      }
 
       // macOS: re-create a window when the dock icon is clicked.
       app.on('activate', () => {
@@ -328,7 +359,8 @@ if (!app.requestSingleInstanceLock()) {
             prompts,
             history,
             bookmarks,
-            pageTranslation
+            pageTranslation,
+            { recorder: sessionRecorder, restore: null }
           )
         }
       })

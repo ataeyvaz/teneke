@@ -49,6 +49,16 @@ export const HELP_TOPICS: readonly HelpTopic[] = [
         note: 'Hata sayfasındaki “Ana sayfa” düğmesi ve yan yana görünümde açılan boş taraf da bu adresi kullanır.'
       },
       {
+        heading: 'Açılışta kaldığın yerden devam etmek',
+        steps: [
+          'Teneke kapanırken açık olan sekmeler, bir sonraki açılışta sırasıyla ve yan yana görünümüyle geri gelir.',
+          'Yalnız en son baktığın sekme hemen yüklenir; diğerleri tıklayınca yüklenir.',
+          'İstemiyorsan Ayarlar’daki “Yeni sekme ve ana sayfa” bölümünde “Açılışta kaldığım yerden devam et”i kapat.'
+        ],
+        setting: 'new-tab',
+        note: 'Yalnız adresler saklanır; sayfalara yazdıkların (formlar) saklanmaz. Gizli pencere hiç saklanmaz.'
+      },
+      {
         heading: 'Bir siteyi “Sık kullanılanlar”a sabitlemek',
         steps: [
           'Yeni bir sekme aç (Ctrl+T).',

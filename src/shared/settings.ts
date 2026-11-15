@@ -129,6 +129,8 @@ export interface Settings {
   searchSuggestions: boolean
   /** Where the bookmark bar shows. */
   bookmarkBar: BookmarkBarMode
+  /** At startup, open the tabs that were open when the browser closed. */
+  restoreSession: boolean
 }
 
 /** Choices for tab sleeping, in minutes (0 = never). */
@@ -179,7 +181,9 @@ export const DEFAULT_SETTINGS: Settings = {
   historyDays: 90,
   searchSuggestions: true,
   // Owner decision 2026-11-15: on new tabs only (Ctrl+Shift+B: always).
-  bookmarkBar: 'new-tab'
+  bookmarkBar: 'new-tab',
+  // Owner decision 2026-11-15: continue where you left off.
+  restoreSession: true
 }
 
 /** Search URL template of an engine ("%s" is the encoded query). */

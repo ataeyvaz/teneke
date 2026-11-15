@@ -298,9 +298,15 @@ export async function startBadCertificateSite(): Promise<TestSite & { requests: 
  * a Teneke the owner has open (the single-instance lock is per profile).
  */
 export async function launchApp(
-  options: { env?: Record<string, string>; args?: string[] } = {}
+  options: {
+    env?: Record<string, string>
+    args?: string[]
+    /** A profile folder kept across launches (the caller removes it). */
+    profile?: string
+  } = {}
 ): Promise<ElectronApplication> {
-  const profile = mkdtempSync(join(tmpdir(), 'teneke-e2e-'))
+  const kept = options.profile
+  const profile = kept ?? mkdtempSync(join(tmpdir(), 'teneke-e2e-'))
   const env: Record<string, string> = {}
   for (const [key, value] of Object.entries(process.env)) if (value !== undefined) env[key] = value
   const app = await electron.launch({
@@ -311,6 +317,7 @@ export async function launchApp(
   // 'close' fires after the app process exited, so no file is locked any more.
   // Synchronous on purpose: the test runner may exit right after the last test.
   app.once('close', () => {
+    if (kept !== undefined) return
     try {
       rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 })
     } catch (error) {

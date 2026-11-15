@@ -157,6 +157,16 @@ export function SettingsPanel({
             açar):
           </p>
           <HomepageField current={settings.homepage} />
+          <div className="mt-4">
+            <Toggle
+              label="Açılışta kaldığım yerden devam et"
+              hint="Tarayıcıyı kapattığında açık olan sekmeler bir dahaki açılışta geri gelir; yalnız baktığın sekme hemen yüklenir. Sayfalara yazdıkların saklanmaz."
+              checked={settings.restoreSession}
+              onChange={(enabled) => {
+                run('setSetting', window.teneke.setSetting('restoreSession', enabled))
+              }}
+            />
+          </div>
         </Section>
 
         <Section

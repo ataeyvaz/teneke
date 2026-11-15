@@ -9,6 +9,8 @@ import { resolveDualSearchTemplates } from './dual-search-config'
 import { PERMISSION_BAR_HEIGHT, TITLE_MOTTO } from '@shared/constants'
 import { IpcChannel, type TabList, type TabState, type UiPanel } from '@shared/ipc'
 import type { HistoryStore } from '../history/HistoryStore'
+import type { SessionRecorder } from '../session/SessionRecorder'
+import type { SavedWindow } from '../session/session-state'
 import type { BookmarkStore } from '../bookmarks/BookmarkStore'
 import { BOOKMARK_BAR_HEIGHT } from '@shared/bookmarks'
 import { FIND_BAR_HEIGHT } from '@shared/page-tools'
@@ -73,7 +75,9 @@ export function createMainWindow(
   prompts: PermissionPrompts,
   history: HistoryStore | null,
   bookmarks: BookmarkStore,
-  pageTranslation: TabManagerOptions['pageTranslation'] = null
+  pageTranslation: TabManagerOptions['pageTranslation'] = null,
+  /** Session restore: where this window's tabs are saved, and the tabs to open. Not for the private window. */
+  session: { recorder: SessionRecorder; restore: SavedWindow | null } | null = null
 ): BaseWindow {
   const win = new BaseWindow({
     width: 1280,
@@ -179,6 +183,7 @@ export function createMainWindow(
     if (win.isDestroyed() || uiView.webContents.isDestroyed()) return
     uiView.webContents.send(IpcChannel.tabList, list)
     afterTabListChange()
+    session?.recorder.changed()
   }
 
   // A new tab (and the first tab) shows the start page unless the user chose
@@ -452,7 +457,12 @@ export function createMainWindow(
   const openHomepage = (): void => {
     if (homepageOpened || win.isDestroyed()) return
     homepageOpened = true
-    tabs.openTab(newTabUrl())
+    const saved = session?.restore
+    if (saved && saved.tabs.length > 0) tabs.restore(saved)
+    // The user may have typed an address already (it opened a tab).
+    else if (tabs.tabList().tabs.length === 0) tabs.openTab(newTabUrl())
+    // Saved from now on (not before: an empty window must not replace the last session).
+    session?.recorder.add(windowId, tabs)
   }
   uiView.webContents.once('did-finish-load', () => {
     // The window may have been closed while the UI was still loading.
@@ -531,7 +541,9 @@ export function createMainWindow(
     })
   })
 
+  const windowId = win.id
   win.on('closed', () => {
+    session?.recorder.closed(windowId)
     helloDialog?.dispose()
     recorder.abandon()
     if (clockTimer !== null) clearTimeout(clockTimer)

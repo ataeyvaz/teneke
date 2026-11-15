@@ -44,7 +44,13 @@ const MIGRATIONS: readonly string[] = [
      created_at INTEGER NOT NULL
    ) STRICT;
    CREATE INDEX bookmarks_by_position ON bookmarks (position);
-   CREATE INDEX bookmarks_by_url ON bookmarks (url)`
+   CREATE INDEX bookmarks_by_url ON bookmarks (url)`,
+  // 5: the last session (open tabs and their back/forward lists), one row
+  `CREATE TABLE session_state (
+     id       INTEGER PRIMARY KEY CHECK (id = 1),
+     data     TEXT NOT NULL,
+     saved_at INTEGER NOT NULL
+   ) STRICT`
 ]
 
 /** Opens (or creates) the database file and brings its schema up to date. */
