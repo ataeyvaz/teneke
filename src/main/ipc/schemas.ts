@@ -7,6 +7,7 @@ import {
 } from '@shared/ipc'
 import { MAX_SITE_KEY_LENGTH, PERMISSION_ANSWERS, SITE_PERMISSION_KINDS } from '@shared/permissions'
 import type { SettingKey } from '@shared/settings'
+import { MAX_BOOKMARKS, MAX_BOOKMARK_TITLE_LENGTH } from '@shared/bookmarks'
 import { MAX_HISTORY_QUERY_LENGTH, OPEN_DISPOSITIONS } from '@shared/history'
 import { TRANSLATE_ACTIONS } from '@shared/translation'
 import {
@@ -127,5 +128,19 @@ export const suggestArgs = z.tuple([
   z
     .string()
     .max(MAX_ADDRESS_INPUT_LENGTH)
+    .refine((value) => !/\p{Cc}/u.test(value), 'Control characters are not allowed')
+])
+
+/** Bookmarks: named by the ids BookmarkStore handed out. */
+const bookmarkId = z.number().int().positive().max(Number.MAX_SAFE_INTEGER)
+export const bookmarkIdArgs = z.tuple([bookmarkId])
+export const bookmarkOpenArgs = z.tuple([bookmarkId, z.enum(OPEN_DISPOSITIONS)])
+export const bookmarkMoveArgs = z.tuple([bookmarkId, z.number().int().min(0).max(MAX_BOOKMARKS)])
+export const bookmarkRenameArgs = z.tuple([
+  bookmarkId,
+  z
+    .string()
+    .min(1)
+    .max(MAX_BOOKMARK_TITLE_LENGTH)
     .refine((value) => !/\p{Cc}/u.test(value), 'Control characters are not allowed')
 ])

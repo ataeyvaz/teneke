@@ -129,6 +129,8 @@ export interface TabManagerOptions {
   onFocusAddress?: () => void
   /** F1 / Ctrl+H: asked to show one of the UI's panels (a UI concern). */
   onOpenPanel?: (panel: UiPanel) => void
+  /** Ctrl+D / Ctrl+Shift+B: bookmark the page / switch the bookmark bar (a window concern). */
+  onBookmarkShortcut?: (action: 'bookmark' | 'bookmarkBar') => void
   /**
    * A page was visited (main frame committed, or an in-page navigation to
    * another address): returns the visit's id, or null when not recorded.
@@ -196,6 +198,7 @@ export class TabManager implements NavigationTarget, CaptureSource {
       onHtmlFullscreenChange: noop,
       onFocusAddress: noop,
       onOpenPanel: noop,
+      onBookmarkShortcut: noop,
       recordVisit: () => null,
       visitTitle: noop,
       onLastTabClosed: noop,
@@ -787,7 +790,12 @@ export class TabManager implements NavigationTarget, CaptureSource {
         break
       case 'help':
       case 'history':
+      case 'bookmarks':
         this.options.onOpenPanel(action)
+        break
+      case 'bookmark':
+      case 'bookmarkBar':
+        this.options.onBookmarkShortcut(action)
         break
       case 'nextTab':
       case 'previousTab': {

@@ -1,5 +1,6 @@
 import { PDF_LAYOUTS } from '@shared/capture'
 import { HISTORY_DAYS } from '@shared/history'
+import { BOOKMARK_BAR_MODES } from '@shared/bookmarks'
 import { TRANSLATION_LANGUAGES } from '@shared/translation'
 import { isAbsolute } from 'node:path'
 import { z } from 'zod'
@@ -158,7 +159,8 @@ export const SETTING_SCHEMAS = {
       ...z.ZodLiteral<Settings['historyDays']>[]
     ]
   ),
-  searchSuggestions: z.boolean()
+  searchSuggestions: z.boolean(),
+  bookmarkBar: z.enum(BOOKMARK_BAR_MODES)
 } satisfies { [K in SettingKey]: z.ZodType<Settings[K]> }
 
 export function isSettingKey(value: unknown): value is SettingKey {

@@ -15,6 +15,7 @@ import type {
   SiteStatus
 } from '@shared/permissions'
 import type { Settings, SettingKey, WeatherPlace } from '@shared/settings'
+import type { BookmarkEntry } from '@shared/bookmarks'
 import type { HistoryCursor, HistoryPage, OpenDisposition, Suggestion } from '@shared/history'
 import type { TranslateAction } from '@shared/translation'
 import type {
@@ -227,6 +228,29 @@ const api = {
     request<boolean>(IpcChannel.historyOpen, id, disposition),
   historyRemove: (id: number): Promise<boolean> => request<boolean>(IpcChannel.historyRemove, id),
   historyClear: (): Promise<void> => invoke(IpcChannel.historyClear),
+  /**
+   * Bookmarks. The star / Ctrl+D bookmarks the active tab's page (main reads
+   * it); existing bookmarks are named by id.
+   */
+  bookmarksList: (): Promise<BookmarkEntry[]> => request<BookmarkEntry[]>(IpcChannel.bookmarksList),
+  bookmarksToggle: (): Promise<boolean> => request<boolean>(IpcChannel.bookmarksToggle),
+  bookmarksOpen: (id: number, disposition: OpenDisposition): Promise<boolean> =>
+    request<boolean>(IpcChannel.bookmarksOpen, id, disposition),
+  bookmarksRemove: (id: number): Promise<boolean> =>
+    request<boolean>(IpcChannel.bookmarksRemove, id),
+  bookmarksRename: (id: number, title: string): Promise<boolean> =>
+    request<boolean>(IpcChannel.bookmarksRename, id, title),
+  bookmarksMove: (id: number, toIndex: number): Promise<boolean> =>
+    request<boolean>(IpcChannel.bookmarksMove, id, toIndex),
+  onBookmarks: (listener: (list: BookmarkEntry[]) => void): (() => void) => {
+    const handler = (_event: IpcRendererEvent, list: BookmarkEntry[]): void => {
+      listener(list)
+    }
+    ipcRenderer.on(IpcChannel.bookmarksChanged, handler)
+    return () => {
+      ipcRenderer.removeListener(IpcChannel.bookmarksChanged, handler)
+    }
+  },
   /** Address bar suggestions (visits by id, searches as text). */
   suggest: (text: string): Promise<Suggestion[]> => request<Suggestion[]>(IpcChannel.suggest, text),
   /** The suggestion list opened / closed: the UI goes above / below the pages. */

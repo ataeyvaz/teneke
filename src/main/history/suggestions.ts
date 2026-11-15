@@ -3,6 +3,7 @@ import { z } from 'zod'
 import type { Suggestion } from '@shared/history'
 import type { SearchEngineId } from '@shared/settings'
 import type { HistoryMatch } from './HistoryStore'
+import type { BookmarkEntry } from '@shared/bookmarks'
 
 /**
  * Suggestions under the address bar while typing: visits from the history
@@ -10,7 +11,8 @@ import type { HistoryMatch } from './HistoryStore'
  * (what is typed is sent to the engine — owner decision 2026-11-15).
  */
 
-/** At most this many visits, and this many searches, are suggested. */
+/** At most this many bookmarks, visits and searches are suggested. */
+export const MAX_BOOKMARK_SUGGESTIONS = 3
 export const MAX_HISTORY_SUGGESTIONS = 5
 export const MAX_SEARCH_SUGGESTIONS = 4
 /** Longer text is not sent anywhere (and long text rarely has suggestions). */
@@ -94,18 +96,27 @@ export async function fetchSuggestions(
   }
 }
 
-/** The list shown: visits first, then searches the user did not type exactly. */
+/**
+ * The list shown: bookmarks first, then visits of other addresses, then
+ * searches the user did not type exactly.
+ */
 export function combineSuggestions(
   typed: string,
+  bookmarks: readonly BookmarkEntry[],
   visits: readonly HistoryMatch[],
   searches: readonly string[]
 ): Suggestion[] {
   const text = typed.trim().toLocaleLowerCase('tr')
-  const list: Suggestion[] = visits
-    .slice(0, MAX_HISTORY_SUGGESTIONS)
-    .map(({ id, url, title }) => ({ kind: 'history', id, url, title }))
+  const marked = bookmarks.slice(0, MAX_BOOKMARK_SUGGESTIONS)
+  const markedUrls = new Set(marked.map((bookmark) => bookmark.url))
+  const list: Suggestion[] = [
+    ...marked.map(({ id, url, title }): Suggestion => ({ kind: 'bookmark', id, url, title })),
+    ...visits
+      .filter((visit) => !markedUrls.has(visit.url))
+      .slice(0, MAX_HISTORY_SUGGESTIONS)
+      .map(({ id, url, title }): Suggestion => ({ kind: 'history', id, url, title }))
+  ]
   for (const search of searches) {
-    if (list.length >= MAX_HISTORY_SUGGESTIONS + MAX_SEARCH_SUGGESTIONS) break
     if (search.toLocaleLowerCase('tr') === text) continue
     if (list.filter((item) => item.kind === 'search').length >= MAX_SEARCH_SUGGESTIONS) break
     list.push({ kind: 'search', text: search })

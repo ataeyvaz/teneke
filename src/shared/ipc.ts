@@ -116,6 +116,20 @@ export const IpcChannel = {
   historyRemove: 'history:remove',
   /** UI -> main: delete the whole history. */
   historyClear: 'history:clear',
+  /** UI -> main: all bookmarks, in order (returns BookmarkEntry[]). */
+  bookmarksList: 'bookmarks:list',
+  /** UI -> main: bookmark the active tab's page, or remove its bookmark; returns whether it is bookmarked now. */
+  bookmarksToggle: 'bookmarks:toggle',
+  /** UI -> main: open a bookmark (id, OpenDisposition); returns whether it was opened. */
+  bookmarksOpen: 'bookmarks:open',
+  /** UI -> main: delete a bookmark (id). */
+  bookmarksRemove: 'bookmarks:remove',
+  /** UI -> main: rename a bookmark (id, name). */
+  bookmarksRename: 'bookmarks:rename',
+  /** UI -> main: move a bookmark (id, position). */
+  bookmarksMove: 'bookmarks:move',
+  /** main -> UI: the bookmarks changed (BookmarkEntry[]). */
+  bookmarksChanged: 'bookmarks:changed',
   /** UI -> main: suggestions for text typed in the address bar; returns Suggestion[]. */
   suggest: 'suggest:query',
   /**
@@ -127,7 +141,7 @@ export const IpcChannel = {
 } as const
 
 /** Panels the main process may ask the UI to show (keyboard shortcuts). */
-export const UI_PANELS = ['help', 'history'] as const
+export const UI_PANELS = ['help', 'history', 'bookmarks'] as const
 export type UiPanel = (typeof UI_PANELS)[number]
 
 /** Upper bound for anything typed into the address bar. */

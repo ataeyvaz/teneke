@@ -1,5 +1,6 @@
 import type { PdfLayout } from './capture'
 import type { HistoryDays } from './history'
+import type { BookmarkBarMode } from './bookmarks'
 import type { TranslationLanguage } from './translation'
 /**
  * User settings: shape, choices and defaults. Types and constants only (the
@@ -126,6 +127,8 @@ export interface Settings {
    * is typed goes to the engine). History and bookmark suggestions are local.
    */
   searchSuggestions: boolean
+  /** Where the bookmark bar shows. */
+  bookmarkBar: BookmarkBarMode
 }
 
 /** Choices for tab sleeping, in minutes (0 = never). */
@@ -174,7 +177,9 @@ export const DEFAULT_SETTINGS: Settings = {
   pdfLayout: 'a4',
   // Owner decisions 2026-11-15: 90 days like Chrome; engine suggestions on.
   historyDays: 90,
-  searchSuggestions: true
+  searchSuggestions: true,
+  // Owner decision 2026-11-15: on new tabs only (Ctrl+Shift+B: always).
+  bookmarkBar: 'new-tab'
 }
 
 /** Search URL template of an engine ("%s" is the encoded query). */

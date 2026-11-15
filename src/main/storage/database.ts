@@ -34,7 +34,17 @@ const MIGRATIONS: readonly string[] = [
      visited_at INTEGER NOT NULL
    ) STRICT;
    CREATE INDEX history_by_time ON history (visited_at);
-   CREATE INDEX history_by_url ON history (url)`
+   CREATE INDEX history_by_url ON history (url)`,
+  // 4: bookmarks, one flat list in the user's order
+  `CREATE TABLE bookmarks (
+     id         INTEGER PRIMARY KEY,
+     url        TEXT NOT NULL,
+     title      TEXT NOT NULL DEFAULT '',
+     position   INTEGER NOT NULL,
+     created_at INTEGER NOT NULL
+   ) STRICT;
+   CREATE INDEX bookmarks_by_position ON bookmarks (position);
+   CREATE INDEX bookmarks_by_url ON bookmarks (url)`
 ]
 
 /** Opens (or creates) the database file and brings its schema up to date. */

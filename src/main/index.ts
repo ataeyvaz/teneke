@@ -27,6 +27,7 @@ import { IpcRouter } from './ipc/IpcRouter'
 import { PermissionManager } from './permissions/PermissionManager'
 import { PermissionPrompts } from './permissions/PermissionPrompts'
 import { HistoryStore } from './history/HistoryStore'
+import { BookmarkStore } from './bookmarks/BookmarkStore'
 import { historyCutoff } from './history/history-policy'
 
 /** How often visits past the retention setting are deleted while running. */
@@ -167,6 +168,7 @@ if (!app.requestSingleInstanceLock()) {
       // Browsing history: visits older than the setting allows are deleted at
       // startup, every few hours and when the setting changes.
       const history = new HistoryStore(db)
+      const bookmarks = new BookmarkStore(db)
       const pruneHistory = (): void => {
         const cutoff = historyCutoff(settings.get().historyDays, Date.now())
         if (cutoff === null) return
@@ -281,6 +283,7 @@ if (!app.requestSingleInstanceLock()) {
           downloads.clearFinished()
         },
         history,
+        bookmarks,
         sitePermissions: () => prompts.entries(),
         forgetSitePermission: (site, kind) => prompts.forget(site, kind)
       })
@@ -306,6 +309,7 @@ if (!app.requestSingleInstanceLock()) {
         siteAdBlock,
         prompts,
         history,
+        bookmarks,
         pageTranslation
       )
 
@@ -323,6 +327,7 @@ if (!app.requestSingleInstanceLock()) {
             siteAdBlock,
             prompts,
             history,
+            bookmarks,
             pageTranslation
           )
         }

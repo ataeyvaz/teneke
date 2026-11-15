@@ -25,6 +25,8 @@ interface SettingsPanelProps {
   onHelp: () => void
   /** Opens the history page (it takes the place of this panel). */
   onHistory: () => void
+  /** Opens the bookmarks page (it takes the place of this panel). */
+  onBookmarks: () => void
   /** A section to scroll to and mark when the panel opens (link from help). */
   focusSection?: SettingsSectionId | null
 }
@@ -42,6 +44,7 @@ export function SettingsPanel({
   onClose,
   onHelp,
   onHistory,
+  onBookmarks,
   focusSection = null
 }: SettingsPanelProps): React.JSX.Element {
   const panelRef = useRef<HTMLDivElement>(null)
@@ -254,6 +257,28 @@ export function SettingsPanel({
           </label>
           <div className="mt-3 flex flex-wrap gap-2">
             <Button onClick={onHistory}>Geçmişi aç (Ctrl+H)</Button>
+          </div>
+        </Section>
+
+        <Section
+          id="bookmarks"
+          description="Kaydettiğin sayfalar. Bir sayfayı eklemek için adres çubuğundaki yıldıza bas ya da Ctrl+D."
+        >
+          <ChoiceGroup
+            label="Yer imi çubuğunu göster"
+            name="bookmarkBar"
+            value={settings.bookmarkBar}
+            choices={[
+              ['new-tab', 'Yalnız yeni sekmede'],
+              ['always', 'Her zaman (Ctrl+Shift+B)'],
+              ['never', 'Hiçbir zaman']
+            ]}
+            onChange={(mode) => {
+              run('setSetting', window.teneke.setSetting('bookmarkBar', mode))
+            }}
+          />
+          <div className="mt-3 flex flex-wrap gap-2">
+            <Button onClick={onBookmarks}>Yer imlerini aç (Ctrl+Shift+O)</Button>
           </div>
         </Section>
 

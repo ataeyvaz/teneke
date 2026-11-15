@@ -197,6 +197,37 @@ export const HELP_TOPICS: readonly HelpTopic[] = [
     ]
   },
   {
+    id: 'bookmarks',
+    title: 'Yer imleri',
+    summary: 'Sık açtığın sayfaları kaydetmek ve tek tıkla açmak.',
+    recipes: [
+      {
+        heading: 'Yer imi eklemek ve çıkarmak',
+        steps: [
+          'Sayfadayken adres çubuğunun sağındaki yıldıza bas ya da Ctrl+D. Yıldız sarı olur.',
+          'Çıkarmak için sarı yıldıza yeniden bas (ya da yine Ctrl+D).'
+        ]
+      },
+      {
+        heading: 'Yer imi çubuğu',
+        steps: [
+          'Yer imlerin adres çubuğunun altında ince bir şerit olarak dizilir; tıklayınca açılır, orta tuşla ya da Ctrl ile tıklayınca yeni sekmede açılır.',
+          'Çubuk normalde yalnız yeni sekmede görünür. Her sayfada görmek için Ctrl+Shift+B’ye bas ya da Ayarlar’daki “Yer imleri” bölümünden seç.'
+        ],
+        setting: 'bookmarks'
+      },
+      {
+        heading: 'Yer imlerini düzenlemek',
+        steps: [
+          'Ctrl+Shift+O’ya bas ya da Ayarlar’daki “Yer imleri” bölümünde “Yer imlerini aç”a tıkla.',
+          'Arama kutusuyla bul; ✎ ile adını değiştir, ↑ ↓ ile sırasını değiştir, ✕ ile sil.'
+        ],
+        setting: 'bookmarks',
+        note: 'Adres çubuğuna yazarken yer imlerin önerilerin en üstünde çıkar.'
+      }
+    ]
+  },
+  {
     id: 'layout',
     title: 'Görünüm',
     summary: 'Adres çubuğunun ve sekmelerin yeri.',
@@ -468,6 +499,9 @@ export const HELP_TOPICS: readonly HelpTopic[] = [
     shortcuts: [
       ['F1', 'Yardım'],
       ['Ctrl+H', 'Geçmiş'],
+      ['Ctrl+D', 'Sayfayı yer imlerine ekle / çıkar'],
+      ['Ctrl+Shift+O', 'Yer imleri'],
+      ['Ctrl+Shift+B', 'Yer imi çubuğu: her zaman / yalnız yeni sekmede'],
       ['Ctrl+L, F6, Alt+D', 'Adres çubuğuna git'],
       ['Ctrl+Enter', 'Yazdığını “www.….com” yapıp aç'],
       ['Win+H', 'Sesle yaz (Windows); adres çubuğunda komut söylemek için'],

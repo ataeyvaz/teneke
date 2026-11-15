@@ -3,6 +3,7 @@ import { SEARCH_ENGINES } from '../../src/shared/settings'
 import {
   combineSuggestions,
   engineHasSuggestions,
+  MAX_BOOKMARK_SUGGESTIONS,
   MAX_HISTORY_SUGGESTIONS,
   MAX_SEARCH_SUGGESTIONS,
   MAX_SUGGEST_INPUT,
@@ -76,7 +77,7 @@ describe('maySendToEngine', () => {
 
 describe('combineSuggestions', () => {
   it('lists visits first, then searches', () => {
-    expect(combineSuggestions('ku', [visit(1)], ['kuş', 'kuşadası'])).toEqual([
+    expect(combineSuggestions('ku', [], [visit(1)], ['kuş', 'kuşadası'])).toEqual([
       { kind: 'history', id: 1, url: 'https://e1.example/', title: 'Sayfa 1' },
       { kind: 'search', text: 'kuş' },
       { kind: 'search', text: 'kuşadası' }
@@ -84,14 +85,31 @@ describe('combineSuggestions', () => {
   })
 
   it('leaves out a search that is exactly what was typed', () => {
-    expect(combineSuggestions(' Kuş ', [], ['kuş', 'kuş sesi'])).toEqual([
+    expect(combineSuggestions(' Kuş ', [], [], ['kuş', 'kuş sesi'])).toEqual([
       { kind: 'search', text: 'kuş sesi' }
     ])
+  })
+
+  it('puts bookmarks first and does not repeat their addresses as visits', () => {
+    const bookmark = { id: 7, url: 'https://e1.example/', title: 'Yer imi' }
+    expect(combineSuggestions('e', [bookmark], [visit(1), visit(2)], [])).toEqual([
+      { kind: 'bookmark', id: 7, url: 'https://e1.example/', title: 'Yer imi' },
+      { kind: 'history', id: 2, url: 'https://e2.example/', title: 'Sayfa 2' }
+    ])
+    const many = Array.from({ length: 9 }, (_v, i) => ({
+      ...bookmark,
+      id: i + 1,
+      url: `https://b${String(i)}.example/`
+    }))
+    expect(
+      combineSuggestions('b', many, [], []).filter((item) => item.kind === 'bookmark')
+    ).toHaveLength(MAX_BOOKMARK_SUGGESTIONS)
   })
 
   it('keeps each part within its limit', () => {
     const many = combineSuggestions(
       'a',
+      [],
       Array.from({ length: 9 }, (_v, i) => visit(i + 1)),
       Array.from({ length: 9 }, (_v, i) => `a${String(i)}`)
     )

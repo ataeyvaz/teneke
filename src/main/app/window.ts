@@ -9,10 +9,13 @@ import { resolveDualSearchTemplates } from './dual-search-config'
 import { PERMISSION_BAR_HEIGHT, TITLE_MOTTO } from '@shared/constants'
 import { IpcChannel, type TabList, type TabState, type UiPanel } from '@shared/ipc'
 import type { HistoryStore } from '../history/HistoryStore'
+import type { BookmarkStore } from '../bookmarks/BookmarkStore'
+import { BOOKMARK_BAR_HEIGHT } from '@shared/bookmarks'
 import type { Suggestion } from '@shared/history'
 import {
   combineSuggestions,
   fetchSuggestions,
+  MAX_BOOKMARK_SUGGESTIONS,
   MAX_HISTORY_SUGGESTIONS
 } from '../history/suggestions'
 import type { PermissionPromptView, SiteStatus } from '@shared/permissions'
@@ -68,6 +71,7 @@ export function createMainWindow(
   siteAdBlock: TabManagerOptions['siteAdBlock'],
   prompts: PermissionPrompts,
   history: HistoryStore | null,
+  bookmarks: BookmarkStore,
   pageTranslation: TabManagerOptions['pageTranslation'] = null
 ): BaseWindow {
   const win = new BaseWindow({
@@ -202,6 +206,14 @@ export function createMainWindow(
     onHtmlFullscreenChange: setHtmlFullscreen,
     onFocusAddress: focusAddress,
     onOpenPanel: openPanel,
+    onBookmarkShortcut: (action) => {
+      if (action === 'bookmark') toggleBookmark()
+      else {
+        // Ctrl+Shift+B: always shown <-> shown on new tabs only.
+        const mode = settings.get().bookmarkBar === 'always' ? 'new-tab' : 'always'
+        settings.set('bookmarkBar', mode)
+      }
+    },
     // The private window has no history.
     ...(history
       ? {
@@ -280,16 +292,29 @@ export function createMainWindow(
     if (win.isDestroyed() || uiView.webContents.isDestroyed()) return
     uiView.webContents.send(IpcChannel.siteStatus, siteStatus)
   }
+  // The star / Ctrl+D: the page bookmarked is the active tab's, as main sees it.
+  const toggleBookmark = (): boolean => {
+    const state = tabs.activeState()
+    if (!state || state.startPage || state.error !== null) return false
+    return bookmarks.toggle(state.url, state.title)
+  }
+  const sendBookmarks = (): void => {
+    if (win.isDestroyed() || uiView.webContents.isDestroyed()) return
+    uiView.webContents.send(IpcChannel.bookmarksChanged, bookmarks.list())
+  }
+  const unsubscribeBookmarks = bookmarks.subscribe(sendBookmarks)
+
   // Address bar suggestions: visits from this profile's history and, when the
   // setting allows, the search engine's (the private window gets neither).
   const suggest = async (text: string): Promise<Suggestion[]> => {
     if (!history) return []
+    const marked = bookmarks.suggest(text, MAX_BOOKMARK_SUGGESTIONS)
     const visits = history.suggest(text, MAX_HISTORY_SUGGESTIONS)
     const current = settings.get()
     const searches = current.searchSuggestions
       ? await fetchSuggestions(sessions.servicesSession, current.searchEngine, text)
       : []
-    return combineSuggestions(text, visits, searches)
+    return combineSuggestions(text, marked, visits, searches)
   }
   // The suggestion list must cover the page: the UI view goes above the
   // pages while it is open, and back below them afterwards.
@@ -349,13 +374,17 @@ export function createMainWindow(
     permissions: permissionControl,
     pdf: pdfBasket,
     suggest,
-    overlay: setOverlay
+    overlay: setOverlay,
+    toggleBookmark: () => toggleBookmark()
   })
 
   const layout = (): void => {
     if (win.isDestroyed()) return
     const { width, height } = win.getContentBounds()
     const bar = prompt ? PERMISSION_BAR_HEIGHT : 0
+    // "Always" bookmark bar: right above the page (on new tabs only, the UI
+    // draws it inside the start page instead).
+    const bookmarkBar = settings.get().bookmarkBar === 'always' ? BOOKMARK_BAR_HEIGHT : 0
     if (htmlFullscreen) {
       // A question must be seen even while a page fills the screen: the UI
       // comes back just for its bar, above the page.
@@ -368,7 +397,7 @@ export function createMainWindow(
     // around the page area, and it draws the start page, the error page and
     // the panels where a page is hidden (the layout setting places the bars).
     uiView.setBounds({ x: 0, y: 0, width, height })
-    tabs.setBounds(contentArea({ width, height }, settings.get().layout, bar))
+    tabs.setBounds(contentArea({ width, height }, settings.get().layout, bar + bookmarkBar))
   }
   layout()
   win.on('resize', layout)
@@ -425,6 +454,7 @@ export function createMainWindow(
     sendPrompt()
     sendSiteStatus()
     uiView.webContents.send(IpcChannel.pdfChanged, pdfBasket.list())
+    sendBookmarks()
   })
   uiView.webContents.on('render-process-gone', (_event, details) => {
     console.error('[window] UI renderer gone:', details.reason)
@@ -480,6 +510,7 @@ export function createMainWindow(
     unsubscribeSettings()
     unsubscribeDownloads()
     unsubscribePrompts()
+    unsubscribeBookmarks()
     tabs.destroyAll()
     if (!uiView.webContents.isDestroyed()) uiView.webContents.close()
   })

@@ -6,6 +6,7 @@ import {
   TOOLBAR_HEIGHT
 } from '../../src/shared/constants'
 import type { LayoutSettings } from '../../src/shared/settings'
+import { BOOKMARK_BAR_HEIGHT } from '../../src/shared/bookmarks'
 import {
   launchApp,
   siteViewBounds,
@@ -142,7 +143,8 @@ test('settings panel switches the layout; split view shows the start page in its
   await expect(startPage).toBeVisible()
   await expect.poll(() => visibleSiteViews(app)).toBe(1)
 
-  // The start page fills exactly the right pane (the site's view is the left one).
+  // The start page fills the right pane (the site's view is the left one),
+  // under the bookmark bar shown on new tabs.
   const panes = await app.evaluate(({ BaseWindow, WebContentsView }) => {
     const win = BaseWindow.getAllWindows()[0]
     return (win?.contentView.children ?? [])
@@ -155,7 +157,12 @@ test('settings panel switches the layout; split view shows the start page in its
   const shownPane = panes.find((pane) => pane.visible)
   const box = await startPage.boundingBox()
   expect(hiddenPane && box && [box.x, box.y, box.width, box.height]).toEqual(
-    hiddenPane && [hiddenPane.x, hiddenPane.y, hiddenPane.width, hiddenPane.height]
+    hiddenPane && [
+      hiddenPane.x,
+      hiddenPane.y + BOOKMARK_BAR_HEIGHT,
+      hiddenPane.width,
+      hiddenPane.height - BOOKMARK_BAR_HEIGHT
+    ]
   )
   expect(shownPane && hiddenPane && shownPane.x < hiddenPane.x).toBe(true)
 

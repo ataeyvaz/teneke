@@ -10,6 +10,9 @@ import { DownloadsButton } from './components/DownloadsButton'
 import { DownloadsPanel } from './components/DownloadsPanel'
 import { HelpPanel } from './components/HelpPanel'
 import { HistoryPanel } from './components/HistoryPanel'
+import { BookmarkBar } from './components/BookmarkBar'
+import { BookmarksPanel } from './components/BookmarksPanel'
+import { BOOKMARK_BAR_HEIGHT, type BookmarkEntry } from '@shared/bookmarks'
 import { PdfBasketPanel } from './components/PdfBasketPanel'
 import { SettingsPanel } from './components/SettingsPanel'
 import { StartPage } from './components/StartPage'
@@ -45,7 +48,7 @@ const EMPTY_STATE: TabState = {
 const NO_RECT: Rect = { x: 0, y: 0, width: 0, height: 0 }
 
 /** Panels the UI draws over the page area, one at a time. */
-type Panel = 'settings' | 'downloads' | 'help' | 'pdf' | 'history'
+type Panel = 'settings' | 'downloads' | 'help' | 'pdf' | 'history' | 'bookmarks'
 
 const EMPTY_LIST: TabList = {
   tabs: [],
@@ -132,6 +135,13 @@ export function App(): React.JSX.Element {
   const helpOpen = panel === 'help'
   const pdfOpen = panel === 'pdf'
   const historyOpen = panel === 'history'
+  const bookmarksOpen = panel === 'bookmarks'
+  // Bookmarks: loaded once, then pushed by the main process on every change.
+  const [bookmarks, setBookmarks] = useState<BookmarkEntry[]>([])
+  useEffect(() => {
+    run('bookmarksList', window.teneke.bookmarksList().then(setBookmarks))
+    return window.teneke.onBookmarks(setBookmarks)
+  }, [])
   useEffect(() => {
     run(
       'getSettings',
@@ -269,6 +279,7 @@ export function App(): React.JSX.Element {
   }
 
   const layout = settings?.layout ?? DEFAULT_SETTINGS.layout
+  const barMode = settings?.bookmarkBar ?? DEFAULT_SETTINGS.bookmarkBar
   const barAtBottom = layout.addressBar === 'bottom'
   const tabsOnLeft = layout.tabs === 'left'
   const { area } = tabList
@@ -321,6 +332,11 @@ export function App(): React.JSX.Element {
         focusToken={focusToken}
         listOpensUp={barAtBottom}
         onListChange={setOverlay}
+        bookmarked={
+          isWebsiteUrl(tab.url) && !tab.startPage && tab.error === null
+            ? bookmarks.some((bookmark) => bookmark.url === tab.url)
+            : null
+        }
         commandSites={
           (settings ?? DEFAULT_SETTINGS).addressCommands
             ? (settings ?? DEFAULT_SETTINGS).startPage.customSites
@@ -532,6 +548,13 @@ export function App(): React.JSX.Element {
         setNotice({ text: pdfNotice(result), saved: result.ok })
       }}
     />
+  ) : bookmarksOpen ? (
+    <BookmarksPanel
+      bookmarks={bookmarks}
+      onClose={() => {
+        setPanel(null)
+      }}
+    />
   ) : historyOpen ? (
     <HistoryPanel
       onClose={() => {
@@ -560,6 +583,9 @@ export function App(): React.JSX.Element {
       }}
       onHistory={() => {
         setPanel('history')
+      }}
+      onBookmarks={() => {
+        setPanel('bookmarks')
       }}
     />
   ) : null
@@ -590,6 +616,20 @@ export function App(): React.JSX.Element {
       </div>
       {barAtBottom && toolbar}
 
+      {barMode === 'always' && !covering && (
+        <div
+          className="fixed flex flex-col"
+          style={at({
+            x: area.content.x,
+            y:
+              area.content.y - (permissionPrompt ? PERMISSION_BAR_HEIGHT : 0) - BOOKMARK_BAR_HEIGHT,
+            width: area.content.width,
+            height: BOOKMARK_BAR_HEIGHT
+          })}
+        >
+          <BookmarkBar bookmarks={bookmarks} />
+        </div>
+      )}
       {permissionPrompt && (
         <PermissionPrompt
           key={permissionPrompt.id}
@@ -638,6 +678,7 @@ export function App(): React.JSX.Element {
                     run('activateTab', window.teneke.activateTab(tabId))
                 }}
               >
+                {barMode === 'new-tab' && <BookmarkBar bookmarks={bookmarks} />}
                 <StartPage settings={settings.startPage} />
               </div>
             )

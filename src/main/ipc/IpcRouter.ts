@@ -15,6 +15,7 @@ import type {
 import { IpcChannel, type DownloadAction, type DownloadEntry } from '@shared/ipc'
 import type { PermissionAnswer, SitePermissionEntry, SitePermissionKind } from '@shared/permissions'
 import type { Settings, SettingKey, WeatherPlace } from '@shared/settings'
+import type { BookmarkEntry } from '@shared/bookmarks'
 import {
   HISTORY_PAGE_SIZE,
   type HistoryCursor,
@@ -29,6 +30,10 @@ import {
 } from '../app/url-policy'
 import {
   booleanArgs,
+  bookmarkIdArgs,
+  bookmarkMoveArgs,
+  bookmarkOpenArgs,
+  bookmarkRenameArgs,
   captureFinishArgs,
   historyIdArgs,
   historyListArgs,
@@ -126,6 +131,8 @@ export interface WindowTargets {
   suggest(text: string): Promise<Suggestion[]>
   /** Puts the UI view above the pages (suggestion list open) or back below them. */
   overlay(raised: boolean): void
+  /** Bookmarks the active tab's page or removes its bookmark; whether it is bookmarked now. */
+  toggleBookmark(): boolean
 }
 
 /** App-wide services the UI may use (settings are shared by all windows). */
@@ -144,6 +151,14 @@ export interface AppServices {
   downloadAction(action: DownloadAction, id: number): Promise<boolean>
   /** Removes finished downloads from the list (the files stay). */
   clearDownloads(): void
+  /** The bookmarks (BookmarkStore). */
+  bookmarks: {
+    list(): BookmarkEntry[]
+    urlOf(id: number): string | null
+    remove(id: number): boolean
+    rename(id: number, title: string): boolean
+    move(id: number, toIndex: number): boolean
+  }
   /** The browsing history (HistoryStore). */
   history: {
     list(query: string, after: HistoryCursor | null, limit: number): HistoryPage
@@ -329,6 +344,28 @@ export class IpcRouter {
     this.handle(IpcChannel.historyClear, noArgs, () => {
       this.services.history.clear()
     })
+    // Bookmarks: the page bookmarked is the active tab's (read by main); the
+    // UI names existing bookmarks by id only.
+    this.handle(IpcChannel.bookmarksList, noArgs, () => this.services.bookmarks.list())
+    this.handle(IpcChannel.bookmarksToggle, noArgs, (_target, _args, window) =>
+      window.toggleBookmark()
+    )
+    this.handle(IpcChannel.bookmarksOpen, bookmarkOpenArgs, (target, [id, disposition]) => {
+      const url = this.services.bookmarks.urlOf(id)
+      if (url === null || classifyWebNavigation(url) !== 'allow') return false
+      if (disposition === 'new-tab') target.openInNewTab(url)
+      else target.navigateInput({ kind: 'url', url })
+      return true
+    })
+    this.handle(IpcChannel.bookmarksRemove, bookmarkIdArgs, (_target, [id]) =>
+      this.services.bookmarks.remove(id)
+    )
+    this.handle(IpcChannel.bookmarksRename, bookmarkRenameArgs, (_target, [id, title]) =>
+      this.services.bookmarks.rename(id, title)
+    )
+    this.handle(IpcChannel.bookmarksMove, bookmarkMoveArgs, (_target, [id, toIndex]) =>
+      this.services.bookmarks.move(id, toIndex)
+    )
     this.handle(IpcChannel.suggest, suggestArgs, (_target, [text], window) => window.suggest(text))
     this.handle(IpcChannel.setOverlay, booleanArgs, (_target, [raised], window) => {
       window.overlay(raised)

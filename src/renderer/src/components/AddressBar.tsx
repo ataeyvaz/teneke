@@ -20,6 +20,8 @@ interface AddressBarProps {
   listOpensUp: boolean
   /** The suggestion list opened (true) or closed: it must cover the page. */
   onListChange: (open: boolean) => void
+  /** The page has a bookmark (yellow star); null when no star is shown (not a website). */
+  bookmarked: boolean | null
 }
 
 /** Suggestions are asked for this long after the last key press. */
@@ -41,7 +43,8 @@ export function AddressBar({
   focusToken,
   commandSites,
   listOpensUp,
-  onListChange
+  onListChange,
+  bookmarked
 }: AddressBarProps): React.JSX.Element {
   const inputRef = useRef<HTMLInputElement>(null)
   const [draft, setDraft] = useState<string | null>(null)
@@ -105,7 +108,9 @@ export function AddressBar({
   /** Opens a suggestion: a visit by its id (main looks it up), a search as typed text. */
   const choose = (suggestion: Suggestion): void => {
     if (suggestion.kind === 'search') run('navigate', window.teneke.navigate(suggestion.text))
-    else run('historyOpen', window.teneke.historyOpen(suggestion.id, 'current'))
+    else if (suggestion.kind === 'bookmark') {
+      run('bookmarksOpen', window.teneke.bookmarksOpen(suggestion.id, 'current'))
+    } else run('historyOpen', window.teneke.historyOpen(suggestion.id, 'current'))
     setSuggestions([])
     inputRef.current?.blur()
   }
@@ -224,6 +229,32 @@ export function AddressBar({
             : `↵ Aranır: ${command.query}`}
         </span>
       )}
+      {bookmarked !== null && !editing && (
+        <button
+          type="button"
+          aria-label={bookmarked ? 'Yer iminden çıkar' : 'Yer imi ekle'}
+          aria-pressed={bookmarked}
+          title={bookmarked ? 'Yer iminden çıkar (Ctrl+D)' : 'Yer imi ekle (Ctrl+D)'}
+          onClick={() => {
+            run('bookmarksToggle', window.teneke.bookmarksToggle())
+          }}
+          className={`-mr-1.5 flex size-6 shrink-0 items-center justify-center rounded-full hover:bg-neutral-700 focus-visible:outline-2 focus-visible:outline-sky-500 ${
+            bookmarked ? 'text-amber-400' : 'text-neutral-400'
+          }`}
+        >
+          <svg
+            viewBox="0 0 24 24"
+            className="size-4"
+            fill={bookmarked ? 'currentColor' : 'none'}
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3l-5.5 2.9 1-6.2L3 9.6l6.2-.9Z" />
+          </svg>
+        </button>
+      )}
       {listOpen && (
         <ul
           role="listbox"
@@ -265,6 +296,8 @@ export function AddressBar({
                     <circle cx="11" cy="11" r="6" />
                     <path d="m20 20-4.5-4.5" />
                   </>
+                ) : suggestion.kind === 'bookmark' ? (
+                  <path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3l-5.5 2.9 1-6.2L3 9.6l6.2-.9Z" />
                 ) : (
                   <>
                     <circle cx="12" cy="12" r="8" />

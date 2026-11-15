@@ -17,6 +17,12 @@ export type ShortcutAction =
   | 'previousTab'
   | 'help'
   | 'history'
+  /** Ctrl+D: bookmark the page (or remove its bookmark). */
+  | 'bookmark'
+  /** Ctrl+Shift+O: the bookmarks page. */
+  | 'bookmarks'
+  /** Ctrl+Shift+B: bookmark bar always / on new tabs only. */
+  | 'bookmarkBar'
   /** Ctrl+1..8: that tab; Ctrl+9: the last tab. */
   | `selectTab${TabDigit}`
 
@@ -42,10 +48,13 @@ export function shortcutOf(input: ShortcutInput): ShortcutAction | null {
     if (input.shift) {
       if (key === 't') return 'reopenClosedTab'
       if (key === 'tab') return 'previousTab'
+      if (key === 'o') return 'bookmarks'
+      if (key === 'b') return 'bookmarkBar'
       return null
     }
     if (key === 'l') return 'focusAddress'
     if (key === 'h') return 'history'
+    if (key === 'd') return 'bookmark'
     if (key === 't') return 'newTab'
     if (key === 'w' || key === 'f4') return 'closeTab'
     if (key === 'tab' || key === 'pagedown') return 'nextTab'
