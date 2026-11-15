@@ -25,7 +25,16 @@ const MIGRATIONS: readonly string[] = [
      decision   TEXT NOT NULL CHECK (decision IN ('allow', 'deny')),
      updated_at INTEGER NOT NULL,
      PRIMARY KEY (site, kind)
-   ) STRICT`
+   ) STRICT`,
+  // 3: browsing history, one row per visit (websites only)
+  `CREATE TABLE history (
+     id         INTEGER PRIMARY KEY,
+     url        TEXT NOT NULL,
+     title      TEXT NOT NULL DEFAULT '',
+     visited_at INTEGER NOT NULL
+   ) STRICT;
+   CREATE INDEX history_by_time ON history (visited_at);
+   CREATE INDEX history_by_url ON history (url)`
 ]
 
 /** Opens (or creates) the database file and brings its schema up to date. */

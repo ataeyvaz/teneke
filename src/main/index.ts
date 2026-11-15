@@ -26,6 +26,11 @@ import { createMainWindow, type UiSource } from './app/window'
 import { IpcRouter } from './ipc/IpcRouter'
 import { PermissionManager } from './permissions/PermissionManager'
 import { PermissionPrompts } from './permissions/PermissionPrompts'
+import { HistoryStore } from './history/HistoryStore'
+import { historyCutoff } from './history/history-policy'
+
+/** How often visits past the retention setting are deleted while running. */
+const HISTORY_PRUNE_INTERVAL_MS = 6 * 60 * 60 * 1000
 import { PermissionStore } from './permissions/PermissionStore'
 import { SitePermissions } from './permissions/SitePermissions'
 import { DisplayCaptureGate } from './permissions/display-capture-gate'
@@ -159,6 +164,27 @@ if (!app.requestSingleInstanceLock()) {
       const ui = resolveUiSource()
       prepareUiSession(ui)
       const settings = new SettingsStore(db)
+      // Browsing history: visits older than the setting allows are deleted at
+      // startup, every few hours and when the setting changes.
+      const history = new HistoryStore(db)
+      const pruneHistory = (): void => {
+        const cutoff = historyCutoff(settings.get().historyDays, Date.now())
+        if (cutoff === null) return
+        try {
+          const removed = history.prune(cutoff)
+          if (removed > 0) console.info(`[history] ${String(removed)} old visits deleted`)
+        } catch (error) {
+          console.warn('[history] Deleting old visits failed:', error)
+        }
+      }
+      pruneHistory()
+      setInterval(pruneHistory, HISTORY_PRUNE_INTERVAL_MS).unref()
+      let historyDays = settings.get().historyDays
+      settings.subscribe((current) => {
+        if (current.historyDays === historyDays) return
+        historyDays = current.historyDays
+        pruneHistory()
+      })
       const place = settings.get().weather.place
       const weather = new WeatherService(sessions.servicesSession, place.latitude, place.longitude)
       if (settings.get().weather.enabled) weather.start()
@@ -254,6 +280,7 @@ if (!app.requestSingleInstanceLock()) {
         clearDownloads: () => {
           downloads.clearFinished()
         },
+        history,
         sitePermissions: () => prompts.entries(),
         forgetSitePermission: (site, kind) => prompts.forget(site, kind)
       })
@@ -278,6 +305,7 @@ if (!app.requestSingleInstanceLock()) {
         httpsUpgrader,
         siteAdBlock,
         prompts,
+        history,
         pageTranslation
       )
 
@@ -294,6 +322,7 @@ if (!app.requestSingleInstanceLock()) {
             httpsUpgrader,
             siteAdBlock,
             prompts,
+            history,
             pageTranslation
           )
         }

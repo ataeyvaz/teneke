@@ -89,9 +89,19 @@ test('"… ara" searches for the words only; the setting turns commands off', as
     .toEqual([`${site.origin}/fake-ddg?q=ku%C5%9F`, `${site.origin}/fake-google?q=ku%C5%9F`])
 
   // Off (Settings -> Arama): the same text is searched as it was typed.
+  // (Both result pages must have loaded: a page that starts loading closes
+  // the settings panel, by design.)
+  await expect
+    .poll(async () => {
+      const list: TabList | undefined = await ui.evaluate(() => window.__tabList)
+      return list?.tabs.some((item) => item.isLoading) ?? true
+    })
+    .toBe(false)
   await ui.getByRole('button', { name: 'Ayarlar', exact: true }).click()
   const settings = ui.getByRole('dialog', { name: 'Ayarlar' })
-  await settings.getByLabel('Adres çubuğunda komutları anla').uncheck()
+  // The box shows the stored value: it flips once the main process stored
+  // the change, so it is clicked and the stored setting is awaited.
+  await settings.getByLabel('Adres çubuğunda komutları anla').click()
   await expect
     .poll(async () => (await ui.evaluate(() => window.teneke.getSettings())).addressCommands)
     .toBe(false)

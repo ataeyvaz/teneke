@@ -1,4 +1,5 @@
 import type { PdfLayout } from './capture'
+import type { HistoryDays } from './history'
 import type { TranslationLanguage } from './translation'
 /**
  * User settings: shape, choices and defaults. Types and constants only (the
@@ -118,6 +119,13 @@ export interface Settings {
   recordingLimitMinutes: RecordingLimitMinutes
   /** Page layout of the last PDF made from screenshots (asked each time). */
   pdfLayout: PdfLayout
+  /** Days visits stay in the history (0 = until deleted). */
+  historyDays: HistoryDays
+  /**
+   * Suggestions from the search engine while typing in the address bar (what
+   * is typed goes to the engine). History and bookmark suggestions are local.
+   */
+  searchSuggestions: boolean
 }
 
 /** Choices for tab sleeping, in minutes (0 = never). */
@@ -163,7 +171,10 @@ export const DEFAULT_SETTINGS: Settings = {
   // A forgotten recording must not fill the disk (~37 MB a minute; owner request 2026-11-14).
   recordingLimitMinutes: 10,
   // Owner decision 2026-11-14: A4 unless chosen otherwise; the last choice is kept.
-  pdfLayout: 'a4'
+  pdfLayout: 'a4',
+  // Owner decisions 2026-11-15: 90 days like Chrome; engine suggestions on.
+  historyDays: 90,
+  searchSuggestions: true
 }
 
 /** Search URL template of an engine ("%s" is the encoded query). */

@@ -7,6 +7,7 @@ import {
 } from '@shared/ipc'
 import { MAX_SITE_KEY_LENGTH, PERMISSION_ANSWERS, SITE_PERMISSION_KINDS } from '@shared/permissions'
 import type { SettingKey } from '@shared/settings'
+import { MAX_HISTORY_QUERY_LENGTH, OPEN_DISPOSITIONS } from '@shared/history'
 import { TRANSLATE_ACTIONS } from '@shared/translation'
 import {
   CAPTURE_ACTIONS,
@@ -102,3 +103,21 @@ const pdfItemId = z.number().int().positive().max(Number.MAX_SAFE_INTEGER)
 export const pdfItemArgs = z.tuple([pdfItemId])
 export const pdfMoveArgs = z.tuple([pdfItemId, z.number().int().min(0).max(MAX_PDF_BASKET_INDEX)])
 export const pdfSaveArgs = z.tuple([z.enum(PDF_LAYOUTS)])
+
+/** History: visits are named by the ids HistoryStore handed out. */
+const historyId = z.number().int().positive().max(Number.MAX_SAFE_INTEGER)
+export const historyIdArgs = z.tuple([historyId])
+export const historyOpenArgs = z.tuple([historyId, z.enum(OPEN_DISPOSITIONS)])
+export const historyListArgs = z.tuple([
+  z
+    .string()
+    .max(MAX_HISTORY_QUERY_LENGTH)
+    .refine((value) => !/\p{Cc}/u.test(value), 'Control characters are not allowed'),
+  z
+    .object({
+      visitedAt: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER),
+      id: historyId
+    })
+    .strict()
+    .nullable()
+])

@@ -15,10 +15,19 @@ import type {
 import { IpcChannel, type DownloadAction, type DownloadEntry } from '@shared/ipc'
 import type { PermissionAnswer, SitePermissionEntry, SitePermissionKind } from '@shared/permissions'
 import type { Settings, SettingKey, WeatherPlace } from '@shared/settings'
-import { analyzeAddressBarInput, analyzeAddressInput, type AddressInput } from '../app/url-policy'
+import { HISTORY_PAGE_SIZE, type HistoryCursor, type HistoryPage } from '@shared/history'
+import {
+  analyzeAddressBarInput,
+  analyzeAddressInput,
+  classifyWebNavigation,
+  type AddressInput
+} from '../app/url-policy'
 import {
   booleanArgs,
   captureFinishArgs,
+  historyIdArgs,
+  historyListArgs,
+  historyOpenArgs,
   downloadActionArgs,
   moveTabArgs,
   navigateArgs,
@@ -42,6 +51,8 @@ import { normalizeCustomSites } from '../settings/settings-schema'
 export interface NavigationTarget {
   /** Address bar input, already turned into a safe URL (or a search). */
   navigateInput(input: AddressInput): void
+  /** Opens an already-validated http(s) URL in a new tab next to the active one. */
+  openInNewTab(url: string): void
   goBack(): void
   goForward(): void
   reload(): void
@@ -123,6 +134,13 @@ export interface AppServices {
   downloadAction(action: DownloadAction, id: number): Promise<boolean>
   /** Removes finished downloads from the list (the files stay). */
   clearDownloads(): void
+  /** The browsing history (HistoryStore). */
+  history: {
+    list(query: string, after: HistoryCursor | null, limit: number): HistoryPage
+    urlOf(id: number): string | null
+    remove(id: number): boolean
+    clear(): void
+  }
   /** Every remembered site permission (settings list). */
   sitePermissions(): SitePermissionEntry[]
   /** Forgets one remembered answer; false when there is no such entry. */
@@ -283,6 +301,24 @@ export class IpcRouter {
         return this.services.sitePermissions()
       }
     )
+    // History: the UI names visits by id; the address opened is main's own record.
+    this.handle(IpcChannel.historyList, historyListArgs, (_target, [query, after]) =>
+      this.services.history.list(query, after, HISTORY_PAGE_SIZE)
+    )
+    this.handle(IpcChannel.historyOpen, historyOpenArgs, (target, [id, disposition]) => {
+      const url = this.services.history.urlOf(id)
+      // Stored addresses were checked when recorded; checked again before opening.
+      if (url === null || classifyWebNavigation(url) !== 'allow') return false
+      if (disposition === 'new-tab') target.openInNewTab(url)
+      else target.navigateInput({ kind: 'url', url })
+      return true
+    })
+    this.handle(IpcChannel.historyRemove, historyIdArgs, (_target, [id]) =>
+      this.services.history.remove(id)
+    )
+    this.handle(IpcChannel.historyClear, noArgs, () => {
+      this.services.history.clear()
+    })
     this.handle(IpcChannel.tabMenu, tabIdArgs, (target, [id]) => {
       if (!target.showTabMenu(id)) warnUnknownTab(IpcChannel.tabMenu, id)
     })

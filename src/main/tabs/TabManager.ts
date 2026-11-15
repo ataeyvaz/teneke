@@ -16,7 +16,8 @@ import type {
   TabList,
   TabLoadError,
   TabState,
-  TabSummary
+  TabSummary,
+  UiPanel
 } from '@shared/ipc'
 import { orderPair, splitLayout } from './split-layout'
 import type { CapturePane, CaptureSource } from '../capture/ScreenCapture'
@@ -30,6 +31,7 @@ import type { NavigationTarget } from '../ipc/IpcRouter'
 import { googleTranslateUrl, type PageTranslation } from '../translation/PageTranslation'
 import { isActivatingInput, PopupGate } from './popup-gate'
 import { siteOf } from '../permissions/permission-policy'
+import { isFragmentChange } from '../history/history-policy'
 import { isTypingInput, shouldSleep } from './tab-sleep'
 import {
   activeAfterClose,
@@ -65,6 +67,9 @@ interface Tab {
   lastShownAt: number
   /** The user typed into the page since it loaded (never put it to sleep). */
   typedInto: boolean
+  /** The history visit of the page shown (its title is filled in later). */
+  visitId: number | null
+  visitUrl: string | null
   /** Pop-ups this page tried to open without a click (count, and the last address). */
   blockedPopups: number
   lastBlockedPopup: string | null
@@ -122,8 +127,16 @@ export interface TabManagerOptions {
   onHtmlFullscreenChange?: (fullscreen: boolean) => void
   /** Asked to focus the address bar (a UI concern). */
   onFocusAddress?: () => void
-  /** F1: asked to show the help pages (a UI concern). */
-  onOpenHelp?: () => void
+  /** F1 / Ctrl+H: asked to show one of the UI's panels (a UI concern). */
+  onOpenPanel?: (panel: UiPanel) => void
+  /**
+   * A page was visited (main frame committed, or an in-page navigation to
+   * another address): returns the visit's id, or null when not recorded.
+   * Not given for the private window.
+   */
+  recordVisit?: (url: string, title: string) => number | null
+  /** The title of visit `id` became known. */
+  visitTitle?: (id: number, title: string) => void
   /** The user closed the last tab; the window should close (Chrome behaviour). */
   onLastTabClosed?: () => void
   /** Real input in a page: the event type and, for keys, the key ("Enter"). */
@@ -182,7 +195,9 @@ export class TabManager implements NavigationTarget, CaptureSource {
       onTabListChange: noop,
       onHtmlFullscreenChange: noop,
       onFocusAddress: noop,
-      onOpenHelp: noop,
+      onOpenPanel: noop,
+      recordVisit: () => null,
+      visitTitle: noop,
       onLastTabClosed: noop,
       onPageInput: noop,
       userAgentFor: (): string => '',
@@ -280,6 +295,8 @@ export class TabManager implements NavigationTarget, CaptureSource {
       typedInto: false,
       blockedPopups: 0,
       lastBlockedPopup: null,
+      visitId: null,
+      visitUrl: null,
       fromPage: false,
       onStartPage: url === START_PAGE_URL
     }
@@ -367,8 +384,18 @@ export class TabManager implements NavigationTarget, CaptureSource {
       else if (tab.phase !== 'idle') tab.phase = 'done'
       changed()
     })
-    view.webContents.on('page-title-updated', changed)
-    view.webContents.on('did-navigate', (_event, url) => {
+    view.webContents.on('page-title-updated', (_event, title) => {
+      if (tab.visitId !== null) this.options.visitTitle(tab.visitId, title)
+      changed()
+    })
+    const recordVisit = (url: string): void => {
+      tab.visitId = this.options.recordVisit(url, view.webContents.getTitle())
+      tab.visitUrl = url
+    }
+    view.webContents.on('did-navigate', (_event, url, httpResponseCode) => {
+      // Only pages a server answered: a failed load (our error page) is no visit.
+      if (httpResponseCode > 0) recordVisit(url)
+      else tab.visitId = null
       tab.lastUrl = url
       tab.typedInto = false
       if (tab.blockedPopups > 0) {
@@ -387,6 +414,9 @@ export class TabManager implements NavigationTarget, CaptureSource {
       changed()
     })
     view.webContents.on('did-navigate-in-page', (_event, url, isMainFrame) => {
+      // A page that changes its address itself (most web apps) is a new
+      // visit; jumping to a #section of the same page is not.
+      if (isMainFrame && !isFragmentChange(tab.visitUrl, url)) recordVisit(url)
       if (isMainFrame) tab.lastUrl = url
       changed()
     })
@@ -529,6 +559,10 @@ export class TabManager implements NavigationTarget, CaptureSource {
   }
 
   /** New tab (start page or home page); the address bar gets the focus (Ctrl+T, "+"). */
+  openInNewTab(url: string): void {
+    this.openTab(url, { background: false, openerId: this.activeTabId })
+  }
+
   newTab(): void {
     this.openTab(this.options.newTabUrl())
     this.options.onFocusAddress()
@@ -752,7 +786,8 @@ export class TabManager implements NavigationTarget, CaptureSource {
         this.reopenClosedTab()
         break
       case 'help':
-        this.options.onOpenHelp()
+      case 'history':
+        this.options.onOpenPanel(action)
         break
       case 'nextTab':
       case 'previousTab': {

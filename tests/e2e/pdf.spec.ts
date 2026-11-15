@@ -117,7 +117,7 @@ test('"Kesintisiz": one page per picture, as large as the picture; the choice is
   const [item] = await ui.evaluate(() => window.teneke.pdfList())
   if (!item) throw new Error('basket is empty')
 
-  await panel.getByRole('radio', { name: /Kesintisiz/ }).check()
+  await panel.getByRole('radio', { name: /Kesintisiz/ }).click()
   await expect
     .poll(async () => (await ui.evaluate(() => window.teneke.getSettings())).pdfLayout)
     .toBe('continuous')

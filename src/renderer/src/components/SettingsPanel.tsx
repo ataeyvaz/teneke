@@ -10,6 +10,7 @@ import {
   type WeatherPlace
 } from '@shared/settings'
 import { run } from '../lib/ipc'
+import { HISTORY_DAYS, type HistoryDays } from '@shared/history'
 import {
   settingsSectionDomId,
   settingsSectionTitle,
@@ -22,6 +23,8 @@ interface SettingsPanelProps {
   onClose: () => void
   /** Opens the help pages (they take the place of this panel). */
   onHelp: () => void
+  /** Opens the history page (it takes the place of this panel). */
+  onHistory: () => void
   /** A section to scroll to and mark when the panel opens (link from help). */
   focusSection?: SettingsSectionId | null
 }
@@ -38,6 +41,7 @@ export function SettingsPanel({
   settings,
   onClose,
   onHelp,
+  onHistory,
   focusSection = null
 }: SettingsPanelProps): React.JSX.Element {
   const panelRef = useRef<HTMLDivElement>(null)
@@ -223,6 +227,33 @@ export function SettingsPanel({
                 Her seferinde sor
               </Button>
             )}
+          </div>
+        </Section>
+
+        <Section
+          id="history"
+          description="Ziyaret ettiğin sayfalar bu bilgisayarda saklanır; adres çubuğu yazarken bunlardan öneri gösterir. Gizli pencerede hiçbir şey kaydedilmez."
+        >
+          <label className="flex items-center gap-3 text-sm">
+            Geçmişi sakla:
+            <select
+              aria-label="Geçmişi saklama süresi"
+              value={settings.historyDays}
+              onChange={(event) => {
+                const days = Number(event.target.value) as HistoryDays
+                run('setSetting', window.teneke.setSetting('historyDays', days))
+              }}
+              className="rounded-lg bg-neutral-800 px-3 py-1.5 text-neutral-100 focus-visible:outline-2 focus-visible:outline-sky-500"
+            >
+              {HISTORY_DAYS.map((days) => (
+                <option key={days} value={days}>
+                  {days === 0 ? 'Ben silene kadar' : `${String(days)} gün`}
+                </option>
+              ))}
+            </select>
+          </label>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <Button onClick={onHistory}>Geçmişi aç (Ctrl+H)</Button>
           </div>
         </Section>
 

@@ -9,6 +9,7 @@ export const SETTINGS_SECTIONS = [
   { id: 'translation', title: 'Çeviri' },
   { id: 'layout', title: 'Görünüm' },
   { id: 'downloads', title: 'İndirmeler' },
+  { id: 'history', title: 'Geçmiş' },
   { id: 'weather', title: 'Hava durumu' },
   { id: 'search', title: 'Arama' },
   { id: 'ad-blocker', title: 'Reklam ve izleyici engelleyici' },

@@ -98,7 +98,13 @@ describe('permission policy: what is asked', () => {
 
 describe('PermissionStore', () => {
   it('migrates the database to the site_permissions schema', () => {
-    expect(schemaVersion(memoryDb())).toBe(2)
+    const db = memoryDb()
+    // Migration 2 created the table; later migrations add others.
+    expect(schemaVersion(db)).toBeGreaterThanOrEqual(2)
+    const table = db
+      .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'site_permissions'")
+      .get()
+    expect(table).toEqual({ name: 'site_permissions' })
   })
 
   it('remembers, replaces and forgets answers', () => {

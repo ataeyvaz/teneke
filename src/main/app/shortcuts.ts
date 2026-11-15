@@ -16,6 +16,7 @@ export type ShortcutAction =
   | 'nextTab'
   | 'previousTab'
   | 'help'
+  | 'history'
   /** Ctrl+1..8: that tab; Ctrl+9: the last tab. */
   | `selectTab${TabDigit}`
 
@@ -44,6 +45,7 @@ export function shortcutOf(input: ShortcutInput): ShortcutAction | null {
       return null
     }
     if (key === 'l') return 'focusAddress'
+    if (key === 'h') return 'history'
     if (key === 't') return 'newTab'
     if (key === 'w' || key === 'f4') return 'closeTab'
     if (key === 'tab' || key === 'pagedown') return 'nextTab'

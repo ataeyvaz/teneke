@@ -1,6 +1,7 @@
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
 import {
   IpcChannel,
+  type UiPanel,
   type DownloadAction,
   type DownloadEntry,
   type TabList,
@@ -14,6 +15,7 @@ import type {
   SiteStatus
 } from '@shared/permissions'
 import type { Settings, SettingKey, WeatherPlace } from '@shared/settings'
+import type { HistoryCursor, HistoryPage, OpenDisposition } from '@shared/history'
 import type { TranslateAction } from '@shared/translation'
 import type {
   CaptureAction,
@@ -204,16 +206,27 @@ const api = {
     }
   },
 
-  /** Subscribe to "show the help pages" requests (F1). */
-  onOpenHelp: (listener: () => void): (() => void) => {
-    const handler = (): void => {
-      listener()
+  /** Subscribe to "show this panel" requests (F1 help, Ctrl+H history). */
+  onOpenPanel: (listener: (panel: UiPanel) => void): (() => void) => {
+    const handler = (_event: IpcRendererEvent, panel: UiPanel): void => {
+      listener(panel)
     }
-    ipcRenderer.on(IpcChannel.openHelp, handler)
+    ipcRenderer.on(IpcChannel.openPanel, handler)
     return () => {
-      ipcRenderer.removeListener(IpcChannel.openHelp, handler)
+      ipcRenderer.removeListener(IpcChannel.openPanel, handler)
     }
   },
+
+  /**
+   * History. Visits are named by id: the main process looks up the address
+   * itself when one is opened.
+   */
+  historyList: (query: string, after: HistoryCursor | null): Promise<HistoryPage> =>
+    request<HistoryPage>(IpcChannel.historyList, query, after),
+  historyOpen: (id: number, disposition: OpenDisposition): Promise<boolean> =>
+    request<boolean>(IpcChannel.historyOpen, id, disposition),
+  historyRemove: (id: number): Promise<boolean> => request<boolean>(IpcChannel.historyRemove, id),
+  historyClear: (): Promise<void> => invoke(IpcChannel.historyClear),
 
   /** Subscribe to active tab updates. Returns an unsubscribe function. */
   onTabState: (listener: (state: TabState) => void): (() => void) => {

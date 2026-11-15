@@ -106,9 +106,21 @@ export const IpcChannel = {
   tabList: 'tab:list',
   /** main -> UI: focus and select the address bar (Ctrl+L, F6, Alt+D). */
   focusAddress: 'ui:focus-address',
-  /** main -> UI: show the help pages (F1). No arguments. */
-  openHelp: 'ui:open-help'
+  /** main -> UI: show one of the UI's panels (UiPanel): F1 help, Ctrl+H history. */
+  openPanel: 'ui:open-panel',
+  /** UI -> main: a page of the history list (search text, HistoryCursor | null); returns HistoryPage. */
+  historyList: 'history:list',
+  /** UI -> main: open a visit (id, OpenDisposition); returns whether it was opened. */
+  historyOpen: 'history:open',
+  /** UI -> main: delete one visit (id); returns whether it existed. */
+  historyRemove: 'history:remove',
+  /** UI -> main: delete the whole history. */
+  historyClear: 'history:clear'
 } as const
+
+/** Panels the main process may ask the UI to show (keyboard shortcuts). */
+export const UI_PANELS = ['help', 'history'] as const
+export type UiPanel = (typeof UI_PANELS)[number]
 
 /** Upper bound for anything typed into the address bar. */
 export const MAX_ADDRESS_INPUT_LENGTH = 2048

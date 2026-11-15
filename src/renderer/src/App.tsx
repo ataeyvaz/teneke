@@ -9,6 +9,7 @@ import { RecordingIndicator } from './components/RecordingIndicator'
 import { DownloadsButton } from './components/DownloadsButton'
 import { DownloadsPanel } from './components/DownloadsPanel'
 import { HelpPanel } from './components/HelpPanel'
+import { HistoryPanel } from './components/HistoryPanel'
 import { PdfBasketPanel } from './components/PdfBasketPanel'
 import { SettingsPanel } from './components/SettingsPanel'
 import { StartPage } from './components/StartPage'
@@ -42,6 +43,9 @@ const EMPTY_STATE: TabState = {
 }
 
 const NO_RECT: Rect = { x: 0, y: 0, width: 0, height: 0 }
+
+/** Panels the UI draws over the page area, one at a time. */
+type Panel = 'settings' | 'downloads' | 'help' | 'pdf' | 'history'
 
 const EMPTY_LIST: TabList = {
   tabs: [],
@@ -115,7 +119,13 @@ export function App(): React.JSX.Element {
 
   // Settings: loaded once, then kept up to date by the main process.
   const [settings, setSettings] = useState<Settings | null>(null)
-  const [settingsOpen, setSettingsOpen] = useState(false)
+  // The panel drawn over the page area (one at a time), or none.
+  const [panel, setPanel] = useState<Panel | null>(null)
+  const settingsOpen = panel === 'settings'
+  const downloadsOpen = panel === 'downloads'
+  const helpOpen = panel === 'help'
+  const pdfOpen = panel === 'pdf'
+  const historyOpen = panel === 'history'
   useEffect(() => {
     run(
       'getSettings',
@@ -127,13 +137,10 @@ export function App(): React.JSX.Element {
   }, [])
   // Downloads: loaded once, then pushed by the main process on every change.
   const [downloads, setDownloads] = useState<DownloadEntry[]>([])
-  const [downloadsOpen, setDownloadsOpen] = useState(false)
-  // Help pages (F1, or the link in the settings). A help link "open this
+  // Help pages (F1, or the link in the settings): a help link "open this
   // setting" opens the settings at that section.
-  const [helpOpen, setHelpOpen] = useState(false)
   // PDF basket: screenshots collected for one PDF (they live in the main process).
   const [pdfItems, setPdfItems] = useState<PdfBasketItem[]>([])
-  const [pdfOpen, setPdfOpen] = useState(false)
   useEffect(() => {
     run('pdfList', window.teneke.pdfList().then(setPdfItems))
     return window.teneke.onPdfBasket(setPdfItems)
@@ -141,11 +148,8 @@ export function App(): React.JSX.Element {
   const [settingsFocus, setSettingsFocus] = useState<SettingsSectionId | null>(null)
   useEffect(
     () =>
-      window.teneke.onOpenHelp(() => {
-        setSettingsOpen(false)
-        setDownloadsOpen(false)
-        setPdfOpen(false)
-        setHelpOpen(true)
+      window.teneke.onOpenPanel((requested) => {
+        setPanel(requested)
       }),
     []
   )
@@ -173,10 +177,7 @@ export function App(): React.JSX.Element {
     }
   }, [notice])
   const startCapture = (): void => {
-    setSettingsOpen(false)
-    setDownloadsOpen(false)
-    setHelpOpen(false)
-    setPdfOpen(false)
+    setPanel(null)
     setNotice(null)
     run(
       'captureStart',
@@ -237,7 +238,7 @@ export function App(): React.JSX.Element {
 
   // A panel (settings or downloads; one at a time) is open: the main process
   // hides the page and lets this view cover the page area.
-  const panelOpen = settingsOpen || downloadsOpen || helpOpen || pdfOpen
+  const panelOpen = panel !== null
   useEffect(() => {
     run('setSettingsPanelOpen', window.teneke.setSettingsPanelOpen(panelOpen))
   }, [panelOpen])
@@ -247,10 +248,7 @@ export function App(): React.JSX.Element {
   if (seenTab.id !== tab.id || seenTab.phase !== tab.loadPhase) {
     setSeenTab({ id: tab.id, phase: tab.loadPhase })
     if (panelOpen && (seenTab.id !== tab.id || tab.loadPhase === 'started')) {
-      setSettingsOpen(false)
-      setDownloadsOpen(false)
-      setHelpOpen(false)
-      setPdfOpen(false)
+      setPanel(null)
     }
     // Another tab: the frozen picture no longer shows what is on screen.
     if (captureFrame && seenTab.id !== tab.id) leaveCapture()
@@ -416,10 +414,7 @@ export function App(): React.JSX.Element {
           aria-pressed={pdfOpen}
           title={`PDF sepeti: ${String(pdfItems.length)} görüntü. Sırala, çıkar ya da PDF olarak kaydet`}
           onClick={() => {
-            setSettingsOpen(false)
-            setDownloadsOpen(false)
-            setHelpOpen(false)
-            setPdfOpen(!pdfOpen)
+            setPanel(pdfOpen ? null : 'pdf')
           }}
           className={`flex h-8 shrink-0 items-center gap-1 rounded-full px-2.5 text-sm whitespace-nowrap hover:bg-neutral-700 focus-visible:outline-2 focus-visible:outline-sky-500 ${
             pdfOpen ? 'bg-sky-500/20 text-sky-300' : 'text-neutral-200'
@@ -435,21 +430,15 @@ export function App(): React.JSX.Element {
         downloads={downloads}
         open={downloadsOpen}
         onClick={() => {
-          setSettingsOpen(false)
-          setHelpOpen(false)
-          setPdfOpen(false)
-          setDownloadsOpen(!downloadsOpen)
+          setPanel(downloadsOpen ? null : 'downloads')
         }}
       />
       <NavButton
         label="Ayarlar"
         pressed={settingsOpen}
         onClick={() => {
-          setDownloadsOpen(false)
-          setHelpOpen(false)
-          setPdfOpen(false)
           setSettingsFocus(null)
-          setSettingsOpen(!settingsOpen)
+          setPanel(settingsOpen ? null : 'settings')
         }}
       >
         <circle cx="12" cy="12" r="3" />
@@ -520,7 +509,7 @@ export function App(): React.JSX.Element {
     <DownloadsPanel
       downloads={downloads}
       onClose={() => {
-        setDownloadsOpen(false)
+        setPanel(null)
       }}
     />
   ) : pdfOpen ? (
@@ -528,22 +517,27 @@ export function App(): React.JSX.Element {
       items={pdfItems}
       layout={(settings ?? DEFAULT_SETTINGS).pdfLayout}
       onClose={() => {
-        setPdfOpen(false)
+        setPanel(null)
       }}
       onSaved={(result) => {
-        if (result.ok) setPdfOpen(false)
+        if (result.ok) setPanel(null)
         setNotice({ text: pdfNotice(result), saved: result.ok })
+      }}
+    />
+  ) : historyOpen ? (
+    <HistoryPanel
+      onClose={() => {
+        setPanel(null)
       }}
     />
   ) : helpOpen ? (
     <HelpPanel
       onClose={() => {
-        setHelpOpen(false)
+        setPanel(null)
       }}
       onOpenSetting={(section) => {
-        setHelpOpen(false)
         setSettingsFocus(section)
-        setSettingsOpen(true)
+        setPanel('settings')
       }}
     />
   ) : settingsOpen && settings ? (
@@ -551,11 +545,13 @@ export function App(): React.JSX.Element {
       settings={settings}
       focusSection={settingsFocus}
       onClose={() => {
-        setSettingsOpen(false)
+        setPanel(null)
       }}
       onHelp={() => {
-        setSettingsOpen(false)
-        setHelpOpen(true)
+        setPanel('help')
+      }}
+      onHistory={() => {
+        setPanel('history')
       }}
     />
   ) : null

@@ -1,4 +1,5 @@
 import { PDF_LAYOUTS } from '@shared/capture'
+import { HISTORY_DAYS } from '@shared/history'
 import { TRANSLATION_LANGUAGES } from '@shared/translation'
 import { isAbsolute } from 'node:path'
 import { z } from 'zod'
@@ -150,7 +151,14 @@ export const SETTING_SCHEMAS = {
       ...z.ZodLiteral<Settings['recordingLimitMinutes']>[]
     ]
   ),
-  pdfLayout: z.enum(PDF_LAYOUTS)
+  pdfLayout: z.enum(PDF_LAYOUTS),
+  historyDays: z.union(
+    HISTORY_DAYS.map((d) => z.literal(d)) as [
+      z.ZodLiteral<Settings['historyDays']>,
+      ...z.ZodLiteral<Settings['historyDays']>[]
+    ]
+  ),
+  searchSuggestions: z.boolean()
 } satisfies { [K in SettingKey]: z.ZodType<Settings[K]> }
 
 export function isSettingKey(value: unknown): value is SettingKey {

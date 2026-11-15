@@ -7,7 +7,8 @@ import { ScreenRecorder } from '../capture/ScreenRecorder'
 import { recordingLimitMs } from '../capture/capture-files'
 import { resolveDualSearchTemplates } from './dual-search-config'
 import { PERMISSION_BAR_HEIGHT, TITLE_MOTTO } from '@shared/constants'
-import { IpcChannel, type TabList, type TabState } from '@shared/ipc'
+import { IpcChannel, type TabList, type TabState, type UiPanel } from '@shared/ipc'
+import type { HistoryStore } from '../history/HistoryStore'
 import type { PermissionPromptView, SiteStatus } from '@shared/permissions'
 import {
   acceptsAnswer,
@@ -60,6 +61,7 @@ export function createMainWindow(
   httpsFallback: HttpsFallback,
   siteAdBlock: TabManagerOptions['siteAdBlock'],
   prompts: PermissionPrompts,
+  history: HistoryStore | null,
   pageTranslation: TabManagerOptions['pageTranslation'] = null
 ): BaseWindow {
   const win = new BaseWindow({
@@ -152,11 +154,11 @@ export function createMainWindow(
 
   // Set once the tabs exist: another tab on screen may have another question.
   let afterTabListChange = (): void => undefined
-  // F1, whichever view has the focus. In HTML fullscreen the UI is hidden.
-  const openHelp = (): void => {
+  // F1 / Ctrl+H, whichever view has the focus. In HTML fullscreen the UI is hidden.
+  const openPanel = (panel: UiPanel): void => {
     if (win.isDestroyed() || htmlFullscreen || uiView.webContents.isDestroyed()) return
     uiView.webContents.focus()
-    uiView.webContents.send(IpcChannel.openHelp)
+    uiView.webContents.send(IpcChannel.openPanel, panel)
   }
 
   const sendTabList = (list: TabList): void => {
@@ -190,7 +192,16 @@ export function createMainWindow(
     onTabListChange: sendTabList,
     onHtmlFullscreenChange: setHtmlFullscreen,
     onFocusAddress: focusAddress,
-    onOpenHelp: openHelp,
+    onOpenPanel: openPanel,
+    // The private window has no history.
+    ...(history
+      ? {
+          recordVisit: (url: string, title: string) => history.addVisit(url, title),
+          visitTitle: (id: number, title: string) => {
+            history.setTitle(id, title)
+          }
+        }
+      : {}),
     onLastTabClosed: () => {
       if (!win.isDestroyed()) win.close()
     },

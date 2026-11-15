@@ -162,6 +162,31 @@ export const HELP_TOPICS: readonly HelpTopic[] = [
     ]
   },
   {
+    id: 'history',
+    title: 'Geçmiş',
+    summary: 'Daha önce gittiğin sayfaları bulmak, açmak ve silmek.',
+    recipes: [
+      {
+        heading: 'Geçmişi açmak',
+        steps: [
+          'Ctrl+H’ye bas ya da Ayarlar’daki “Geçmiş” bölümünde “Geçmişi aç”a tıkla.',
+          'Sayfalar günlere göre, en yenisi üstte listelenir. Üstteki kutuya yazarak adres ya da başlıkta arayabilirsin.',
+          'Bir satıra tıklayınca sayfa açılır; Ctrl ile tıklarsan ya da farenin orta tuşuyla yeni sekmede açılır.'
+        ]
+      },
+      {
+        heading: 'Geçmişi silmek',
+        steps: [
+          'Tek bir kaydı silmek için satırın üstüne gel ve ✕’e bas.',
+          'Hepsini silmek için Geçmiş sayfasının üstündeki “Tüm geçmişi sil”e bas ve onayla.',
+          'Ne kadar süre saklanacağını Ayarlar’daki “Geçmiş” bölümünden seçersin (30 gün, 90 gün, 1 yıl ya da sen silene kadar).'
+        ],
+        setting: 'history',
+        note: 'Geçmiş yalnız bu bilgisayarda saklanır. Gizli pencerede hiçbir şey kaydedilmez.'
+      }
+    ]
+  },
+  {
     id: 'layout',
     title: 'Görünüm',
     summary: 'Adres çubuğunun ve sekmelerin yeri.',
@@ -432,6 +457,7 @@ export const HELP_TOPICS: readonly HelpTopic[] = [
     recipes: [],
     shortcuts: [
       ['F1', 'Yardım'],
+      ['Ctrl+H', 'Geçmiş'],
       ['Ctrl+L, F6, Alt+D', 'Adres çubuğuna git'],
       ['Ctrl+Enter', 'Yazdığını “www.….com” yapıp aç'],
       ['Win+H', 'Sesle yaz (Windows); adres çubuğunda komut söylemek için'],
