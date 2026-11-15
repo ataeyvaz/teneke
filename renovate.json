@@ -1,0 +1,27 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": [
+    "config:recommended",
+    ":pinAllExceptPeerDependencies",
+    "helpers:pinGitHubActionDigests"
+  ],
+  "timezone": "Europe/Istanbul",
+  "labels": ["dependencies"],
+  "prConcurrentLimit": 5,
+  "automerge": false,
+  "vulnerabilityAlerts": { "enabled": true, "labels": ["security"], "schedule": ["at any time"] },
+  "packageRules": [
+    {
+      "description": "Electron carries Chromium security fixes: proposed as soon as it is released (owner decision 2026-11-12: weekly, security at once).",
+      "matchPackageNames": ["electron"],
+      "schedule": ["at any time"],
+      "labels": ["electron", "security"]
+    },
+    {
+      "description": "Everything else: once a month, grouped, so updates stay reviewable.",
+      "matchPackageNames": ["!electron"],
+      "schedule": ["before 9am on the first day of the month"],
+      "groupName": "monthly dependency updates"
+    }
+  ]
+}
