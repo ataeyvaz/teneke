@@ -72,4 +72,4 @@ Bir güvenlik açığı bulduysanız lütfen herkese açık bir "issue" açmayı
 
 ## Lisans
 
-Tüm hakları saklıdır. Lisans henüz belirlenmedi.
+[MIT](LICENSE). Teneke'nin içinde kullanılan açık kaynak bileşenler kendi lisanslarıyla gelir.
