@@ -1,4 +1,6 @@
+/// <reference types="electron-vite/node" />
 import { join } from 'node:path'
+import appIcon from '../../../resources/icon.png?asset'
 import { app, BaseWindow, Menu, screen, WebContentsView, type Session } from 'electron'
 import { PdfBasket } from '../capture/PdfBasket'
 import { pdfImageTools } from '../capture/pdf-image-tools'
@@ -115,6 +117,9 @@ export function createMainWindow(deps: WindowDeps, kind: WindowKind): BaseWindow
     minHeight: 360,
     show: false,
     title: TITLE_MOTTO,
+    // The packaged exe carries icon.ico (electron-builder) and Windows uses
+    // it; resources/ is not packaged, so the file is for dev runs only.
+    ...(app.isPackaged ? {} : { icon: appIcon }),
     backgroundColor: privateSession ? '#1a1325' : '#171717'
   })
 

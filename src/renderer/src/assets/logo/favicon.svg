@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+<defs>
+  <linearGradient id="sea" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#123f57"/><stop offset="1" stop-color="#061722"/>
+  </linearGradient>
+  <linearGradient id="tin" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="#f5f7f9"/><stop offset=".22" stop-color="#b8c0c8"/>
+    <stop offset=".42" stop-color="#7b858f"/><stop offset=".55" stop-color="#e3e8ec"/>
+    <stop offset=".72" stop-color="#9aa3ac"/><stop offset="1" stop-color="#5a636c"/>
+  </linearGradient>
+  <linearGradient id="tinDark" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="#9aa3ac"/><stop offset=".5" stop-color="#5f6872"/><stop offset="1" stop-color="#3c444c"/>
+  </linearGradient>
+  <linearGradient id="shine" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#fff" stop-opacity=".18"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/>
+  </linearGradient>
+  <clipPath id="globeClip"><circle cx="256" cy="256" r="168"/></clipPath>
+</defs>
+<rect width="512" height="512" rx="112" fill="url(#sea)"/>
+<g fill="none" stroke="url(#tinDark)" stroke-width="16">
+  <circle cx="256" cy="256" r="168"/>
+  
+  <line x1="256" y1="88" x2="256" y2="424"/>
+  <path d="M88 256 H424"/>
+</g>
+<g clip-path="url(#globeClip)">
+  <path d="M40 330 C130 336 186 300 222 244 C258 186 312 150 368 156 C430 163 464 222 444 270 C428 308 378 312 362 282 C350 260 368 238 388 250 C374 228 336 236 326 262 C312 302 326 368 392 450 L40 450 Z" fill="url(#tin)" stroke="#20272d" stroke-width="8" stroke-linejoin="round"/>
+  
+</g>
+<rect width="512" height="512" rx="112" fill="url(#shine)"/>
+</svg>

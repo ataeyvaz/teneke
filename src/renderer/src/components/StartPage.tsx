@@ -16,6 +16,7 @@ import {
   type Tile
 } from '../lib/start-page'
 import { run } from '../lib/ipc'
+import logoUrl from '../assets/logo/icon.svg'
 
 /**
  * Icons of the built-in sites, bundled with the app (downloaded once by
@@ -114,6 +115,10 @@ export function StartPage({ settings }: StartPageProps): React.JSX.Element {
       className="relative min-h-0 flex-1 overflow-y-auto bg-neutral-900 px-6 py-8 text-neutral-200"
     >
       <div className="mx-auto max-w-4xl space-y-8">
+        <div className="flex items-center gap-3">
+          <img src={logoUrl} alt="" className="h-12 w-12" draggable={false} />
+          <span className="text-2xl font-semibold tracking-wide text-neutral-100">Teneke</span>
+        </div>
         <section aria-label="Sık kullanılanlar">
           <h1 className="mb-4 text-lg font-semibold text-neutral-100">Sık kullanılanlar</h1>
           {pinned.length === 0 ? (

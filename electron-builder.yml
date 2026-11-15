@@ -26,6 +26,7 @@ electronFuses:
   grantFileProtocolExtraPrivileges: false
 
 win:
+  icon: resources/icon.ico
   target:
     - dir
 
@@ -33,6 +34,8 @@ win:
 # rights; updates install without a prompt), like Chrome.
 nsis:
   oneClick: true
+  installerIcon: resources/icon.ico
+  uninstallerIcon: resources/icon.ico
   perMachine: false
   allowElevation: false
   createDesktopShortcut: always
