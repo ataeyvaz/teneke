@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import { app, session, type Session, type WebContents } from 'electron'
 import { CONTENT_PARTITION, SERVICES_PARTITION, UI_PARTITION } from '@shared/constants'
 import type { PermissionManager } from '../permissions/PermissionManager'
@@ -9,8 +10,10 @@ import { buildClientHintHeaders, installRequestHeaders, pageIdentitySchema } fro
 
 /**
  * Owns the Electron sessions. The browser UI and web content never share a
- * session (cookies, cache, storage, permissions are fully separate).
- * Incognito (in-memory partition) is added in Phase 3.
+ * session (cookies, cache, storage, permissions are fully separate). Each
+ * private window gets its own in-memory session, set up exactly like the
+ * websites' session (same permission rules and identity) and emptied when
+ * the window closes.
  */
 export class SessionManager {
   private ui: Session | null = null
@@ -18,6 +21,10 @@ export class SessionManager {
   private services: Session | null = null
   private clientHints: Promise<void> | null = null
   private agents: UserAgents = { own: '', chromeForm: '' }
+  /** Request headers that match what pages see (known once the UI has loaded). */
+  private identity: { languages: string; hints: Record<string, string> } | null = null
+  /** The sessions of open private windows. */
+  private readonly privateSessions = new Set<Session>()
 
   constructor(
     private readonly permissions: PermissionManager,
@@ -69,20 +76,55 @@ export class SessionManager {
           console.warn('[sessions] Unusable page identity; headers unchanged:', raw)
           return
         }
-        this.contentSession.setUserAgent(
-          this.agents.own,
-          buildAcceptLanguages(identity.data.languages)
-        )
-        installRequestHeaders(
-          this.contentSession,
-          buildClientHintHeaders(identity.data.brands, process.platform),
-          (url) => this.userAgentFor(url)
-        )
+        this.identity = {
+          languages: buildAcceptLanguages(identity.data.languages),
+          hints: buildClientHintHeaders(identity.data.brands, process.platform)
+        }
+        for (const ses of [this.contentSession, ...this.privateSessions]) this.applyIdentity(ses)
       })
       .catch((error: unknown) => {
         console.warn('[sessions] Could not read the page identity:', error)
       })
     return this.clientHints
+  }
+
+  /**
+   * A new private window's session: in memory only (no "persist:"), a name
+   * never used before, the same permission rules and identity as the
+   * websites' session. `site` keeps the private window's own permission
+   * answers (never the normal ones; gone with the window).
+   */
+  createPrivateSession(site: SitePermissions): Session {
+    const ses = session.fromPartition(`teneke-private-${randomUUID()}`)
+    this.permissions.apply(ses, { site })
+    ses.setUserAgent(this.agents.own)
+    this.applyIdentity(ses)
+    this.privateSessions.add(ses)
+    return ses
+  }
+
+  /** The private window closed: everything its session kept is deleted. */
+  async disposePrivateSession(ses: Session): Promise<void> {
+    this.privateSessions.delete(ses)
+    try {
+      await ses.clearStorageData()
+      await ses.clearCache()
+      await ses.clearAuthCache()
+      console.info('[sessions] Private window data deleted')
+    } catch (error) {
+      console.warn('[sessions] Deleting private window data failed:', error)
+    }
+  }
+
+  /** The websites' session or a private window's: the sessions web pages run in. */
+  isWebSession(ses: Session): boolean {
+    return ses === this.content || this.privateSessions.has(ses)
+  }
+
+  private applyIdentity(ses: Session): void {
+    if (!this.identity) return
+    ses.setUserAgent(this.agents.own, this.identity.languages)
+    installRequestHeaders(ses, this.identity.hints, (url) => this.userAgentFor(url))
   }
 
   /** The user agent a site gets (see site-identity.ts). */

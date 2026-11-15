@@ -50,6 +50,12 @@ const EMPTY_STATE: TabState = {
 
 const NO_RECT: Rect = { x: 0, y: 0, width: 0, height: 0 }
 
+/**
+ * This window is private (Ctrl+Shift+N). Only how it looks depends on this:
+ * what is private is decided by the main process (the tabs' session).
+ */
+const PRIVATE_WINDOW = new URLSearchParams(window.location.search).get('private') === '1'
+
 /** Panels the UI draws over the page area, one at a time. */
 type Panel = 'settings' | 'downloads' | 'help' | 'pdf' | 'history' | 'bookmarks'
 
@@ -302,7 +308,7 @@ export function App(): React.JSX.Element {
 
   const toolbar = (
     <header
-      className={`relative flex h-12 shrink-0 items-center gap-1 bg-neutral-900 px-2 text-neutral-100 ${barAtBottom ? 'border-t border-neutral-800' : ''}`}
+      className={`relative flex h-12 shrink-0 items-center gap-1 px-2 text-neutral-100 ${PRIVATE_WINDOW ? 'bg-violet-950' : 'bg-neutral-900'} ${barAtBottom ? 'border-t border-neutral-800' : ''}`}
     >
       <NavButton
         label="Geri"
@@ -342,6 +348,16 @@ export function App(): React.JSX.Element {
         </NavButton>
       )}
       <LoadIndicator phase={tab.loadPhase} online={online} />
+      {PRIVATE_WINDOW && (
+        <span
+          role="note"
+          aria-label="Gizli pencere"
+          title="Gizli pencere: geçmiş kaydedilmez; çerezler, site verileri ve izinler pencere kapanınca silinir. Yer imleri ve indirilen dosyalar kalır."
+          className="shrink-0 rounded-full bg-violet-700/60 px-2.5 py-0.5 text-xs font-medium text-violet-100"
+        >
+          Gizli
+        </span>
+      )}
       {/* A new tab shows an empty address bar, ready for typing. */}
       <AddressBar
         url={tab.startPage ? '' : tab.url}
@@ -620,7 +636,9 @@ export function App(): React.JSX.Element {
   ) : null
 
   return (
-    <div className={`flex h-screen flex-col ${overlay ? '' : 'bg-neutral-900'}`}>
+    <div
+      className={`flex h-screen flex-col ${overlay ? '' : PRIVATE_WINDOW ? 'bg-[#1a1325]' : 'bg-neutral-900'}`}
+    >
       {!tabsOnLeft && <TabStrip list={tabList} />}
       {!barAtBottom && toolbar}
       <div className="flex min-h-0 flex-1">
@@ -730,6 +748,17 @@ export function App(): React.JSX.Element {
                 }}
               >
                 {barMode === 'new-tab' && <BookmarkBar bookmarks={bookmarks} />}
+                {PRIVATE_WINDOW && (
+                  <p
+                    role="note"
+                    className="shrink-0 border-b border-violet-900 bg-violet-950 px-4 py-2 text-sm text-violet-100"
+                  >
+                    <strong className="font-semibold">Gizli penceredesin.</strong> Gezdiğin sayfalar
+                    geçmişe yazılmaz; çerezler, site verileri ve verdiğin izinler bu pencere
+                    kapanınca silinir. Yer imleri ve indirdiğin dosyalar kalır. İnternet sağlayıcın
+                    ve girdiğin siteler seni yine görebilir.
+                  </p>
+                )}
                 <StartPage settings={settings.startPage} />
               </div>
             )

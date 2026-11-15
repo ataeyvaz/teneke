@@ -118,7 +118,12 @@ export class DownloadManager {
 
   install(): void {
     this.clearPendingDirectory()
-    this.options.session.on('will-download', (event, item, webContents) => {
+    this.watch(this.options.session)
+  }
+
+  /** Downloads of another websites' session (a private window) are handled the same way. */
+  watch(session: Session): void {
+    session.on('will-download', (event, item, webContents) => {
       this.onWillDownload(event, item, webContents.getURL())
     })
   }

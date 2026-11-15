@@ -133,8 +133,11 @@ export interface TabManagerOptions {
   onOpenPanel?: (panel: UiPanel) => void
   /** The search in the active tab found something (find bar). */
   onFindResult?: (result: FindResult) => void
-  /** Ctrl+D / Ctrl+Shift+B: bookmark the page / switch the bookmark bar (a window concern). */
-  onBookmarkShortcut?: (action: 'bookmark' | 'bookmarkBar') => void
+  /**
+   * Ctrl+D / Ctrl+Shift+B / Ctrl+Shift+N: bookmark the page / switch the
+   * bookmark bar / open a private window (window concerns).
+   */
+  onWindowShortcut?: (action: 'bookmark' | 'bookmarkBar' | 'privateWindow') => void
   /**
    * A page was visited (main frame committed, or an in-page navigation to
    * another address): returns the visit's id, or null when not recorded.
@@ -206,7 +209,7 @@ export class TabManager implements NavigationTarget, CaptureSource {
       onHtmlFullscreenChange: noop,
       onFocusAddress: noop,
       onOpenPanel: noop,
-      onBookmarkShortcut: noop,
+      onWindowShortcut: noop,
       onFindResult: noop,
       recordVisit: () => null,
       visitTitle: noop,
@@ -813,10 +816,18 @@ export class TabManager implements NavigationTarget, CaptureSource {
    * search is on; everything else loads in the active tab as usual.
    */
   navigateInput(input: AddressInput): void {
+    const dual = input.kind === 'search' && this.options.isDualSearchEnabled()
     // Typed before the first tab opened (the window shows a moment before
-    // it): open one rather than losing what was typed.
-    if (!this.activeTab()) this.openTab(START_PAGE_URL)
-    if (input.kind === 'search' && this.options.isDualSearchEnabled()) this.dualSearch(input.query)
+    // it): open one with the address itself rather than losing it. (Loading
+    // a blank page first and then the address could let the blank page win.)
+    if (!this.activeTab()) {
+      if (!dual) {
+        this.openTab(input.url)
+        return
+      }
+      this.openTab(START_PAGE_URL)
+    }
+    if (dual) this.dualSearch(input.query)
     else this.navigateActive(input.url)
   }
 
@@ -883,7 +894,8 @@ export class TabManager implements NavigationTarget, CaptureSource {
         break
       case 'bookmark':
       case 'bookmarkBar':
-        this.options.onBookmarkShortcut(action)
+      case 'privateWindow':
+        this.options.onWindowShortcut(action)
         break
       case 'find':
         this.options.onOpenPanel('find')

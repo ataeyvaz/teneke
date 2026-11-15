@@ -22,7 +22,8 @@ import { SettingsStore } from './settings/SettingsStore'
 import { openDatabase, type Database } from './storage/database'
 import { buildDevCsp } from './app/csp'
 import { registerAppProtocol, registerAppSchemePrivileges } from './app/protocol'
-import { createMainWindow, type UiSource } from './app/window'
+import { createMainWindow, type UiSource, type WindowDeps } from './app/window'
+import type { SavedWindow } from './session/session-state'
 import { IpcRouter } from './ipc/IpcRouter'
 import { PermissionManager } from './permissions/PermissionManager'
 import { PermissionPrompts } from './permissions/PermissionPrompts'
@@ -233,7 +234,7 @@ if (!app.requestSingleInstanceLock()) {
       })
       void blocker.load()
       app.on('web-contents-created', (_event, contents) => {
-        if (contents.session === sessions.contentSession) blocker.attach(contents)
+        if (sessions.isWebSession(contents.session)) blocker.attach(contents)
       })
       requests.addBeforeRequest('ad-blocker', blocker.rule)
       requests.addHeadersReceived('ad-blocker', blocker.headersRule)
@@ -310,58 +311,56 @@ if (!app.requestSingleInstanceLock()) {
           console.warn('[storage] Closing the database failed:', error)
         }
       })
-      createMainWindow(
+      const normalWindow = (restore: SavedWindow | null): void => {
+        createMainWindow(windowDeps, {
+          prompts,
+          history,
+          session: { recorder: sessionRecorder, restore },
+          privateSession: null
+        })
+      }
+      // Ctrl+Shift+N: its own in-memory session with every rule of the
+      // websites' session (requests, blocker, downloads, permissions); its
+      // permission answers are kept only for the window (owner decision
+      // 2026-11-14: never the normal ones). Emptied when the window closes.
+      const openPrivateWindow = (): void => {
+        const privateStore = new PermissionStore(openDatabase(':memory:'))
+        const privateSite = new SitePermissions(privateStore)
+        const privatePrompts = new PermissionPrompts(privateSite, privateStore)
+        const ses = sessions.createPrivateSession(privateSite)
+        requests.install(ses)
+        downloads.watch(ses)
+        const win = createMainWindow(windowDeps, {
+          prompts: privatePrompts,
+          history: null,
+          session: null,
+          privateSession: ses
+        })
+        win.on('closed', () => {
+          void sessions.disposePrivateSession(ses)
+        })
+      }
+      const windowDeps: WindowDeps = {
         sessions,
         ipc,
         ui,
         weather,
         settings,
         downloads,
-        httpsUpgrader,
+        httpsFallback: httpsUpgrader,
         siteAdBlock,
-        prompts,
-        history,
         bookmarks,
         pageTranslation,
-        { recorder: sessionRecorder, restore: savedSession?.windows[0] ?? null }
-      )
-      // More windows were open last time: each comes back with its tabs.
-      for (const restore of savedSession?.windows.slice(1) ?? []) {
-        createMainWindow(
-          sessions,
-          ipc,
-          ui,
-          weather,
-          settings,
-          downloads,
-          httpsUpgrader,
-          siteAdBlock,
-          prompts,
-          history,
-          bookmarks,
-          pageTranslation,
-          { recorder: sessionRecorder, restore }
-        )
+        openPrivateWindow
       }
+      normalWindow(savedSession?.windows[0] ?? null)
+      // More windows were open last time: each comes back with its tabs.
+      for (const restore of savedSession?.windows.slice(1) ?? []) normalWindow(restore)
 
       // macOS: re-create a window when the dock icon is clicked.
       app.on('activate', () => {
         if (BaseWindow.getAllWindows().length === 0) {
-          createMainWindow(
-            sessions,
-            ipc,
-            ui,
-            weather,
-            settings,
-            downloads,
-            httpsUpgrader,
-            siteAdBlock,
-            prompts,
-            history,
-            bookmarks,
-            pageTranslation,
-            { recorder: sessionRecorder, restore: null }
-          )
+          normalWindow(null)
         }
       })
     })

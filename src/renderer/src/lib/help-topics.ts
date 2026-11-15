@@ -497,6 +497,29 @@ export const HELP_TOPICS: readonly HelpTopic[] = [
     ]
   },
   {
+    id: 'private',
+    title: 'Gizli pencere',
+    summary: 'Geçmişe ve çerezlere iz bırakmadan gezmek.',
+    recipes: [
+      {
+        heading: 'Gizli pencere açmak',
+        steps: [
+          'Ctrl+Shift+N’ye bas. Mor renkli yeni bir pencere açılır; adres çubuğunun yanında “Gizli” yazar.',
+          'Bu penceredeki her sekme gizlidir. Pencereyi kapatınca bütün izler silinir.'
+        ]
+      },
+      {
+        heading: 'Gizli pencerede ne saklanır, ne saklanmaz?',
+        steps: [
+          'Saklanmaz: gezdiğin sayfalar (geçmiş), çerezler ve site verileri, verdiğin izinler, açık sekmeler (kapatınca geri gelmez).',
+          'Saklanır: eklediğin yer imleri ve indirdiğin dosyalar.',
+          'Normal penceredeki girişlerin (oturumların) ve izinlerin gizli pencereye geçmez; her şey ilk kez açıyormuşsun gibi başlar.'
+        ],
+        note: 'Gizli pencere seni internette görünmez yapmaz: girdiğin siteler, iş yerin ya da internet sağlayıcın seni yine görebilir.'
+      }
+    ]
+  },
+  {
     id: 'passkeys',
     title: 'Passkey ve Windows Hello',
     summary: 'Parmak izi, yüz ya da PIN ile şifresiz giriş.',
@@ -540,6 +563,7 @@ export const HELP_TOPICS: readonly HelpTopic[] = [
     shortcuts: [
       ['F1', 'Yardım'],
       ['Ctrl+H', 'Geçmiş'],
+      ['Ctrl+Shift+N', 'Gizli pencere'],
       ['Ctrl+D', 'Sayfayı yer imlerine ekle / çıkar'],
       ['Ctrl+Shift+O', 'Yer imleri'],
       ['Ctrl+Shift+B', 'Yer imi çubuğu: her zaman / yalnız yeni sekmede'],

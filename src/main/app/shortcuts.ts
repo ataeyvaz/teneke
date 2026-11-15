@@ -23,6 +23,8 @@ export type ShortcutAction =
   | 'bookmarks'
   /** Ctrl+Shift+B: bookmark bar always / on new tabs only. */
   | 'bookmarkBar'
+  /** Ctrl+Shift+N: a new private window. */
+  | 'privateWindow'
   /** Ctrl+F: find in page. */
   | 'find'
   /** Ctrl+P: print the page. */
@@ -59,6 +61,7 @@ export function shortcutOf(input: ShortcutInput): ShortcutAction | null {
       if (key === 't') return 'reopenClosedTab'
       if (key === 'tab') return 'previousTab'
       if (key === 'o') return 'bookmarks'
+      if (key === 'n') return 'privateWindow'
       if (key === 'b') return 'bookmarkBar'
       return null
     }

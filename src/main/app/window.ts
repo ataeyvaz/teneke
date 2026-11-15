@@ -1,5 +1,5 @@
 import { join } from 'node:path'
-import { app, BaseWindow, Menu, screen, WebContentsView } from 'electron'
+import { app, BaseWindow, Menu, screen, WebContentsView, type Session } from 'electron'
 import { PdfBasket } from '../capture/PdfBasket'
 import { pdfImageTools } from '../capture/pdf-image-tools'
 import { ScreenCapture } from '../capture/ScreenCapture'
@@ -63,22 +63,49 @@ export interface UiSource {
  *  - web content views (sites, managed by TabManager, separate session)
  * Web content never runs in the UI renderer (CLAUDE.md section 4).
  */
-export function createMainWindow(
-  sessions: SessionManager,
-  ipc: IpcRouter,
-  ui: UiSource,
-  weather: WeatherService,
-  settings: SettingsStore,
-  downloads: DownloadManager,
-  httpsFallback: HttpsFallback,
-  siteAdBlock: TabManagerOptions['siteAdBlock'],
-  prompts: PermissionPrompts,
-  history: HistoryStore | null,
-  bookmarks: BookmarkStore,
-  pageTranslation: TabManagerOptions['pageTranslation'] = null,
-  /** Session restore: where this window's tabs are saved, and the tabs to open. Not for the private window. */
-  session: { recorder: SessionRecorder; restore: SavedWindow | null } | null = null
-): BaseWindow {
+/** What every window shares (app-wide services). */
+export interface WindowDeps {
+  sessions: SessionManager
+  ipc: IpcRouter
+  ui: UiSource
+  weather: WeatherService
+  settings: SettingsStore
+  downloads: DownloadManager
+  httpsFallback: HttpsFallback
+  siteAdBlock: TabManagerOptions['siteAdBlock']
+  bookmarks: BookmarkStore
+  pageTranslation: TabManagerOptions['pageTranslation']
+  /** Ctrl+Shift+N. */
+  openPrivateWindow: () => void
+}
+
+/** What makes a window normal or private. */
+export interface WindowKind {
+  /** The permission questions of this window's session. */
+  prompts: PermissionPrompts
+  /** Visits are recorded here; null for a private window. */
+  history: HistoryStore | null
+  /** Session restore: where the tabs are saved and the tabs to open; null for a private window. */
+  session: { recorder: SessionRecorder; restore: SavedWindow | null } | null
+  /** A private window's own in-memory session; null for a normal window. */
+  privateSession: Session | null
+}
+
+export function createMainWindow(deps: WindowDeps, kind: WindowKind): BaseWindow {
+  const {
+    sessions,
+    ipc,
+    ui,
+    weather,
+    settings,
+    downloads,
+    httpsFallback,
+    siteAdBlock,
+    bookmarks,
+    pageTranslation,
+    openPrivateWindow
+  } = deps
+  const { prompts, history, session, privateSession } = kind
   const win = new BaseWindow({
     width: 1280,
     height: 800,
@@ -86,7 +113,7 @@ export function createMainWindow(
     minHeight: 360,
     show: false,
     title: TITLE_MOTTO,
-    backgroundColor: '#171717'
+    backgroundColor: privateSession ? '#1a1325' : '#171717'
   })
 
   const uiView = new WebContentsView({
@@ -123,7 +150,7 @@ export function createMainWindow(
     if (win.isDestroyed()) return
     win.setTitle(
       buildWindowTitle({
-        motto: TITLE_MOTTO,
+        motto: privateSession ? `Gizli pencere · ${TITLE_MOTTO}` : TITLE_MOTTO,
         now: new Date(),
         place: settings.get().weather.place.name,
         // "Hava durumunu göster" off: no weather in the title.
@@ -202,7 +229,7 @@ export function createMainWindow(
     onPageInput: (type, key) => {
       if (startsHelloWatch(type, key)) helloDialog?.noteActivation()
     },
-    contentSession: sessions.contentSession,
+    contentSession: privateSession ?? sessions.contentSession,
     homepage: () => settings.get().homepage,
     newTabUrl,
     isDualSearchEnabled: () => settings.get().dualSearch,
@@ -216,8 +243,9 @@ export function createMainWindow(
       if (win.isDestroyed() || uiView.webContents.isDestroyed()) return
       uiView.webContents.send(IpcChannel.findResult, result)
     },
-    onBookmarkShortcut: (action) => {
-      if (action === 'bookmark') toggleBookmark()
+    onWindowShortcut: (action) => {
+      if (action === 'privateWindow') openPrivateWindow()
+      else if (action === 'bookmark') toggleBookmark()
       else {
         // Ctrl+Shift+B: always shown <-> shown on new tabs only.
         const mode = settings.get().bookmarkBar === 'always' ? 'new-tab' : 'always'
@@ -520,7 +548,11 @@ export function createMainWindow(
     const { progress, mode } = taskbarProgress(list)
     win.setProgressBar(progress, { mode })
   })
-  uiView.webContents.loadURL(ui.url).catch((error: unknown) => {
+  // The UI shows that the window is private (looks only; what is private is
+  // decided here, by the session the tabs use).
+  const uiUrl = new URL(ui.url)
+  if (privateSession) uiUrl.searchParams.set('private', '1')
+  uiView.webContents.loadURL(uiUrl.toString()).catch((error: unknown) => {
     // The window may already be closed (load aborted); never touch it then.
     if (win.isDestroyed()) return
     console.error('[window] Failed to load browser UI:', error)
