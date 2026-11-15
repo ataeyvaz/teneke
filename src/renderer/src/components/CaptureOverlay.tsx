@@ -136,7 +136,7 @@ export function CaptureOverlay({
         data-capture-toolbar
         role="toolbar"
         aria-label="Ekran görüntüsü"
-        className="absolute top-3 left-1/2 flex -translate-x-1/2 cursor-default items-center gap-1 rounded-lg bg-neutral-900/95 p-1.5 text-sm text-neutral-100 shadow-lg ring-1 ring-neutral-700"
+        className="absolute top-3 left-1/2 flex w-max max-w-[calc(100%-1.5rem)] -translate-x-1/2 cursor-default flex-wrap items-center justify-center gap-1 rounded-lg bg-neutral-900/95 p-1.5 text-sm text-neutral-100 shadow-lg ring-1 ring-neutral-700"
       >
         <span className="px-2 text-neutral-300">
           {selection ? 'Seçili alan' : 'Alan seçmek için sürükle — seçmezsen görünen alanın tamamı'}
@@ -169,6 +169,26 @@ export function CaptureOverlay({
         >
           Tüm sayfayı kaydet
         </ToolbarButton>
+        <span className="ml-1 flex items-center gap-1 border-l border-neutral-700 pl-2">
+          <ToolbarButton
+            disabled={busy}
+            title="Seçili alanı (seçmediysen görünen alanı) PDF sepetine ekle; sepetten tek PDF olarak kaydedersin"
+            onClick={() => {
+              take('pdf', chosen())
+            }}
+          >
+            PDF’e ekle
+          </ToolbarButton>
+          <ToolbarButton
+            disabled={busy}
+            title="Sayfanın tamamını, aşağısı dahil, PDF sepetine ekle"
+            onClick={() => {
+              take('pdf', { kind: 'full-page' })
+            }}
+          >
+            Tüm sayfayı PDF’e ekle
+          </ToolbarButton>
+        </span>
         {!recording && (
           <span className="ml-1 flex items-center gap-1 border-l border-neutral-700 pl-2">
             <ToolbarButton

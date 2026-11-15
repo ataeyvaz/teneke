@@ -15,6 +15,7 @@ import type { Rect } from '@shared/ipc'
 import { uniquePath } from '../downloads/download-location'
 import { composeBitmaps, cropBitmap, toPixelRect, type Bitmap, type ComposePart } from './bitmap'
 import { CAPTURE_FOLDER_NAME, captureFileName, MAX_FULL_PAGE_HEIGHT_PX } from './capture-files'
+import { pdfThumbnail } from './pdf-image-tools'
 
 /** One pane of the page area: a website, or a page the UI draws (start, error). */
 export interface CapturePane {
@@ -38,6 +39,10 @@ export interface ScreenCaptureOptions {
   picturesDir: () => string
   /** Device pixels per DIP of the display the window is on (e.g. 1.25). */
   displayScale: () => number
+  /** "PDF'e ekle": where pictures for a PDF are collected (PdfBasket). */
+  basket: {
+    add(png: Buffer, width: number, height: number, thumbnail: string): boolean
+  }
   now?: () => Date
 }
 
@@ -197,6 +202,19 @@ export class ScreenCapture {
     cutOff: boolean
   ): Promise<CaptureResult> {
     if (image.isEmpty()) return { ok: false, fileName: null, cutOff }
+    if (action === 'pdf') {
+      // Images here are at scale 1: their size is their size in pixels.
+      const { width, height } = image.getSize()
+      const added = this.options.basket.add(
+        png ?? image.toPNG(),
+        width,
+        height,
+        pdfThumbnail(image)
+      )
+      return added
+        ? { ok: true, fileName: null, cutOff }
+        : { ok: false, fileName: null, cutOff, basketFull: true }
+    }
     if (action === 'copy') {
       const bytes = png ?? image.toPNG()
       await clipboard.write([

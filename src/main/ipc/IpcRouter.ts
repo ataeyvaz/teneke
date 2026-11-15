@@ -6,6 +6,9 @@ import type {
   CaptureFrame,
   CaptureResult,
   CaptureTarget,
+  PdfBasketItem,
+  PdfLayout,
+  PdfSaveResult,
   RecordingResult,
   RecordingStarted
 } from '@shared/capture'
@@ -20,6 +23,9 @@ import {
   moveTabArgs,
   navigateArgs,
   noArgs,
+  pdfItemArgs,
+  pdfMoveArgs,
+  pdfSaveArgs,
   permissionAnswerArgs,
   recordChunkArgs,
   recordStopArgs,
@@ -83,12 +89,22 @@ export interface PermissionControl {
   showSiteMenu(): boolean
 }
 
+/** The PDF basket of one window. Implemented by PdfBasket. */
+export interface PdfControl {
+  list(): PdfBasketItem[]
+  remove(id: number): boolean
+  move(id: number, toIndex: number): boolean
+  clear(): void
+  save(layout: PdfLayout): Promise<PdfSaveResult>
+}
+
 /** Everything one window's UI may control. */
-interface WindowTargets {
+export interface WindowTargets {
   navigation: NavigationTarget
   capture: CaptureControl
   record: RecordControl
   permissions: PermissionControl
+  pdf: PdfControl
 }
 
 /** App-wide services the UI may use (settings are shared by all windows). */
@@ -222,6 +238,19 @@ export class IpcRouter {
     this.handle(IpcChannel.captureShowSaved, noArgs, (_target, _args, window) =>
       window.capture.showLastSaved()
     )
+    // PDF basket: ids and a layout name only; the pictures, the file name and
+    // the folder never leave or come from outside the main process.
+    this.handle(IpcChannel.pdfList, noArgs, (_target, _args, window) => window.pdf.list())
+    this.handle(IpcChannel.pdfRemove, pdfItemArgs, (_target, [id], window) => window.pdf.remove(id))
+    this.handle(IpcChannel.pdfMove, pdfMoveArgs, (_target, [id, toIndex], window) =>
+      window.pdf.move(id, toIndex)
+    )
+    this.handle(IpcChannel.pdfClear, noArgs, (_target, _args, window) => {
+      window.pdf.clear()
+    })
+    this.handle(IpcChannel.pdfSave, pdfSaveArgs, (_target, [layout], window) =>
+      window.pdf.save(layout)
+    )
     this.handle(IpcChannel.recordStart, booleanArgs, (_target, [audio], window) =>
       window.record.start(audio)
     )
@@ -271,15 +300,9 @@ export class IpcRouter {
   }
 
   /** Trust messages from this UI view and route them to `target`. */
-  attach(
-    uiContents: WebContents,
-    target: NavigationTarget,
-    capture: CaptureControl,
-    record: RecordControl,
-    permissions: PermissionControl
-  ): void {
+  attach(uiContents: WebContents, targets: WindowTargets): void {
     const id = uiContents.id
-    this.targets.set(id, { navigation: target, capture, record, permissions })
+    this.targets.set(id, targets)
     uiContents.once('destroyed', () => {
       this.targets.delete(id)
     })

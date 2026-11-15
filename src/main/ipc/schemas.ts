@@ -10,6 +10,8 @@ import type { SettingKey } from '@shared/settings'
 import { TRANSLATE_ACTIONS } from '@shared/translation'
 import {
   CAPTURE_ACTIONS,
+  MAX_PDF_BASKET_INDEX,
+  PDF_LAYOUTS,
   MAX_CAPTURE_COORDINATE,
   MAX_RECORDING_CHUNK_BYTES,
   MAX_RECORDING_DURATION_MS
@@ -94,3 +96,9 @@ export const recordChunkArgs = z.tuple([
     )
 ])
 export const recordStopArgs = z.tuple([z.number().min(0).max(MAX_RECORDING_DURATION_MS)])
+
+/** PDF basket: pictures are named by the ids PdfBasket handed out. */
+const pdfItemId = z.number().int().positive().max(Number.MAX_SAFE_INTEGER)
+export const pdfItemArgs = z.tuple([pdfItemId])
+export const pdfMoveArgs = z.tuple([pdfItemId, z.number().int().min(0).max(MAX_PDF_BASKET_INDEX)])
+export const pdfSaveArgs = z.tuple([z.enum(PDF_LAYOUTS)])

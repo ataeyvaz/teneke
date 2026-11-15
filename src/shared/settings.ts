@@ -1,3 +1,4 @@
+import type { PdfLayout } from './capture'
 import type { TranslationLanguage } from './translation'
 /**
  * User settings: shape, choices and defaults. Types and constants only (the
@@ -115,6 +116,8 @@ export interface Settings {
   tabSleepMinutes: TabSleepMinutes
   /** A screen recording stops by itself after this many minutes. */
   recordingLimitMinutes: RecordingLimitMinutes
+  /** Page layout of the last PDF made from screenshots (asked each time). */
+  pdfLayout: PdfLayout
 }
 
 /** Choices for tab sleeping, in minutes (0 = never). */
@@ -158,7 +161,9 @@ export const DEFAULT_SETTINGS: Settings = {
   // The owner's computer has 7.9 GB of memory; 30 minutes like Chrome's saver.
   tabSleepMinutes: 30,
   // A forgotten recording must not fill the disk (~37 MB a minute; owner request 2026-11-14).
-  recordingLimitMinutes: 10
+  recordingLimitMinutes: 10,
+  // Owner decision 2026-11-14: A4 unless chosen otherwise; the last choice is kept.
+  pdfLayout: 'a4'
 }
 
 /** Search URL template of an engine ("%s" is the encoded query). */

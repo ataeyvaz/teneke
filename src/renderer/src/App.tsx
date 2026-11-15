@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { DownloadEntry, Rect, TabList, TabState } from '@shared/ipc'
-import type { CaptureFrame } from '@shared/capture'
+import type { CaptureFrame, PdfBasketItem } from '@shared/capture'
 import { PERMISSION_BAR_HEIGHT } from '@shared/constants'
 import type { PermissionPromptView, SiteStatus } from '@shared/permissions'
 import { DEFAULT_SETTINGS, type Settings } from '@shared/settings'
@@ -9,6 +9,7 @@ import { RecordingIndicator } from './components/RecordingIndicator'
 import { DownloadsButton } from './components/DownloadsButton'
 import { DownloadsPanel } from './components/DownloadsPanel'
 import { HelpPanel } from './components/HelpPanel'
+import { PdfBasketPanel } from './components/PdfBasketPanel'
 import { SettingsPanel } from './components/SettingsPanel'
 import { StartPage } from './components/StartPage'
 import { AddressBar } from './components/AddressBar'
@@ -20,7 +21,7 @@ import { TabStrip } from './components/TabStrip'
 import { TranslateButton } from './components/TranslateButton'
 import { windowTitle } from './lib/display'
 import { run } from './lib/ipc'
-import { captureNotice } from './lib/capture'
+import { captureNotice, pdfNotice } from './lib/capture'
 import type { SettingsSectionId } from './lib/settings-sections'
 import { blockedPopupsTitle, isWebsiteUrl, siteButtonTitle } from './lib/permission-prompt'
 import { PageRecorder } from './lib/page-recorder'
@@ -130,12 +131,20 @@ export function App(): React.JSX.Element {
   // Help pages (F1, or the link in the settings). A help link "open this
   // setting" opens the settings at that section.
   const [helpOpen, setHelpOpen] = useState(false)
+  // PDF basket: screenshots collected for one PDF (they live in the main process).
+  const [pdfItems, setPdfItems] = useState<PdfBasketItem[]>([])
+  const [pdfOpen, setPdfOpen] = useState(false)
+  useEffect(() => {
+    run('pdfList', window.teneke.pdfList().then(setPdfItems))
+    return window.teneke.onPdfBasket(setPdfItems)
+  }, [])
   const [settingsFocus, setSettingsFocus] = useState<SettingsSectionId | null>(null)
   useEffect(
     () =>
       window.teneke.onOpenHelp(() => {
         setSettingsOpen(false)
         setDownloadsOpen(false)
+        setPdfOpen(false)
         setHelpOpen(true)
       }),
     []
@@ -167,6 +176,7 @@ export function App(): React.JSX.Element {
     setSettingsOpen(false)
     setDownloadsOpen(false)
     setHelpOpen(false)
+    setPdfOpen(false)
     setNotice(null)
     run(
       'captureStart',
@@ -227,7 +237,7 @@ export function App(): React.JSX.Element {
 
   // A panel (settings or downloads; one at a time) is open: the main process
   // hides the page and lets this view cover the page area.
-  const panelOpen = settingsOpen || downloadsOpen || helpOpen
+  const panelOpen = settingsOpen || downloadsOpen || helpOpen || pdfOpen
   useEffect(() => {
     run('setSettingsPanelOpen', window.teneke.setSettingsPanelOpen(panelOpen))
   }, [panelOpen])
@@ -240,6 +250,7 @@ export function App(): React.JSX.Element {
       setSettingsOpen(false)
       setDownloadsOpen(false)
       setHelpOpen(false)
+      setPdfOpen(false)
     }
     // Another tab: the frozen picture no longer shows what is on screen.
     if (captureFrame && seenTab.id !== tab.id) leaveCapture()
@@ -398,12 +409,35 @@ export function App(): React.JSX.Element {
         <path d="M4 8a2 2 0 0 1 2-2h2l1.5-2h5L16 6h2a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2Z" />
         <circle cx="12" cy="13" r="3.5" />
       </NavButton>
+      {(pdfItems.length > 0 || pdfOpen) && (
+        <button
+          type="button"
+          aria-label="PDF sepeti"
+          aria-pressed={pdfOpen}
+          title={`PDF sepeti: ${String(pdfItems.length)} görüntü. Sırala, çıkar ya da PDF olarak kaydet`}
+          onClick={() => {
+            setSettingsOpen(false)
+            setDownloadsOpen(false)
+            setHelpOpen(false)
+            setPdfOpen(!pdfOpen)
+          }}
+          className={`flex h-8 shrink-0 items-center gap-1 rounded-full px-2.5 text-sm whitespace-nowrap hover:bg-neutral-700 focus-visible:outline-2 focus-visible:outline-sky-500 ${
+            pdfOpen ? 'bg-sky-500/20 text-sky-300' : 'text-neutral-200'
+          }`}
+        >
+          PDF
+          <span className="rounded-full bg-sky-600 px-1.5 text-xs text-white">
+            {pdfItems.length}
+          </span>
+        </button>
+      )}
       <DownloadsButton
         downloads={downloads}
         open={downloadsOpen}
         onClick={() => {
           setSettingsOpen(false)
           setHelpOpen(false)
+          setPdfOpen(false)
           setDownloadsOpen(!downloadsOpen)
         }}
       />
@@ -413,6 +447,7 @@ export function App(): React.JSX.Element {
         onClick={() => {
           setDownloadsOpen(false)
           setHelpOpen(false)
+          setPdfOpen(false)
           setSettingsFocus(null)
           setSettingsOpen(!settingsOpen)
         }}
@@ -474,7 +509,9 @@ export function App(): React.JSX.Element {
           return
         }
         setNotice({
-          text: captureNotice(result, action),
+          text:
+            captureNotice(result, action) +
+            (result.ok && action === 'pdf' ? ' — araç çubuğundaki “PDF” düğmesinden kaydet' : ''),
           saved: result.ok && action === 'save'
         })
       }}
@@ -484,6 +521,18 @@ export function App(): React.JSX.Element {
       downloads={downloads}
       onClose={() => {
         setDownloadsOpen(false)
+      }}
+    />
+  ) : pdfOpen ? (
+    <PdfBasketPanel
+      items={pdfItems}
+      layout={(settings ?? DEFAULT_SETTINGS).pdfLayout}
+      onClose={() => {
+        setPdfOpen(false)
+      }}
+      onSaved={(result) => {
+        if (result.ok) setPdfOpen(false)
+        setNotice({ text: pdfNotice(result), saved: result.ok })
       }}
     />
   ) : helpOpen ? (

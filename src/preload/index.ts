@@ -20,6 +20,9 @@ import type {
   CaptureFrame,
   CaptureResult,
   CaptureTarget,
+  PdfBasketItem,
+  PdfLayout,
+  PdfSaveResult,
   RecordingResult,
   RecordingStarted
 } from '@shared/capture'
@@ -86,6 +89,27 @@ const api = {
     request<boolean>(IpcChannel.recordChunk, bytes),
   recordStop: (durationMs: number): Promise<RecordingResult> =>
     request<RecordingResult>(IpcChannel.recordStop, durationMs),
+
+  /**
+   * PDF basket: screenshots collected for one PDF. The pictures stay in the
+   * main process; the UI names them by id and never names a file.
+   */
+  pdfList: (): Promise<PdfBasketItem[]> => request<PdfBasketItem[]>(IpcChannel.pdfList),
+  pdfRemove: (id: number): Promise<boolean> => request<boolean>(IpcChannel.pdfRemove, id),
+  pdfMove: (id: number, toIndex: number): Promise<boolean> =>
+    request<boolean>(IpcChannel.pdfMove, id, toIndex),
+  pdfClear: (): Promise<void> => invoke(IpcChannel.pdfClear),
+  pdfSave: (layout: PdfLayout): Promise<PdfSaveResult> =>
+    request<PdfSaveResult>(IpcChannel.pdfSave, layout),
+  onPdfBasket: (listener: (items: PdfBasketItem[]) => void): (() => void) => {
+    const handler = (_event: IpcRendererEvent, items: PdfBasketItem[]): void => {
+      listener(items)
+    }
+    ipcRenderer.on(IpcChannel.pdfChanged, handler)
+    return () => {
+      ipcRenderer.removeListener(IpcChannel.pdfChanged, handler)
+    }
+  },
 
   /** Settings panel. Every value is re-validated by the main process. */
   getSettings: (): Promise<Settings> => request<Settings>(IpcChannel.getSettings),

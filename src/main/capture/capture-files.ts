@@ -6,7 +6,7 @@
 const pad = (value: number): string => String(value).padStart(2, '0')
 
 /** "Teneke 2026-11-13 14.32.05.png" (local time; no characters Windows forbids). */
-export function captureFileName(now: Date, extension: 'png' | 'webm'): string {
+export function captureFileName(now: Date, extension: 'png' | 'webm' | 'pdf'): string {
   const date = `${String(now.getFullYear())}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
   const time = `${pad(now.getHours())}.${pad(now.getMinutes())}.${pad(now.getSeconds())}`
   return `Teneke ${date} ${time}.${extension}`

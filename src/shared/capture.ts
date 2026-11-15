@@ -10,8 +10,11 @@
 
 import type { Rect } from './ipc'
 
-export const CAPTURE_ACTIONS = ['copy', 'save'] as const
-/** copy: to the clipboard; save: a PNG in Pictures\Teneke. */
+export const CAPTURE_ACTIONS = ['copy', 'save', 'pdf'] as const
+/**
+ * copy: to the clipboard; save: a PNG in Pictures\Teneke; pdf: into the PDF
+ * basket (pictures collected for one PDF file).
+ */
 export type CaptureAction = (typeof CAPTURE_ACTIONS)[number]
 
 /**
@@ -37,7 +40,38 @@ export interface CaptureResult {
   fileName: string | null
   /** A full-page picture was cut off at the height limit. */
   cutOff: boolean
+  /** pdf only: not added because the basket is full. */
+  basketFull?: boolean
 }
+
+/**
+ * The PDF basket. Pictures stay in the main process; the UI gets a small
+ * preview of each and names them by id. Main alone writes the file, into
+ * Documents\Teneke.
+ */
+export const PDF_LAYOUTS = ['a4', 'continuous'] as const
+/** a4: A4 pages with a margin; continuous: one page per picture, as large as it is. */
+export type PdfLayout = (typeof PDF_LAYOUTS)[number]
+
+export interface PdfBasketItem {
+  id: number
+  /** Size of the picture in pixels. */
+  width: number
+  height: number
+  /** data:image/jpeg;base64 preview (the top of the picture). */
+  thumbnail: string
+}
+
+export interface PdfSaveResult {
+  ok: boolean
+  /** Name of the saved file, e.g. "Teneke 2026-11-15 10.05.07.pdf". */
+  fileName: string | null
+  /** Pages in the file. */
+  pages: number
+}
+
+/** Upper bound for a position in the basket sent by the UI. */
+export const MAX_PDF_BASKET_INDEX = 1000
 
 /** Upper bound for a coordinate sent by the UI (DIP). */
 export const MAX_CAPTURE_COORDINATE = 100_000

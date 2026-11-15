@@ -250,6 +250,16 @@ export const HELP_TOPICS: readonly HelpTopic[] = [
         note: 'Kaydedilen resimler Resimler\\Teneke klasörüne gider.'
       },
       {
+        heading: 'Görüntülerden PDF yapmak',
+        steps: [
+          '“Ekran görüntüsü” düğmesine bas; alan seç ya da seçmeden bırak.',
+          '“PDF’e ekle”ye bas (sayfanın tamamı için “Tüm sayfayı PDF’e ekle”). Görüntü PDF sepetine girer; istediğin kadar görüntü ekleyebilirsin, başka sayfalardan da.',
+          'Araç çubuğunda beliren “PDF” düğmesine bas: sepette görüntüleri ↑ ↓ ile sırala, ✕ ile çıkar.',
+          '“A4 sayfalar” (yazdırmaya uygun) ya da “Kesintisiz” (her görüntü tek uzun sayfa) seç ve “PDF olarak kaydet”e bas.'
+        ],
+        note: 'PDF, Belgeler\\Teneke klasörüne kaydedilir. Sepet yalnız tarayıcı açıkken durur; kapatınca boşalır. Bu bir resim PDF’idir: içindeki yazı seçilemez. A4’te uzun görüntü sayfalara bölünürken yazı satırının ortasından kesilmemeye çalışılır.'
+      },
+      {
         heading: 'Video kaydetmek',
         steps: [
           '“Ekran görüntüsü” düğmesine bas, açılan ekranda video kaydını başlat.',

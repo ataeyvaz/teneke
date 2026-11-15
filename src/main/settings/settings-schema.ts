@@ -1,3 +1,4 @@
+import { PDF_LAYOUTS } from '@shared/capture'
 import { TRANSLATION_LANGUAGES } from '@shared/translation'
 import { isAbsolute } from 'node:path'
 import { z } from 'zod'
@@ -148,7 +149,8 @@ export const SETTING_SCHEMAS = {
       z.ZodLiteral<Settings['recordingLimitMinutes']>,
       ...z.ZodLiteral<Settings['recordingLimitMinutes']>[]
     ]
-  )
+  ),
+  pdfLayout: z.enum(PDF_LAYOUTS)
 } satisfies { [K in SettingKey]: z.ZodType<Settings[K]> }
 
 export function isSettingKey(value: unknown): value is SettingKey {

@@ -86,6 +86,18 @@ export const IpcChannel = {
    * returns the new list.
    */
   removeSitePermission: 'permissions:remove',
+  /** UI -> main: the pictures in the PDF basket (returns PdfBasketItem[]). */
+  pdfList: 'pdf:list',
+  /** UI -> main: take one picture out of the basket (id). */
+  pdfRemove: 'pdf:remove',
+  /** UI -> main: move a picture (id) to a position in the basket. */
+  pdfMove: 'pdf:move',
+  /** UI -> main: empty the basket. */
+  pdfClear: 'pdf:clear',
+  /** UI -> main: write the basket as one PDF (PdfLayout); returns PdfSaveResult. */
+  pdfSave: 'pdf:save',
+  /** main -> UI: the basket changed (PdfBasketItem[]). */
+  pdfChanged: 'pdf:changed',
   /** main -> UI: settings changed (Settings). */
   settingsChanged: 'settings:changed',
   /** main -> UI: state of the active tab. */

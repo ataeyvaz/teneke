@@ -1,5 +1,7 @@
 import { join } from 'node:path'
 import { app, BaseWindow, Menu, screen, WebContentsView } from 'electron'
+import { PdfBasket } from '../capture/PdfBasket'
+import { pdfImageTools } from '../capture/pdf-image-tools'
 import { ScreenCapture } from '../capture/ScreenCapture'
 import { ScreenRecorder } from '../capture/ScreenRecorder'
 import { recordingLimitMs } from '../capture/capture-files'
@@ -19,7 +21,7 @@ import { siteMenuTemplate } from '../permissions/site-menu'
 import type { DownloadManager } from '../downloads/DownloadManager'
 import type { HttpsFallback, TabManagerOptions } from '../tabs/TabManager'
 import { taskbarProgress } from '../downloads/taskbar-progress'
-import type { IpcRouter } from '../ipc/IpcRouter'
+import type { IpcRouter, PermissionControl } from '../ipc/IpcRouter'
 import type { SessionManager } from '../sessions/SessionManager'
 import type { SettingsStore } from '../settings/SettingsStore'
 import { START_PAGE_URL, TabManager } from '../tabs/TabManager'
@@ -209,9 +211,24 @@ export function createMainWindow(
   attachShortcuts(uiView.webContents, (action) => {
     tabs.runShortcut(action)
   })
+  // "PDF'e ekle": screenshots collected in memory, written as one PDF into
+  // Documents\Teneke. The UI only sees previews and ids.
+  const pdfBasket = new PdfBasket({
+    tools: pdfImageTools,
+    documentsDir: () => app.getPath('documents'),
+    onChange: (items) => {
+      if (win.isDestroyed() || uiView.webContents.isDestroyed()) return
+      uiView.webContents.send(IpcChannel.pdfChanged, items)
+    },
+    // "Klasörde göster" in the toolbar note shows the PDF.
+    onSaved: (path) => {
+      capture.rememberSaved(path)
+    }
+  })
   const capture = new ScreenCapture({
     source: tabs,
     ui: uiView.webContents,
+    basket: pdfBasket,
     picturesDir: () => app.getPath('pictures'),
     displayScale: () =>
       win.isDestroyed() ? 1 : screen.getDisplayMatching(win.getBounds()).scaleFactor
@@ -243,7 +260,7 @@ export function createMainWindow(
     if (win.isDestroyed() || uiView.webContents.isDestroyed()) return
     uiView.webContents.send(IpcChannel.siteStatus, siteStatus)
   }
-  ipc.attach(uiView.webContents, tabs, capture, recorder, {
+  const permissionControl: PermissionControl = {
     answer: (promptId, answer) => {
       const shown = prompt ? { id: prompt.view.id, shownAt: prompt.shownAt } : null
       if (!acceptsAnswer(shown, promptId, Date.now())) {
@@ -282,6 +299,13 @@ export function createMainWindow(
       ).popup({ window: win })
       return true
     }
+  }
+  ipc.attach(uiView.webContents, {
+    navigation: tabs,
+    capture,
+    record: recorder,
+    permissions: permissionControl,
+    pdf: pdfBasket
   })
 
   const layout = (): void => {
@@ -354,6 +378,7 @@ export function createMainWindow(
     if (prompt) prompt.shownAt = Date.now()
     sendPrompt()
     sendSiteStatus()
+    uiView.webContents.send(IpcChannel.pdfChanged, pdfBasket.list())
   })
   uiView.webContents.on('render-process-gone', (_event, details) => {
     console.error('[window] UI renderer gone:', details.reason)
