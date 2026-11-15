@@ -64,6 +64,12 @@ npm run dist       # Windows kurulum dosyası (release/)
 
 Proje kuralları `CLAUDE.md`, yol haritası `SUREC.md`, sürüm yayınlama adımları `docs/SURUM-YAYINI.md` içindedir.
 
+## Güvenlik açığı bildirimi
+
+Bir güvenlik açığı bulduysanız lütfen herkese açık bir "issue" açmayın;
+[Security → Report a vulnerability](https://github.com/ataeyvaz/teneke/security/advisories/new)
+üzerinden özel olarak bildirin. Ayrıntılar: [SECURITY.md](SECURITY.md).
+
 ## Lisans
 
 Tüm hakları saklıdır. Lisans henüz belirlenmedi.
