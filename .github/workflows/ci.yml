@@ -28,6 +28,9 @@ jobs:
         with:
           node-version: 24
           cache: npm
+      # The npm the lock file was written with (a newer npm reads optional
+      # WebAssembly packages differently and refuses the lock file).
+      - run: npm install --global npm@11.6.1
       - run: npm ci
       - run: npm run typecheck
       - run: npm run lint
