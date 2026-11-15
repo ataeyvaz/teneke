@@ -149,6 +149,12 @@ export const IpcChannel = {
   findResult: 'find:result',
   /** UI -> main: zoom the active tab (ZoomAction). */
   zoom: 'page:zoom',
+  /** main -> UI: a downloaded update waits to be installed (its version, or null). */
+  updateReady: 'updater:ready',
+  /** UI -> main: "Güncelleme hazır" — install now and start again; returns whether it starts. */
+  installUpdate: 'updater:install',
+  /** UI -> main: the waiting update's version, or null (for a reloaded UI). */
+  getUpdate: 'updater:get',
   /** UI -> main: suggestions for text typed in the address bar; returns Suggestion[]. */
   suggest: 'suggest:query',
   /**

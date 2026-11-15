@@ -9,7 +9,7 @@ export default defineConfig({
   main: {
     resolve: { alias: sharedAlias },
     // Bundle these into the main process so the packaged app ships no node_modules.
-    build: { externalizeDeps: { exclude: ['zod', '@ghostery/adblocker'] } }
+    build: { externalizeDeps: { exclude: ['zod', '@ghostery/adblocker', 'electron-updater'] } }
   },
   preload: {
     resolve: { alias: sharedAlias }

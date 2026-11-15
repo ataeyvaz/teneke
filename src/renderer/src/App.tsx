@@ -112,6 +112,12 @@ export function App(): React.JSX.Element {
   // The address bar's suggestion list is open: this view sits above the
   // pages, so its page area must stay clear (the pages show through).
   const [overlay, setOverlay] = useState(false)
+  // A downloaded update waiting to be installed (its version).
+  const [update, setUpdate] = useState<string | null>(null)
+  useEffect(() => {
+    run('getUpdate', window.teneke.getUpdate().then(setUpdate))
+    return window.teneke.onUpdateReady(setUpdate)
+  }, [])
   // Find in page (Ctrl+F): a strip above the page; main makes room for it.
   const [findOpen, setFindOpen] = useState(false)
   const [findToken, setFindToken] = useState(0)
@@ -495,6 +501,18 @@ export function App(): React.JSX.Element {
           <span className="rounded-full bg-sky-600 px-1.5 text-xs text-white">
             {pdfItems.length}
           </span>
+        </button>
+      )}
+      {update !== null && (
+        <button
+          type="button"
+          title={`Teneke ${update} indirildi. Tarayıcıyı kapatınca kendiliğinden kurulur; şimdi kurmak için tıkla (Teneke yeniden başlar).`}
+          onClick={() => {
+            run('installUpdate', window.teneke.installUpdate())
+          }}
+          className="flex h-8 shrink-0 items-center gap-1.5 rounded-full bg-emerald-600/80 px-3 text-sm whitespace-nowrap text-white hover:bg-emerald-600 focus-visible:outline-2 focus-visible:outline-sky-500"
+        >
+          Güncelleme hazır
         </button>
       )}
       <DownloadsButton

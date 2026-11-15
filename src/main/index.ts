@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { app, BaseWindow, dialog, Menu, shell } from 'electron'
+import { app, BaseWindow, dialog, Menu, shell, webContents } from 'electron'
 import { UI_ORIGIN } from '@shared/constants'
 import { searchTemplateOf } from '@shared/settings'
 import {
@@ -29,6 +29,9 @@ import { PermissionManager } from './permissions/PermissionManager'
 import { PermissionPrompts } from './permissions/PermissionPrompts'
 import { HistoryStore } from './history/HistoryStore'
 import { BookmarkStore } from './bookmarks/BookmarkStore'
+import { autoUpdater } from 'electron-updater'
+import { testEngine, Updater, UPDATE_TEST_ENV } from './updater/Updater'
+import { IpcChannel } from '@shared/ipc'
 import { SafeBrowsing, THREATS_TEST_ENV } from './safety/SafeBrowsing'
 import { SessionRecorder, SessionStore } from './session/SessionRecorder'
 import { historyCutoff } from './history/history-policy'
@@ -314,7 +317,25 @@ if (!app.requestSingleInstanceLock()) {
         }
       }
 
+      // Automatic updates from the GitHub releases: the packaged app only (and
+      // a stand-in for e2e tests of the toolbar mark).
+      const updateTest = app.isPackaged ? undefined : process.env[UPDATE_TEST_ENV]
+      const updater =
+        app.isPackaged || updateTest !== undefined
+          ? new Updater(updateTest === undefined ? autoUpdater : testEngine(updateTest), {
+              onReady: (version) => {
+                for (const contents of webContents.getAllWebContents()) {
+                  if (contents.getURL().startsWith(`${ui.origin}/`)) {
+                    contents.send(IpcChannel.updateReady, version)
+                  }
+                }
+              },
+              ...(updateTest === undefined ? {} : { firstCheckMs: 500 })
+            })
+          : null
+      updater?.start()
       const ipc = new IpcRouter(ui.origin, {
+        updates: updater,
         searchTemplate: () => searchTemplateOf(settings.get().searchEngine),
         settings: () => settings.get(),
         setSetting: (key, value) => settings.set(key, value),
@@ -332,6 +353,7 @@ if (!app.requestSingleInstanceLock()) {
       })
       ipc.register()
       app.on('will-quit', () => {
+        updater?.stop()
         sessionRecorder.stop()
         safeBrowsing.stop()
         weather.stop()

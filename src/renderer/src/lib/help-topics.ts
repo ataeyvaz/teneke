@@ -516,6 +516,15 @@ export const HELP_TOPICS: readonly HelpTopic[] = [
         ]
       },
       {
+        heading: 'Güncellemeler',
+        steps: [
+          'Teneke yeni sürümleri kendisi denetler ve sessizce indirir (GitHub’daki sürüm sayfasından).',
+          'İndirme bitince araç çubuğunda yeşil “Güncelleme hazır” düğmesi çıkar. Tarayıcıyı kapattığında kendiliğinden kurulur; hemen kurmak için düğmeye bas.',
+          'Kurulumdan önce indirilen dosyanın bozulmadığı parmak iziyle (SHA-512) doğrulanır.'
+        ],
+        note: 'Güvenlik düzeltmeleri böylece en hızlı ulaşır. Teneke güncelleme denetlerken GitHub’a yalnız sürüm bilgisini sorar; senin hakkında bir şey göndermez.'
+      },
+      {
         heading: 'Teneke senden ne toplar?',
         steps: [
           'Hiçbir şey. Kullanım verisi gönderilmez; ayarların ve izin kararların yalnız bu bilgisayarda durur.'

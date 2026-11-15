@@ -272,6 +272,18 @@ const api = {
     }
   },
   zoom: (action: ZoomAction): Promise<void> => invoke(IpcChannel.zoom, action),
+  /** Automatic updates: the waiting version, its push, and "install now". */
+  getUpdate: (): Promise<string | null> => request<string | null>(IpcChannel.getUpdate),
+  installUpdate: (): Promise<boolean> => request<boolean>(IpcChannel.installUpdate),
+  onUpdateReady: (listener: (version: string | null) => void): (() => void) => {
+    const handler = (_event: IpcRendererEvent, version: string | null): void => {
+      listener(version)
+    }
+    ipcRenderer.on(IpcChannel.updateReady, handler)
+    return () => {
+      ipcRenderer.removeListener(IpcChannel.updateReady, handler)
+    }
+  },
   /** Address bar suggestions (visits by id, searches as text). */
   suggest: (text: string): Promise<Suggestion[]> => request<Suggestion[]>(IpcChannel.suggest, text),
   /** The suggestion list opened / closed: the UI goes above / below the pages. */

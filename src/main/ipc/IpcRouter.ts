@@ -167,6 +167,8 @@ export interface AppServices {
   downloadAction(action: DownloadAction, id: number): Promise<boolean>
   /** Removes finished downloads from the list (the files stay). */
   clearDownloads(): void
+  /** Automatic updates (Updater); null in development builds. */
+  updates: { readyVersion(): string | null; installNow(): boolean } | null
   /** The bookmarks (BookmarkStore). */
   bookmarks: {
     list(): BookmarkEntry[]
@@ -393,6 +395,12 @@ export class IpcRouter {
     this.handle(IpcChannel.zoom, zoomArgs, (_target, [action], window) => {
       window.zoom(action)
     })
+    this.handle(IpcChannel.getUpdate, noArgs, () => this.services.updates?.readyVersion() ?? null)
+    this.handle(
+      IpcChannel.installUpdate,
+      noArgs,
+      () => this.services.updates?.installNow() ?? false
+    )
     this.handle(IpcChannel.suggest, suggestArgs, (_target, [text], window) => window.suggest(text))
     this.handle(IpcChannel.setOverlay, booleanArgs, (_target, [raised], window) => {
       window.overlay(raised)
