@@ -8,6 +8,7 @@ import { CaptureOverlay } from './components/CaptureOverlay'
 import { RecordingIndicator } from './components/RecordingIndicator'
 import { DownloadsButton } from './components/DownloadsButton'
 import { DownloadsPanel } from './components/DownloadsPanel'
+import { HelpPanel } from './components/HelpPanel'
 import { SettingsPanel } from './components/SettingsPanel'
 import { StartPage } from './components/StartPage'
 import { AddressBar } from './components/AddressBar'
@@ -20,6 +21,7 @@ import { TranslateButton } from './components/TranslateButton'
 import { windowTitle } from './lib/display'
 import { run } from './lib/ipc'
 import { captureNotice } from './lib/capture'
+import type { SettingsSectionId } from './lib/settings-sections'
 import { blockedPopupsTitle, isWebsiteUrl, siteButtonTitle } from './lib/permission-prompt'
 import { PageRecorder } from './lib/page-recorder'
 import { recordingNotice } from './lib/recording'
@@ -125,6 +127,19 @@ export function App(): React.JSX.Element {
   // Downloads: loaded once, then pushed by the main process on every change.
   const [downloads, setDownloads] = useState<DownloadEntry[]>([])
   const [downloadsOpen, setDownloadsOpen] = useState(false)
+  // Help pages (F1, or the link in the settings). A help link "open this
+  // setting" opens the settings at that section.
+  const [helpOpen, setHelpOpen] = useState(false)
+  const [settingsFocus, setSettingsFocus] = useState<SettingsSectionId | null>(null)
+  useEffect(
+    () =>
+      window.teneke.onOpenHelp(() => {
+        setSettingsOpen(false)
+        setDownloadsOpen(false)
+        setHelpOpen(true)
+      }),
+    []
+  )
   useEffect(() => {
     run(
       'getDownloads',
@@ -151,6 +166,7 @@ export function App(): React.JSX.Element {
   const startCapture = (): void => {
     setSettingsOpen(false)
     setDownloadsOpen(false)
+    setHelpOpen(false)
     setNotice(null)
     run(
       'captureStart',
@@ -211,7 +227,7 @@ export function App(): React.JSX.Element {
 
   // A panel (settings or downloads; one at a time) is open: the main process
   // hides the page and lets this view cover the page area.
-  const panelOpen = settingsOpen || downloadsOpen
+  const panelOpen = settingsOpen || downloadsOpen || helpOpen
   useEffect(() => {
     run('setSettingsPanelOpen', window.teneke.setSettingsPanelOpen(panelOpen))
   }, [panelOpen])
@@ -223,6 +239,7 @@ export function App(): React.JSX.Element {
     if (panelOpen && (seenTab.id !== tab.id || tab.loadPhase === 'started')) {
       setSettingsOpen(false)
       setDownloadsOpen(false)
+      setHelpOpen(false)
     }
     // Another tab: the frozen picture no longer shows what is on screen.
     if (captureFrame && seenTab.id !== tab.id) leaveCapture()
@@ -378,6 +395,7 @@ export function App(): React.JSX.Element {
         open={downloadsOpen}
         onClick={() => {
           setSettingsOpen(false)
+          setHelpOpen(false)
           setDownloadsOpen(!downloadsOpen)
         }}
       />
@@ -386,6 +404,8 @@ export function App(): React.JSX.Element {
         pressed={settingsOpen}
         onClick={() => {
           setDownloadsOpen(false)
+          setHelpOpen(false)
+          setSettingsFocus(null)
           setSettingsOpen(!settingsOpen)
         }}
       >
@@ -458,11 +478,27 @@ export function App(): React.JSX.Element {
         setDownloadsOpen(false)
       }}
     />
+  ) : helpOpen ? (
+    <HelpPanel
+      onClose={() => {
+        setHelpOpen(false)
+      }}
+      onOpenSetting={(section) => {
+        setHelpOpen(false)
+        setSettingsFocus(section)
+        setSettingsOpen(true)
+      }}
+    />
   ) : settingsOpen && settings ? (
     <SettingsPanel
       settings={settings}
+      focusSection={settingsFocus}
       onClose={() => {
         setSettingsOpen(false)
+      }}
+      onHelp={() => {
+        setSettingsOpen(false)
+        setHelpOpen(true)
       }}
     />
   ) : null

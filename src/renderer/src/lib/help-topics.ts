@@ -1,0 +1,444 @@
+import type { SettingsSectionId } from './settings-sections'
+
+/** One "how do I..." recipe inside a topic. */
+export interface HelpRecipe {
+  heading: string
+  /** Numbered when there are several, a plain paragraph when there is one. */
+  steps: string[]
+  /** "Open this setting": the settings section the recipe is about. */
+  setting?: SettingsSectionId
+  /** Shown after the steps, e.g. a limit worth knowing. */
+  note?: string
+}
+
+export interface HelpTopic {
+  id: string
+  title: string
+  /** One sentence under the title. */
+  summary: string
+  recipes: HelpRecipe[]
+  /** Keyboard shortcut table: [keys, what it does]. */
+  shortcuts?: [string, string][]
+}
+
+/**
+ * The help pages. Bundled with the app (nothing is loaded from the internet)
+ * and plain text only. Button and setting names are written exactly as they
+ * appear on screen.
+ */
+export const HELP_TOPICS: readonly HelpTopic[] = [
+  {
+    id: 'start-page',
+    title: 'Başlangıç sayfası ve ana sayfa',
+    summary: 'Yeni sekmede ne açılacağı, sık kullandığın siteler ve ana sayfa adresi.',
+    recipes: [
+      {
+        heading: 'Yeni sekme neyle açılsın?',
+        steps: [
+          'Ayarlar’da “Yeni sekme ve ana sayfa” bölümünü aç.',
+          '“Başlangıç sayfası (sık kullanılan siteler)” ya da “Ana sayfa (aşağıdaki adres)” seçeneğini işaretle.'
+        ],
+        setting: 'new-tab'
+      },
+      {
+        heading: 'Ana sayfa adresini değiştirmek',
+        steps: [
+          'Ayarlar’da “Yeni sekme ve ana sayfa” bölümündeki adres kutusuna siteyi yaz (ör. “wikipedia.org”) ve “Kaydet”e bas.'
+        ],
+        setting: 'new-tab',
+        note: 'Hata sayfasındaki “Ana sayfa” düğmesi ve yan yana görünümde açılan boş taraf da bu adresi kullanır.'
+      },
+      {
+        heading: 'Bir siteyi “Sık kullanılanlar”a sabitlemek',
+        steps: [
+          'Yeni bir sekme aç (Ctrl+T).',
+          'Başlangıç sayfasında siteye sağ tıkla.',
+          '“Sık kullanılanlara sabitle”yi seç. Kaldırmak için yine sağ tıkla: “Sık kullanılanlardan kaldır”.'
+        ]
+      },
+      {
+        heading: 'Kendi siteni eklemek',
+        steps: [
+          'Başlangıç sayfasındaki “Kendi siteni ekle” bölümüne git.',
+          'Site adını ve adresini yaz, ekle.',
+          'Eklediğin siteyi silmek için üstüne sağ tıkla: “Siteyi kaldır”.'
+        ]
+      },
+      {
+        heading: 'Bir kategoriyi katlamak ya da gizlemek',
+        steps: [
+          'Katlamak / açmak için kategori başlığına tıkla.',
+          'Gizlemek için başlığa sağ tıkla: “Kategoriyi gizle”.',
+          'Geri getirmek için sayfanın altındaki “Gizlenen kategoriler” satırında adına tıkla.'
+        ]
+      }
+    ]
+  },
+  {
+    id: 'search',
+    title: 'Arama',
+    summary: 'Adres çubuğundan arama, arama motoru seçimi ve ikili arama.',
+    recipes: [
+      {
+        heading: 'Arama yapmak',
+        steps: [
+          'Adres çubuğuna tıkla (ya da Ctrl+L), aradığını yaz, Enter’a bas. Bir adres yazarsan site açılır, başka bir şey yazarsan arama yapılır.'
+        ]
+      },
+      {
+        heading: 'Arama motorunu değiştirmek',
+        steps: ['Ayarlar’da “Arama motoru” bölümünden birini seç.'],
+        setting: 'search-engine'
+      },
+      {
+        heading: 'İkili arama (DuckDuckGo ve Google yan yana)',
+        steps: [
+          'Araç çubuğundaki “İkili arama” düğmesine bas ya da Ayarlar’daki “Arama” bölümünden aç.',
+          'Artık her arama solda DuckDuckGo, sağda Google ile açılır.'
+        ],
+        setting: 'search',
+        note: 'İkili arama açıkken aramaların Google’a da gider.'
+      },
+      {
+        heading: 'Google’da yapay zeka özetini gizlemek',
+        steps: ['Ayarlar’daki “Arama” bölümünde “Google’da yapay zeka özetini gizle”yi aç.'],
+        setting: 'search'
+      }
+    ]
+  },
+  {
+    id: 'tabs',
+    title: 'Sekmeler ve yan yana görünüm',
+    summary: 'Sekme açma, kapatma, sıralama; iki siteyi yan yana görme; sekme uyutma.',
+    recipes: [
+      {
+        heading: 'Sekmelerle çalışmak',
+        steps: [
+          'Yeni sekme: “+” düğmesi ya da Ctrl+T.',
+          'Kapatmak: sekmedeki ✕, farenin orta tuşu ya da Ctrl+W.',
+          'Yanlışlıkla kapattığın sekmeyi geri açmak: Ctrl+Shift+T.',
+          'Sıralamak: sekmeyi tutup sürükle.'
+        ]
+      },
+      {
+        heading: 'İki siteyi yan yana görmek',
+        steps: [
+          'Araç çubuğundaki “Yan yana” düğmesine bas: etkin sekme ile yanındaki sekme yan yana gelir.',
+          'Belirli bir sekmeyi yanına almak için o sekmeye sağ tıkla: “Yan yana göster”.',
+          'Hangi taraf mavi çerçeveliyse adres çubuğu onu yönetir; öbür tarafa tıklayınca geçer.',
+          'Çıkmak için “Yan yana” düğmesine yeniden bas.'
+        ]
+      },
+      {
+        heading: 'Sekme uyutma (bellek tasarrufu)',
+        steps: [
+          'Uzun süre bakmadığın sekmeler belleği boşaltır; tıklayınca kaldığı yerden yeniden yüklenir.',
+          'Süreyi değiştirmek ya da kapatmak için Ayarlar’da “Sekme uyutma” bölümünü aç.'
+        ],
+        setting: 'tab-sleep',
+        note: 'Ses çalan, içine yazı yazdığın ya da kamera / mikrofon izni verdiğin sekmeler uyutulmaz.'
+      }
+    ]
+  },
+  {
+    id: 'layout',
+    title: 'Görünüm',
+    summary: 'Adres çubuğunun ve sekmelerin yeri.',
+    recipes: [
+      {
+        heading: 'Adres çubuğunu alta, sekmeleri sola almak',
+        steps: [
+          'Ayarlar’da “Görünüm” bölümünü aç.',
+          '“Adres çubuğunun yeri” için Üstte / Altta, “Sekmelerin yeri” için Üstte / Solda seç.',
+          'Sekmeler soldayken listeyi daraltıp yalnız simgeleri bırakabilirsin.'
+        ],
+        setting: 'layout'
+      }
+    ]
+  },
+  {
+    id: 'downloads',
+    title: 'İndirmeler',
+    summary: 'İndirilen dosyaları görmek, duraklatmak ve kaydedilecek klasörü seçmek.',
+    recipes: [
+      {
+        heading: 'İndirmeleri görmek',
+        steps: [
+          'Araç çubuğundaki “İndirmeler” düğmesine bas. İndirme sürerken düğmenin çevresinde ilerleme halkası döner.',
+          'Listede bir indirmeyi duraklatabilir, sürdürebilir, iptal edebilir, dosyayı açabilir ya da “Klasörde göster” diyebilirsin.'
+        ]
+      },
+      {
+        heading: 'Dosyaların kaydedileceği klasörü seçmek',
+        steps: [
+          'Ayarlar’da “İndirmeler” bölümünü aç.',
+          '“Klasör seç…” ile bir klasör belirle ya da “Her seferinde sor”u seç.'
+        ],
+        setting: 'downloads'
+      },
+      {
+        heading: 'Program dosyaları (.exe gibi)',
+        steps: [
+          'Program türündeki dosyalar inince saklamak isteyip istemediğin sorulur; sen onaylamadan dosya kullanılamaz.'
+        ],
+        note: 'Teneke dosyanın içeriğini taramaz, yalnızca türüne bakar. Tanımadığın yerden gelen programı açma.'
+      }
+    ]
+  },
+  {
+    id: 'translation',
+    title: 'Sayfa çevirisi',
+    summary: 'İngilizce ve Türkçe sayfaları bilgisayarında çevirir.',
+    recipes: [
+      {
+        heading: 'Bir sayfayı çevirmek',
+        steps: [
+          'Çevrilebilir bir sayfada adres çubuğunun yanında “Çevir” düğmesi çıkar; ona bas.',
+          'İlk çeviride dil paketi bir kez indirilir (yaklaşık 15 MB); sonrakiler hemen başlar.',
+          'Asıl metne dönmek için “Orijinali göster”e bas.'
+        ],
+        note: 'İngilizce ↔ Türkçe çeviri bilgisayarında yapılır; sayfa hiçbir yere gönderilmez.'
+      },
+      {
+        heading: 'Başka dillerdeki sayfalar',
+        steps: [
+          'Düğme “Google ile çevir” olarak görünür. Basarsan sayfa Google Translate üzerinden açılır.'
+        ],
+        note: 'Bu durumda sayfanın adresi ve içeriği Google’dan geçer; giriş yaptığın sayfalarda çalışmayabilir.'
+      },
+      {
+        heading: 'Hangi dile çevrilsin?',
+        steps: ['Ayarlar’da “Çeviri” bölümünden Türkçe ya da İngilizce seç.'],
+        setting: 'translation'
+      }
+    ]
+  },
+  {
+    id: 'capture',
+    title: 'Ekran görüntüsü ve video kaydı',
+    summary: 'Sayfanın resmini al, kopyala ya da kaydet; sayfanın videosunu çek.',
+    recipes: [
+      {
+        heading: 'Ekran görüntüsü almak',
+        steps: [
+          'Araç çubuğundaki “Ekran görüntüsü” (fotoğraf makinesi) düğmesine bas.',
+          'İstediğin alanı fareyle sürükleyerek seç.',
+          'Panoya kopyala (Ctrl+C) ya da kaydet (Enter). Sayfanın tamamını, aşağısı dahil, kaydetmek için tüm sayfa seçeneğini kullan.',
+          'Vazgeçmek için Esc.'
+        ],
+        note: 'Kaydedilen resimler Resimler\\Teneke klasörüne gider.'
+      },
+      {
+        heading: 'Video kaydetmek',
+        steps: [
+          '“Ekran görüntüsü” düğmesine bas, açılan ekranda video kaydını başlat.',
+          'Ses de kaydedilsin istiyorsan “Sesli” kutusunu işaretle ve kayıt süresini seç.',
+          'Kayıt sürerken araç çubuğunda kırmızı nokta ve süre görünür; “Durdur” ile bitir.'
+        ],
+        note: 'Videolar Videolar\\Teneke klasörüne WebM olarak kaydedilir. “Sesli” açıkken bilgisayarda çalan bütün sesler kayda girer.'
+      }
+    ]
+  },
+  {
+    id: 'ad-blocker',
+    title: 'Reklam ve izleyici engelleyici',
+    summary: 'Reklamları ve seni siteden siteye izleyen takip kodlarını engeller.',
+    recipes: [
+      {
+        heading: 'Engelleyiciyi açıp kapatmak',
+        steps: ['Ayarlar’da “Reklam ve izleyici engelleyici” bölümündeki anahtarı kullan.'],
+        setting: 'ad-blocker'
+      },
+      {
+        heading: 'Bir site düzgün çalışmıyorsa',
+        steps: [
+          'Sayfada boş bir yere sağ tıkla.',
+          '“Bu sitede reklam engelleyiciyi kapat”ı seç.',
+          'Yeniden açmak için aynı menüyü ya da Ayarlar’da “Reklam ve izleyici engelleyici” bölümündeki “Engelleyicinin kapalı olduğu siteler” listesini kullan.'
+        ],
+        setting: 'ad-blocker'
+      }
+    ]
+  },
+  {
+    id: 'permissions',
+    title: 'Site izinleri ve açılır pencereler',
+    summary:
+      'Kamera, mikrofon, bildirim, pano okuma ve açılır pencereler için site site karar verirsin.',
+    recipes: [
+      {
+        heading: 'Bir site izin istediğinde',
+        steps: [
+          'Sayfanın üstünde bir çubuk çıkar: “site adı kameranı kullanmak istiyor”.',
+          '“Bu sefer izin ver”: yalnız bu sekme için, sekme kapanınca unutulur.',
+          '“Her zaman izin ver” ya da “Reddet”: bu site için hatırlanır, bir daha sorulmaz.'
+        ],
+        note: 'Düğmeler çubuk çıktıktan yarım saniye sonra çalışır; yanlışlıkla tıklamayı önlemek içindir. Sorusunu üç kez cevapsız bıraktığın site, tarayıcıyı yeniden açana kadar sormaz.'
+      },
+      {
+        heading: 'Site sormadan izin vermek ya da izni değiştirmek',
+        steps: [
+          'Siteyi aç.',
+          'Adres çubuğunun sağındaki “Site izinleri” düğmesine bas.',
+          'İlgili izin için “Sor”, “Her zaman izin ver” ya da “Reddet” seç.',
+          'Değişiklik için menüdeki “Sayfayı yenile”ye bas.'
+        ],
+        note: 'Düğmedeki kırmızı nokta, sayfaya kamera ya da mikrofon izni verildiğini gösterir (o an açık olduğunu değil).'
+      },
+      {
+        heading: 'Verdiğin kararları görmek ve silmek',
+        steps: [
+          'Ayarlar’da “Site izinleri” bölümünü aç.',
+          'Silmek istediğin kararın yanındaki ✕’e bas; site bir dahaki sefere yeniden sorar.'
+        ],
+        setting: 'site-permissions',
+        note: 'İzni silmek açık olan kamerayı hemen kesmez; sayfa yenilenince geçerli olur.'
+      },
+      {
+        heading: 'Açılır pencere (pop-up) engellendiğinde',
+        steps: [
+          'Sen tıklamadan pencere açmaya çalışan sayfada araç çubuğunda “Açılır pencere engellendi” işareti çıkar.',
+          'İşarete bas: “Engellenen pencereyi aç” ile o pencereyi yeni sekmede açabilirsin.',
+          'Bu siteye hep izin vermek için aynı menüde “Açılır pencereler → Her zaman izin ver”i seç.',
+          'Verdiğin izni geri almak için Ayarlar’da “Site izinleri” bölümündeki listede ✕’e bas.'
+        ],
+        setting: 'site-permissions',
+        note: 'Açılır pencereler her zaman yeni sekme olarak açılır, ayrı pencere olarak değil.'
+      },
+      {
+        heading: 'Sorulmayan izinler',
+        steps: [
+          'Konum, USB, Bluetooth ve ekran paylaşımı gibi izinler şu an hiçbir siteye verilmez; sorulmadan reddedilir.'
+        ]
+      }
+    ]
+  },
+  {
+    id: 'security',
+    title: 'Güvenlik ve gizlilik',
+    summary: 'Şifreli bağlantı, güvenli DNS, sertifika uyarıları ve adres çubuğundaki işaretler.',
+    recipes: [
+      {
+        heading: 'Adres çubuğundaki işaretler',
+        steps: [
+          'Yeşil kilit: bağlantı şifreli (HTTPS).',
+          '“Güvenli değil”: bağlantı şifresiz (HTTP); bu sayfaya şifre ya da kart bilgisi yazma.',
+          'Adres çubuğu sayfanın başlığını değil sitenin adını gösterir; hangi sitede olduğunu oradan kontrol et.'
+        ]
+      },
+      {
+        heading: 'Yalnızca HTTPS modu',
+        steps: [
+          'Açıkken şifresiz adresler şifreli açılır; site desteklemiyorsa önce uyarılırsın ve istersen devam edersin.',
+          'Açıp kapatmak için Ayarlar’da “Yalnızca HTTPS” bölümünü kullan.'
+        ],
+        setting: 'https-only'
+      },
+      {
+        heading: 'Güvenli DNS',
+        steps: [
+          'Ziyaret ettiğin sitelerin adları şifreli sorulur; internet sağlayıcın ya da aynı ağdaki biri bunları göremez.',
+          'Sağlayıcıyı Ayarlar’da “Güvenli DNS” bölümünden seçersin.'
+        ],
+        setting: 'secure-dns',
+        note: 'Belirli bir sağlayıcı seçersen ve ona ulaşılamazsa siteler açılmaz; emin değilsen “Otomatik”te bırak.'
+      },
+      {
+        heading: 'Sertifika uyarısı çıkarsa',
+        steps: [
+          'Bir sitenin güvenlik belgesi geçersizse Teneke siteyi açmaz ve bir uyarı sayfası gösterir.',
+          'Adresi doğru yazdığını kontrol et; bilgisayarının saatinin doğru olduğuna bak. Emin değilsen siteye girme.'
+        ]
+      },
+      {
+        heading: 'Teneke senden ne toplar?',
+        steps: [
+          'Hiçbir şey. Kullanım verisi gönderilmez; ayarların ve izin kararların yalnız bu bilgisayarda durur.'
+        ]
+      }
+    ]
+  },
+  {
+    id: 'passkeys',
+    title: 'Passkey ve Windows Hello',
+    summary: 'Parmak izi, yüz ya da PIN ile şifresiz giriş.',
+    recipes: [
+      {
+        heading: 'Passkey ile giriş yapmak',
+        steps: [
+          'Sitede passkey / parmak izi seçeneğine bir kez tıkla ve bekle.',
+          '“Windows Güvenliği” penceresi birkaç saniye içinde kendiliğinden öne gelir; parmak izini okut ya da PIN’ini gir.'
+        ],
+        note: 'Pencere gelmeden ikinci kez tıklama; ilk istek yarıda kalabilir. Bazı sitelerde ilk deneme hemen hata verir, ikinci deneme çalışır.'
+      },
+      {
+        heading: 'Çalışmayanlar',
+        steps: [
+          'Google Şifre Yöneticisi’nde saklanan passkey’ler yalnız Chrome’da çalışır; Teneke’de kullanılamaz. Windows Hello’ya kayıtlı passkey’ler kullanılabilir.'
+        ]
+      }
+    ]
+  },
+  {
+    id: 'weather',
+    title: 'Hava durumu ve pencere başlığı',
+    summary: 'Pencere başlığındaki saat ve hava durumu.',
+    recipes: [
+      {
+        heading: 'Hava durumunun yerini değiştirmek ya da gizlemek',
+        steps: [
+          'Ayarlar’da “Hava durumu” bölümünü aç.',
+          'Yer aramasına şehrini yaz ve listeden seç; göstermek istemiyorsan anahtarı kapat.'
+        ],
+        setting: 'weather'
+      }
+    ]
+  },
+  {
+    id: 'shortcuts',
+    title: 'Klavye kısayolları',
+    summary: 'Sayfadayken de adres çubuğundayken de çalışır.',
+    recipes: [],
+    shortcuts: [
+      ['F1', 'Yardım'],
+      ['Ctrl+L, F6, Alt+D', 'Adres çubuğuna git'],
+      ['Ctrl+Enter', 'Yazdığını “www.….com” yapıp aç'],
+      ['Ctrl+T', 'Yeni sekme'],
+      ['Ctrl+W, Ctrl+F4', 'Sekmeyi kapat'],
+      ['Ctrl+Shift+T', 'Kapatılan sekmeyi geri aç'],
+      ['Ctrl+Tab, Ctrl+PgDn', 'Sonraki sekme'],
+      ['Ctrl+Shift+Tab, Ctrl+PgUp', 'Önceki sekme'],
+      ['Ctrl+1 … Ctrl+8', 'O sıradaki sekme'],
+      ['Ctrl+9', 'Son sekme'],
+      ['Alt+←, Alt+→', 'Geri, ileri'],
+      ['F5, Ctrl+R', 'Yenile'],
+      ['Ctrl+Shift+R, Ctrl+F5', 'Önbelleksiz yenile'],
+      ['Esc', 'Yüklemeyi durdur; açık paneli kapat']
+    ]
+  }
+]
+
+/** Lower-cased the Turkish way, so "İndirme" finds "indirme" (and "I" finds "ı"). */
+function fold(text: string): string {
+  return text.toLocaleLowerCase('tr')
+}
+
+function topicText(topic: HelpTopic): string {
+  const recipes = topic.recipes.flatMap((recipe) => [
+    recipe.heading,
+    ...recipe.steps,
+    recipe.note ?? ''
+  ])
+  const shortcuts = (topic.shortcuts ?? []).flat()
+  return fold([topic.title, topic.summary, ...recipes, ...shortcuts].join('\n'))
+}
+
+/** Topics containing every word of `query` (all topics for an empty query). */
+export function searchHelp(query: string, topics: readonly HelpTopic[] = HELP_TOPICS): HelpTopic[] {
+  const words = fold(query).split(/\s+/).filter(Boolean)
+  if (words.length === 0) return [...topics]
+  return topics.filter((topic) => {
+    const text = topicText(topic)
+    return words.every((word) => text.includes(word))
+  })
+}

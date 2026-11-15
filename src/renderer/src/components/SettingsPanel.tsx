@@ -10,24 +10,57 @@ import {
   type WeatherPlace
 } from '@shared/settings'
 import { run } from '../lib/ipc'
+import {
+  settingsSectionDomId,
+  settingsSectionTitle,
+  type SettingsSectionId
+} from '../lib/settings-sections'
 import { SitePermissionList } from './SitePermissionList'
 
 interface SettingsPanelProps {
   settings: Settings
   onClose: () => void
+  /** Opens the help pages (they take the place of this panel). */
+  onHelp: () => void
+  /** A section to scroll to and mark when the panel opens (link from help). */
+  focusSection?: SettingsSectionId | null
 }
+
+/** How long a section stays marked after a help link opened it. */
+const MARK_MS = 2500
 
 /**
  * The browser's settings, drawn by the UI over the page area (the page itself
  * is hidden meanwhile). Every change goes to the main process, which validates
  * and stores it; the panel then shows the stored value (pushed back to the UI).
  */
-export function SettingsPanel({ settings, onClose }: SettingsPanelProps): React.JSX.Element {
+export function SettingsPanel({
+  settings,
+  onClose,
+  onHelp,
+  focusSection = null
+}: SettingsPanelProps): React.JSX.Element {
   const panelRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     panelRef.current?.focus()
   }, [])
+
+  // Opened from a help link: bring that section into view and mark it briefly.
+  useEffect(() => {
+    if (focusSection === null) return
+    const section = document.getElementById(settingsSectionDomId(focusSection))
+    if (!section) return
+    section.scrollIntoView({ block: 'start' })
+    section.dataset.marked = 'true'
+    const timer = setTimeout(() => {
+      delete section.dataset.marked
+    }, MARK_MS)
+    return () => {
+      clearTimeout(timer)
+      delete section.dataset.marked
+    }
+  }, [focusSection])
 
   return (
     <div
@@ -46,19 +79,29 @@ export function SettingsPanel({ settings, onClose }: SettingsPanelProps): React.
       <div className="mx-auto max-w-2xl space-y-6">
         <header className="flex items-center justify-between">
           <h1 className="text-2xl font-semibold text-neutral-50">Ayarlar</h1>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Ayarları kapat"
-            title="Kapat (Esc)"
-            className="rounded-full px-3 py-1 text-neutral-300 hover:bg-neutral-800 focus-visible:outline-2 focus-visible:outline-sky-500"
-          >
-            ✕
-          </button>
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              onClick={onHelp}
+              title="Yardım ve nasıl yapılır (F1)"
+              className="rounded-full px-3 py-1 text-sm text-sky-300 hover:bg-neutral-800 focus-visible:outline-2 focus-visible:outline-sky-500"
+            >
+              Yardım
+            </button>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Ayarları kapat"
+              title="Kapat (Esc)"
+              className="rounded-full px-3 py-1 text-neutral-300 hover:bg-neutral-800 focus-visible:outline-2 focus-visible:outline-sky-500"
+            >
+              ✕
+            </button>
+          </div>
         </header>
 
         <Section
-          title="Arama motoru"
+          id="search-engine"
           description="Adres çubuğuna yazılan aramalar bu motorla açılır."
         >
           <div role="radiogroup" aria-label="Arama motoru" className="grid gap-2 sm:grid-cols-2">
@@ -81,10 +124,7 @@ export function SettingsPanel({ settings, onClose }: SettingsPanelProps): React.
           </div>
         </Section>
 
-        <Section
-          title="Yeni sekme ve ana sayfa"
-          description="Yeni sekmeler ve tarayıcının açılışı neyle başlasın?"
-        >
+        <Section id="new-tab" description="Yeni sekmeler ve tarayıcının açılışı neyle başlasın?">
           <div role="radiogroup" aria-label="Yeni sekmede" className="mb-4 space-y-2">
             {(
               [
@@ -113,7 +153,7 @@ export function SettingsPanel({ settings, onClose }: SettingsPanelProps): React.
         </Section>
 
         <Section
-          title="Çeviri"
+          id="translation"
           description="İngilizce ve Türkçe sayfalar bilgisayarında çevrilir (sayfa hiçbir yere gönderilmez; dil paketi ilk çeviride bir kez indirilir). Başka dillerdeki sayfalar için Google Translate önerilir."
         >
           <ChoiceGroup
@@ -130,7 +170,7 @@ export function SettingsPanel({ settings, onClose }: SettingsPanelProps): React.
           />
         </Section>
 
-        <Section title="Görünüm" description="Adres çubuğunun ve sekmelerin yeri.">
+        <Section id="layout" description="Adres çubuğunun ve sekmelerin yeri.">
           <div className="grid gap-4 sm:grid-cols-2">
             <ChoiceGroup
               label="Adres çubuğunun yeri"
@@ -162,7 +202,7 @@ export function SettingsPanel({ settings, onClose }: SettingsPanelProps): React.
           </div>
         </Section>
 
-        <Section title="İndirmeler" description="İndirilen dosyaların kaydedileceği yer.">
+        <Section id="downloads" description="İndirilen dosyaların kaydedileceği yer.">
           <p className="mb-3 rounded-lg bg-neutral-800 px-3 py-2 text-sm break-all">
             {settings.downloadDirectory ?? 'Her seferinde nereye kaydedileceği sorulur'}
           </p>
@@ -187,7 +227,7 @@ export function SettingsPanel({ settings, onClose }: SettingsPanelProps): React.
         </Section>
 
         <Section
-          title="Hava durumu"
+          id="weather"
           description="Pencere başlığında seçtiğin yerin hava durumu gösterilir."
         >
           <Toggle
@@ -210,7 +250,7 @@ export function SettingsPanel({ settings, onClose }: SettingsPanelProps): React.
           />
         </Section>
 
-        <Section title="Arama" description="">
+        <Section id="search" description="">
           <div className="space-y-3">
             <Toggle
               label="İkili arama: aramaları DuckDuckGo ve Google ile yan yana aç"
@@ -232,7 +272,7 @@ export function SettingsPanel({ settings, onClose }: SettingsPanelProps): React.
         </Section>
 
         <Section
-          title="Reklam ve izleyici engelleyici"
+          id="ad-blocker"
           description="Reklamlar ve seni siteden siteye izleyen takip kodları yüklenmez. Sayfalar daha hızlı açılır."
         >
           <Toggle
@@ -283,14 +323,14 @@ export function SettingsPanel({ settings, onClose }: SettingsPanelProps): React.
         </Section>
 
         <Section
-          title="Site izinleri"
+          id="site-permissions"
           description="Kamera, mikrofon, bildirim ve pano okuma için “Her zaman izin ver” ya da “Reddet” dediğin siteler. ✕ ile kararı silersin; site bir dahaki sefere yeniden sorar."
         >
           <SitePermissionList />
         </Section>
 
         <Section
-          title="Sekme uyutma"
+          id="tab-sleep"
           description="Uzun süre bakmadığın sekmeler belleği boşaltır; tıklayınca kaldığı yerden yeniden yüklenir. Ses çalan ya da içine yazı yazdığın sekmeler uyutulmaz."
         >
           <label className="flex items-center gap-3 text-sm">
@@ -314,7 +354,7 @@ export function SettingsPanel({ settings, onClose }: SettingsPanelProps): React.
         </Section>
 
         <Section
-          title="Yalnızca HTTPS"
+          id="https-only"
           description="Şifresiz (http://) adresler şifreli (https://) açılır. Site desteklemiyorsa önce uyarılırsın."
         >
           <Toggle
@@ -328,7 +368,7 @@ export function SettingsPanel({ settings, onClose }: SettingsPanelProps): React.
         </Section>
 
         <Section
-          title="Güvenli DNS"
+          id="secure-dns"
           description="Ziyaret ettiğin sitelerin adları şifreli sorulur; internet sağlayıcın ya da aynı ağdaki biri bunları göremez ve değiştiremez."
         >
           <div role="radiogroup" aria-label="Güvenli DNS" className="grid gap-2">
@@ -412,16 +452,22 @@ function ChoiceGroup<T extends string>({
 }
 
 function Section({
-  title,
+  id,
   description,
   children
 }: {
-  title: string
+  /** Which section this is; its title comes from the shared list. */
+  id: SettingsSectionId
   description: string
   children: React.ReactNode
 }): React.JSX.Element {
+  const title = settingsSectionTitle(id)
   return (
-    <section aria-label={title} className="rounded-xl bg-neutral-800/50 p-5">
+    <section
+      id={settingsSectionDomId(id)}
+      aria-label={title}
+      className="scroll-mt-4 rounded-xl bg-neutral-800/50 p-5 data-[marked=true]:outline-2 data-[marked=true]:outline-sky-400"
+    >
       <h2 className="text-lg font-semibold text-neutral-50">{title}</h2>
       {description !== '' && <p className="mt-1 mb-3 text-sm text-neutral-400">{description}</p>}
       {description === '' && <div className="mb-3" />}

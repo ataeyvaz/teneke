@@ -93,7 +93,9 @@ export const IpcChannel = {
   /** main -> UI: every tab of the window, in order (tab strip). */
   tabList: 'tab:list',
   /** main -> UI: focus and select the address bar (Ctrl+L, F6, Alt+D). */
-  focusAddress: 'ui:focus-address'
+  focusAddress: 'ui:focus-address',
+  /** main -> UI: show the help pages (F1). No arguments. */
+  openHelp: 'ui:open-help'
 } as const
 
 /** Upper bound for anything typed into the address bar. */

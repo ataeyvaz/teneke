@@ -45,9 +45,18 @@ test('keyboard shortcuts work from the page and the toolbar; Ctrl+Enter complete
     await expect.poll(() => tabUrl(app)).toBe(`${site.origin}/second`)
 
     // F5 reloads the page (a marker set on window disappears).
-    await content.evaluate(() => {
-      ;(window as unknown as { marker: number }).marker = 1
-    })
+    // The page from Alt+Right may still be settling: set the marker once it
+    // accepts scripts (a script context dies while a navigation commits).
+    await expect
+      .poll(() =>
+        content
+          .evaluate(() => {
+            ;(window as unknown as { marker: number }).marker = 1
+            return true
+          })
+          .catch(() => false)
+      )
+      .toBe(true)
     await pressInPage(app, 'F5')
     await expect
       .poll(() =>

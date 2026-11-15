@@ -15,6 +15,7 @@ export type ShortcutAction =
   | 'reopenClosedTab'
   | 'nextTab'
   | 'previousTab'
+  | 'help'
   /** Ctrl+1..8: that tab; Ctrl+9: the last tab. */
   | `selectTab${TabDigit}`
 
@@ -54,6 +55,7 @@ export function shortcutOf(input: ShortcutInput): ShortcutAction | null {
   if (input.shift) return null
   if (key === 'f5') return 'reload'
   if (key === 'f6') return 'focusAddress'
+  if (key === 'f1') return 'help'
   if (key === 'escape') return 'stop'
   return null
 }

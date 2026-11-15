@@ -122,6 +122,8 @@ export interface TabManagerOptions {
   onHtmlFullscreenChange?: (fullscreen: boolean) => void
   /** Asked to focus the address bar (a UI concern). */
   onFocusAddress?: () => void
+  /** F1: asked to show the help pages (a UI concern). */
+  onOpenHelp?: () => void
   /** The user closed the last tab; the window should close (Chrome behaviour). */
   onLastTabClosed?: () => void
   /** Real input in a page: the event type and, for keys, the key ("Enter"). */
@@ -180,6 +182,7 @@ export class TabManager implements NavigationTarget, CaptureSource {
       onTabListChange: noop,
       onHtmlFullscreenChange: noop,
       onFocusAddress: noop,
+      onOpenHelp: noop,
       onLastTabClosed: noop,
       onPageInput: noop,
       userAgentFor: (): string => '',
@@ -747,6 +750,9 @@ export class TabManager implements NavigationTarget, CaptureSource {
         break
       case 'reopenClosedTab':
         this.reopenClosedTab()
+        break
+      case 'help':
+        this.options.onOpenHelp()
         break
       case 'nextTab':
       case 'previousTab': {

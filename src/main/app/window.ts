@@ -150,6 +150,13 @@ export function createMainWindow(
 
   // Set once the tabs exist: another tab on screen may have another question.
   let afterTabListChange = (): void => undefined
+  // F1, whichever view has the focus. In HTML fullscreen the UI is hidden.
+  const openHelp = (): void => {
+    if (win.isDestroyed() || htmlFullscreen || uiView.webContents.isDestroyed()) return
+    uiView.webContents.focus()
+    uiView.webContents.send(IpcChannel.openHelp)
+  }
+
   const sendTabList = (list: TabList): void => {
     if (win.isDestroyed() || uiView.webContents.isDestroyed()) return
     uiView.webContents.send(IpcChannel.tabList, list)
@@ -181,6 +188,7 @@ export function createMainWindow(
     onTabListChange: sendTabList,
     onHtmlFullscreenChange: setHtmlFullscreen,
     onFocusAddress: focusAddress,
+    onOpenHelp: openHelp,
     onLastTabClosed: () => {
       if (!win.isDestroyed()) win.close()
     },

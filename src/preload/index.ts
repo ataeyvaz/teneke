@@ -180,6 +180,17 @@ const api = {
     }
   },
 
+  /** Subscribe to "show the help pages" requests (F1). */
+  onOpenHelp: (listener: () => void): (() => void) => {
+    const handler = (): void => {
+      listener()
+    }
+    ipcRenderer.on(IpcChannel.openHelp, handler)
+    return () => {
+      ipcRenderer.removeListener(IpcChannel.openHelp, handler)
+    }
+  },
+
   /** Subscribe to active tab updates. Returns an unsubscribe function. */
   onTabState: (listener: (state: TabState) => void): (() => void) => {
     // Strip the Electron event object: the UI only ever receives plain data.
