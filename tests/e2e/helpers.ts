@@ -1,5 +1,12 @@
 import { execFileSync } from 'node:child_process'
-import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import {
+  appendFileSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync
+} from 'node:fs'
 import { createServer, type Server } from 'node:http'
 import { createServer as createHttpsServer } from 'node:https'
 import type { AddressInfo } from 'node:net'
@@ -332,6 +339,17 @@ export async function startBadCertificateSite(): Promise<TestSite & { requests: 
   }
 }
 
+let emptyList: string | null = null
+
+/** An empty filter list file, written once per test process. */
+function emptyFilterList(): string {
+  if (emptyList === null) {
+    emptyList = join(mkdtempSync(join(tmpdir(), 'teneke-empty-filters-')), 'filters.txt')
+    writeFileSync(emptyList, '! no rules\n')
+  }
+  return emptyList
+}
+
 /**
  * Launches the built app (run `electron-vite build` first; `npm run test:e2e`
  * does) with its own throw-away profile: tests never see or change the
@@ -344,12 +362,18 @@ export async function launchApp(
     args?: string[]
     /** A profile folder kept across launches (the caller removes it). */
     profile?: string
+    /** Download the real ad-block lists (compat tests); otherwise an empty local list. */
+    onlineFilterLists?: boolean
   } = {}
 ): Promise<ElectronApplication> {
   const kept = options.profile
   const profile = kept ?? mkdtempSync(join(tmpdir(), 'teneke-e2e-'))
   const env: Record<string, string> = {}
   for (const [key, value] of Object.entries(process.env)) if (value !== undefined) env[key] = value
+  // Offline by default: a fresh profile would otherwise download and load the
+  // full ad-block lists right at startup (seen on CI 2026-11-15: the first
+  // page of a test then hung "connecting" until the test gave up).
+  if (options.onlineFilterLists !== true) env['TENEKE_E2E_FILTERS'] = emptyFilterList()
   const app = await electron.launch({
     args: ['.', `--user-data-dir=${profile}`, ...(options.args ?? [])],
     env: { ...env, ...options.env },

@@ -50,7 +50,7 @@ test.describe.configure({ mode: 'serial' })
 
 test.beforeAll(async () => {
   mkdirSync(OUT_DIR, { recursive: true })
-  app = await launchApp()
+  app = await launchApp({ onlineFilterLists: true })
   ui = await uiPage(app)
   content = await contentPage(app)
   // Record main-frame HTTP status and load failures in the main process.

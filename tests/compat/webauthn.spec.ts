@@ -7,7 +7,7 @@ import { launchApp, pageAt, typeAddress, uiPage } from '../e2e/helpers'
 
 test('webauthn.io: register and authenticate with a virtual authenticator', async () => {
   test.setTimeout(120_000)
-  const app = await launchApp()
+  const app = await launchApp({ onlineFilterLists: true })
   try {
     const ui = await uiPage(app)
     await typeAddress(ui, 'https://webauthn.io/')

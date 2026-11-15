@@ -9,7 +9,7 @@ import { contentPage, launchApp, startTestSite, tabUrl, typeAddress, uiPage } fr
 test('first translation downloads the models in the app and translates', async () => {
   test.setTimeout(600_000)
   const site = await startTestSite()
-  const app = await launchApp()
+  const app = await launchApp({ onlineFilterLists: true })
   try {
     const ui = await uiPage(app)
     await typeAddress(ui, `${site.origin}/english`)

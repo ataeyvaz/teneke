@@ -102,10 +102,16 @@ export function installRequestHeaders(
   userAgentFor: (url: string) => string
 ): void {
   ses.webRequest.onBeforeSendHeaders((details, callback) => {
-    const headers = withClientHints(details.url, details.requestHeaders, hints())
-    // Per-site identity (site-identity.ts) for every request to that site,
-    // including ones from its service workers.
-    headers['User-Agent'] = userAgentFor(details.url)
-    callback({ requestHeaders: headers })
+    try {
+      const headers = withClientHints(details.url, details.requestHeaders, hints())
+      // Per-site identity (site-identity.ts) for every request to that site,
+      // including ones from its service workers.
+      headers['User-Agent'] = userAgentFor(details.url)
+      callback({ requestHeaders: headers })
+    } catch (error) {
+      // The callback must always run, or the request waits forever.
+      console.error('[headers] Request header hook failed; headers unchanged:', error)
+      callback({ requestHeaders: details.requestHeaders })
+    }
   })
 }
