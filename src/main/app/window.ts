@@ -23,7 +23,7 @@ import {
   MAX_BOOKMARK_SUGGESTIONS,
   MAX_HISTORY_SUGGESTIONS
 } from '../history/suggestions'
-import type { PermissionPromptView, SiteStatus } from '@shared/permissions'
+import { EMPTY_SITE_STATUS, type PermissionPromptView, type SiteStatus } from '@shared/permissions'
 import {
   acceptsAnswer,
   pickPrompt,
@@ -33,6 +33,8 @@ import {
 } from '../permissions/PermissionPrompts'
 import { siteOf } from '../permissions/permission-policy'
 import { siteMenuTemplate } from '../permissions/site-menu'
+import { shieldMenuTemplate, type ShieldBlocking } from '../blocker/shield-menu'
+import type { PageShield } from '../blocker/PageShield'
 import type { DownloadManager } from '../downloads/DownloadManager'
 import type { HttpsFallback, TabManagerOptions } from '../tabs/TabManager'
 import { taskbarProgress } from '../downloads/taskbar-progress'
@@ -94,6 +96,8 @@ export interface WindowDeps {
   openPrivateWindow: () => void
   /** Fire button: normal windows register their tabs (private windows never do). */
   fire: { register(tabs: FireTabs): () => void }
+  /** Privacy dashboard: ads and trackers blocked per page. */
+  shield: Pick<PageShield, 'countOf' | 'ownersOf' | 'subscribe'>
   /** Where a new window opens (the last saved size, position, maximized). */
   windowPlacement: () => WindowPlacement
 }
@@ -398,7 +402,13 @@ export function createMainWindow(deps: WindowDeps, kind: WindowKind): BaseWindow
   }
   // What the toolbar shows about the active tab's page: camera / microphone
   // it was let use, pop-ups that were blocked.
-  let siteStatus: SiteStatus = { mediaUse: [], blockedPopups: 0 }
+  let siteStatus: SiteStatus = EMPTY_SITE_STATUS
+  // The address bar shield: is blocking on for this site (by main's own reading of the page)?
+  const shieldBlocking = (site: string): ShieldBlocking => {
+    const control = siteAdBlock?.(site) ?? null
+    if (control === null) return 'off'
+    return control.blocked ? 'on' : 'site-off'
+  }
   const sendSiteStatus = (): void => {
     if (win.isDestroyed() || uiView.webContents.isDestroyed()) return
     uiView.webContents.send(IpcChannel.siteStatus, siteStatus)
@@ -502,7 +512,29 @@ export function createMainWindow(deps: WindowDeps, kind: WindowKind): BaseWindow
     zoom: (action) => {
       tabs.zoom(action)
     },
-    answerFireSuggestion
+    answerFireSuggestion,
+    showShieldMenu: () => {
+      const page = tabs.activePage()
+      if (!page || win.isDestroyed()) return false
+      Menu.buildFromTemplate(
+        shieldMenuTemplate(
+          siteLabel(page.site),
+          deps.shield.countOf(page.contentsId),
+          deps.shield.ownersOf(page.contentsId),
+          shieldBlocking(page.site),
+          {
+            setBlocked: (on) => {
+              // Read again: the page may have changed while the menu was open.
+              const current = tabs.activePage()
+              if (current?.site !== page.site) return
+              siteAdBlock?.(page.site)?.setBlocked(on)
+              tabs.reload()
+            }
+          }
+        )
+      ).popup({ window: win })
+      return true
+    }
   })
 
   const layout = (): void => {
@@ -537,7 +569,13 @@ export function createMainWindow(deps: WindowDeps, kind: WindowKind): BaseWindow
     const page = tabs.activePage()
     const status: SiteStatus = {
       mediaUse: page ? prompts.mediaInUse(page.contentsId) : [],
-      blockedPopups: page?.blockedPopups ?? 0
+      blockedPopups: page?.blockedPopups ?? 0,
+      shield: page
+        ? {
+            blocked: deps.shield.countOf(page.contentsId),
+            blocking: shieldBlocking(page.site) === 'on'
+          }
+        : null
     }
     if (JSON.stringify(status) !== JSON.stringify(siteStatus)) {
       siteStatus = status
@@ -552,6 +590,7 @@ export function createMainWindow(deps: WindowDeps, kind: WindowKind): BaseWindow
   }
   afterTabListChange = updatePrompt
   const unsubscribePrompts = prompts.subscribe(updatePrompt)
+  const unsubscribeShield = deps.shield.subscribe(updatePrompt)
 
   // The first tab opens once the browser identity (client hints) is ready,
   // so even the very first request carries consistent headers.
@@ -613,6 +652,8 @@ export function createMainWindow(deps: WindowDeps, kind: WindowKind): BaseWindow
     layout()
     tabs.refreshList()
     updateTitle()
+    // The shield shows whether blocking is on.
+    updatePrompt()
   })
   // Downloads: the panel's list, and progress on the Windows taskbar icon.
   const unsubscribeDownloads = downloads.subscribe((list) => {
@@ -679,6 +720,7 @@ export function createMainWindow(deps: WindowDeps, kind: WindowKind): BaseWindow
     unsubscribeSettings()
     unsubscribeDownloads()
     unsubscribePrompts()
+    unsubscribeShield()
     unsubscribeBookmarks()
     unregisterFire()
     tabs.destroyAll()

@@ -179,6 +179,8 @@ const api = {
    * its site); the list names entries by the keys main handed out.
    */
   showSiteMenu: (): Promise<boolean> => request<boolean>(IpcChannel.siteMenu),
+  /** Privacy dashboard menu of the active tab (main reads the page and its counts). */
+  showShieldMenu: (): Promise<boolean> => request<boolean>(IpcChannel.shieldMenu),
   listSitePermissions: (): Promise<SitePermissionEntry[]> =>
     request<SitePermissionEntry[]>(IpcChannel.listSitePermissions),
   removeSitePermission: (site: string, kind: SitePermissionKind): Promise<SitePermissionEntry[]> =>

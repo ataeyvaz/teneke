@@ -119,6 +119,8 @@ export interface AdBlockerOptions {
   parseLists?: (text: string) => Promise<Uint8Array>
   /** An outdated list is used at once and refreshed this much later (ms). */
   refreshDelayMs?: number
+  /** A request of the page in web contents `contentsId` was cancelled (privacy dashboard). */
+  onBlocked?: (contentsId: number, url: string) => void
 }
 
 const DEFAULT_REFRESH_DELAY_MS = 60_000
@@ -222,7 +224,10 @@ export class AdBlocker {
     if (engine === null) return null
     const request = this.requestFor(details.url, details.resourceType, pageUrl)
     if (request === null) return null
-    return engine.match(request).match ? { cancel: true } : null
+    if (!engine.match(request).match) return null
+    if (details.webContentsId !== undefined)
+      this.options.onBlocked?.(details.webContentsId, details.url)
+    return { cancel: true }
   }
 
   /** RequestPipeline header rule: filter-list Content-Security-Policy additions. */

@@ -38,7 +38,19 @@ export interface SiteStatus {
   mediaUse: SitePermissionKind[]
   /** Pop-ups the page tried to open without a click since it loaded. */
   blockedPopups: number
+  /** Privacy dashboard (address bar shield); null when the tab shows no website. */
+  shield: ShieldStatus | null
 }
+
+/** The address bar shield of the active tab's page. */
+export interface ShieldStatus {
+  /** Ads and trackers blocked on this page since it loaded. */
+  blocked: number
+  /** Whether ads and trackers are blocked on this site (off in general or for the site: false). */
+  blocking: boolean
+}
+
+export const EMPTY_SITE_STATUS: SiteStatus = { mediaUse: [], blockedPopups: 0, shield: null }
 
 /** One remembered answer, for the settings list. */
 export interface SitePermissionEntry {

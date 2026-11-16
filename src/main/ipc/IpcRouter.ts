@@ -154,6 +154,8 @@ export interface WindowTargets {
   zoom(action: ZoomAction): void
   /** Answer to the "protect this site?" offer shown in this window; false when none is shown. */
   answerFireSuggestion(answer: FireSuggestionAnswer): boolean
+  /** Native privacy dashboard menu for the active tab's page; false if it shows no website. */
+  showShieldMenu(): boolean
 }
 
 /** App-wide services the UI may use (settings are shared by all windows). */
@@ -344,6 +346,7 @@ export class IpcRouter {
     this.handle(IpcChannel.siteMenu, noArgs, (_target, _args, window) =>
       window.permissions.showSiteMenu()
     )
+    this.handle(IpcChannel.shieldMenu, noArgs, (_target, _args, window) => window.showShieldMenu())
     this.handle(IpcChannel.listSitePermissions, noArgs, () => this.services.sitePermissions())
     // The site key is only looked up in the stored list: an unknown one changes nothing.
     this.handle(

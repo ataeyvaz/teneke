@@ -11,6 +11,7 @@ import {
   withSiteBlocking
 } from './blocker/AdBlocker'
 import { parseListsInWorker } from './blocker/parse-in-worker'
+import { PageShield } from './blocker/PageShield'
 import { chooseSavePath, confirmKeepDangerous } from './downloads/download-dialogs'
 import { DownloadManager } from './downloads/DownloadManager'
 import { googleAiRule } from './sessions/google-ai'
@@ -244,17 +245,25 @@ if (!app.requestSingleInstanceLock()) {
       // Settings that act on every website request.
       // One pipeline: Electron allows a single webRequest listener per session.
       const requests = new RequestPipeline()
+      // Privacy dashboard: what the blocker cancelled on each page (memory only).
+      const shield = new PageShield()
       const blocker = new AdBlocker({
         isEnabled: () => settings.get().adBlocker.enabled,
         isAllowedSite: (host) => isCoveredBy(host, settings.get().adBlocker.allowedSites),
         cachePath: join(app.getPath('userData'), 'filter-lists.bin'),
         fetch: (url) => sessions.servicesSession.fetch(url),
         testFilters: testFilterList(),
-        parseLists: parseListsInWorker
+        parseLists: parseListsInWorker,
+        onBlocked: (contentsId, url) => {
+          shield.noteBlocked(contentsId, url)
+        }
       })
       void blocker.load()
       app.on('web-contents-created', (_event, contents) => {
-        if (sessions.isWebSession(contents.session)) blocker.attach(contents)
+        if (sessions.isWebSession(contents.session)) {
+          blocker.attach(contents)
+          shield.track(contents)
+        }
       })
       // Deceptive / malicious sites: checked first, against lists kept on this
       // computer (owner decision 2026-11-15); stopped pages show a warning.
@@ -443,6 +452,7 @@ if (!app.requestSingleInstanceLock()) {
         safeBrowsing,
         siteAdBlock,
         siteFireproof,
+        shield,
         bookmarks,
         pageTranslation,
         openPrivateWindow,

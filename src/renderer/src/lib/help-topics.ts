@@ -400,6 +400,14 @@ export const HELP_TOPICS: readonly HelpTopic[] = [
     summary: 'Reklamları ve seni siteden siteye izleyen takip kodlarını engeller.',
     recipes: [
       {
+        heading: 'Bu sayfada neyin engellendiğini görmek (gizlilik kalkanı)',
+        steps: [
+          'Adres çubuğunun solundaki yeşil kalkana bak: yanındaki sayı, bu sayfada engellenen reklam ve izleyici sayısıdır.',
+          'Kalkana tıkla: hangi şirketlere (Google, Meta, Criteo…) ait oldukları listelenir. Tanınmayanlar adresleriyle görünür.',
+          'Aynı menüden “Bu sitede engellemeyi kapat” ile o sitede engellemeyi kapatabilirsin; sayfa yenilenir. Kalkan griye döner.'
+        ]
+      },
+      {
         heading: 'Engelleyiciyi açıp kapatmak',
         steps: ['Ayarlar’da “Reklam ve izleyici engelleyici” bölümündeki anahtarı kullan.'],
         setting: 'ad-blocker'

@@ -87,6 +87,8 @@ export const IpcChannel = {
   siteStatus: 'permissions:site-status',
   /** UI -> main: show the native "permissions of this site" menu for the active tab. */
   siteMenu: 'permissions:site-menu',
+  /** UI -> main: show the privacy dashboard (address bar shield) menu for the active tab. */
+  shieldMenu: 'shield:menu',
   /** UI -> main: every remembered site permission (returns SitePermissionEntry[]). */
   listSitePermissions: 'permissions:list',
   /**

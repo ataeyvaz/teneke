@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { DownloadEntry, Rect, TabList, TabState } from '@shared/ipc'
 import type { CaptureFrame, PdfBasketItem } from '@shared/capture'
 import { PERMISSION_BAR_HEIGHT } from '@shared/constants'
-import type { PermissionPromptView, SiteStatus } from '@shared/permissions'
+import { EMPTY_SITE_STATUS, type PermissionPromptView, type SiteStatus } from '@shared/permissions'
 import { DEFAULT_SETTINGS, type Settings } from '@shared/settings'
 import { CaptureOverlay } from './components/CaptureOverlay'
 import { RecordingIndicator } from './components/RecordingIndicator'
@@ -25,6 +25,7 @@ import { StartPage } from './components/StartPage'
 import { AddressBar } from './components/AddressBar'
 import { ErrorPage } from './components/ErrorPage'
 import { LoadIndicator } from './components/LoadIndicator'
+import { ShieldButton } from './components/ShieldButton'
 import { NavButton } from './components/NavButton'
 import { PermissionPrompt } from './components/PermissionPrompt'
 import { TabStrip } from './components/TabStrip'
@@ -140,7 +141,7 @@ export function App(): React.JSX.Element {
   // A site asks for a permission: main reserves a strip above the page.
   const [permissionPrompt, setPermissionPrompt] = useState<PermissionPromptView | null>(null)
   useEffect(() => window.teneke.onPermissionPrompt(setPermissionPrompt), [])
-  const [siteStatus, setSiteStatus] = useState<SiteStatus>({ mediaUse: [], blockedPopups: 0 })
+  const [siteStatus, setSiteStatus] = useState<SiteStatus>(EMPTY_SITE_STATUS)
   useEffect(() => window.teneke.onSiteStatus(setSiteStatus), [])
   const { mediaUse, blockedPopups } = siteStatus
   useEffect(
@@ -377,6 +378,9 @@ export function App(): React.JSX.Element {
         >
           Gizli
         </span>
+      )}
+      {siteStatus.shield !== null && !tab.startPage && tab.error === null && (
+        <ShieldButton shield={siteStatus.shield} />
       )}
       {/* A new tab shows an empty address bar, ready for typing. */}
       <AddressBar

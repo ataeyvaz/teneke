@@ -104,3 +104,53 @@ test('the settings panel lists the excepted sites and can remove them', async ()
   await expect(list).toBeHidden()
   expect((await ui.evaluate(() => window.teneke.getSettings())).adBlocker.allowedSites).toEqual([])
 })
+
+interface CaughtItem {
+  label?: string
+  click?: () => void
+}
+type CaughtMenu = { __shieldMenu?: CaughtItem[] }
+
+test('the privacy shield counts what was blocked on the page, says whose, and switches the site', async () => {
+  await app.evaluate(({ Menu }) => {
+    Menu.buildFromTemplate = ((template: CaughtItem[]) => {
+      ;(globalThis as unknown as CaughtMenu).__shieldMenu = template
+      return { popup: () => undefined }
+    }) as unknown as typeof Menu.buildFromTemplate
+  })
+  const shield = ui.getByRole('button', { name: 'Gizlilik kalkanı' })
+  const menuLabels = (): Promise<string[]> =>
+    app.evaluate(() =>
+      ((globalThis as unknown as CaughtMenu).__shieldMenu ?? []).map((item) => item.label ?? '—')
+    )
+
+  await openAdsPage()
+  await expect(shield.getByTestId('shield-count')).toHaveText('1')
+  await expect(shield).toHaveAttribute('title', /1 reklam ve izleyici engellendi/)
+  await shield.click()
+  await expect.poll(menuLabels).toContain('1 reklam ve izleyici engellendi')
+  expect(await menuLabels()).toContain('test-site.com: 1')
+
+  // A new page starts again at its own count.
+  await openAdsPage()
+  await expect(shield.getByTestId('shield-count')).toHaveText('1')
+
+  // "Turn it off for this site": stored, the page reloads and the tracker runs.
+  await shield.click()
+  await expect.poll(menuLabels).toContain('Bu sitede engellemeyi kapat (sayfa yenilenir)')
+  await app.evaluate(() => {
+    const items = (globalThis as unknown as CaughtMenu).__shieldMenu ?? []
+    items.find((item) => item.label?.startsWith('Bu sitede engellemeyi kapat'))?.click?.()
+  })
+  await expect
+    .poll(async () => (await ui.evaluate(() => window.teneke.getSettings())).adBlocker.allowedSites)
+    .toEqual(['127.0.0.1'])
+  const page = await contentPage(app)
+  await expect.poll(() => page.evaluate(() => window.trackerRan)).toBe(true)
+  await expect(shield).toHaveAttribute('title', /engelleme kapalı/)
+  await expect(shield.getByTestId('shield-count')).toHaveCount(0)
+
+  // No shield on the start page.
+  await ui.getByRole('button', { name: 'Yeni sekme' }).click()
+  await expect(shield).toHaveCount(0)
+})
