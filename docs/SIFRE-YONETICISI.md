@@ -1,6 +1,6 @@
 # Şifre yöneticisi — tasarım taslağı (istişare)
 
-Durum: **taslak, kod yok.** Karar (kullanıcı, 2026-11-17): kendi şifre yöneticimiz,
+Durum: **taslak, kod yok — BEKLEMEDE (kullanıcı daha düşünecek, 2026-11-17; bkz. §8).** Karar (kullanıcı, 2026-11-17): kendi şifre yöneticimiz,
 **kasa ana şifreyle kilitli** (seçenek 2), kurtarma koduyla. Windows Hello kullanılmaz
 (kullanıcı güvenmiyor). Aşağıdaki açık sorular kararlaşınca uygulamaya geçilir.
 
@@ -110,3 +110,31 @@ Durum: **taslak, kod yok.** Karar (kullanıcı, 2026-11-17): kendi şifre yönet
 3. Doldurma (anahtar simgesi, köken eşleşmesi, yalnız görünen alanlar) 🔴
 4. Ayarlar → Şifreler (liste, düzenle, göster, Chrome'dan aktar, yedek) 🔴
 5. Seçilen ekler (üretici, sızıntı denetimi …) + uçtan uca testler + güvenlik denetimi
+
+## 8. Konuşulan fikirler (2026-11-17) — KONU BEKLEMEDE
+
+Kullanıcı: "bu burada kalsın, biraz daha kafa yoralım" — tasarım **beklemede**, kod yok.
+
+- **Telefon / ayrı cihazla açma** (kullanıcı fikri): ayrı bir uygulamada düğmeye basınca her
+  seferinde farklı, kullanıcıya bile gösterilmeyen kodla kasa açılır. Değerlendirme: anahtar
+  telefonda durursa güçlü (ezber yok, tuş kaydediciye karşı iyi); ama telefon kaybı = kurtarma
+  kodu yine gerekir, telefonla bilgisayarın haberleşmesi (Wi-Fi / Bluetooth / sunucu) ve ayrı
+  bir telefon uygulaması gerekir. Hazır standart karşılığı: passkey / güvenlik anahtarı ile
+  kasa açma (WebAuthn PRF) — Windows güvenlik penceresinden geçer, Teneke'de çalıştığı
+  doğrulanmadı.
+- **Aynı bilgisayarda ikinci program ("cryp")** (kullanıcı fikri): Teneke değişken kod gönderir,
+  cryp açılınca el sıkışır, girişi yapar, kapanır; cryp başkalarından gizlenir. Değerlendirme:
+  cryp'in kod üretmek için bir sırrı diskte tutması gerekir; o sır ya açıktır (diski kopyalayan /
+  virüs alır), ya Windows şifrelemesiyle korunur (= "Bu bilgisayarda hatırla" ile aynı güvenlik),
+  ya da kullanıcıya bir şey sorar (= ana şifre). Aynı kullanıcıyla çalışan zararlı yazılım cryp'i
+  çalıştırabilir ya da taklit edebilir; gizleme kalıcı koruma vermez. Kullanıcı görüşü: bazı
+  şeyleri basitleştirip algoritmik olarak karmaşıklaştırmak daha güvenli olabilir — üzerinde
+  düşünülecek.
+- **Claude'un önerisi (karar değil):** ana şifre + kurtarma kodu + isteğe bağlı "Bu bilgisayarda
+  hatırla" kilidi; kasa çekirdeği ayrı, başka uygulamalarda da kullanılabilir modül. İleride
+  telefon / güvenlik anahtarı kilidi aynı kasaya eklenebilir (kasa anahtarı birden çok kilitle
+  saklandığı için).
+- Bir ilke (birlikte düşünürken akılda tutmak için): şifreleme dünyasında güvenlik yöntemin
+  **gizliliğinden** değil **anahtarın** gizliliğinden gelmeli (Kerckhoffs ilkesi) — yöntem
+  herkesçe bilinse de anahtar bilinmedikçe açılamamalı. Karmaşık ama gizli bir yöntem, biri
+  çözünce bütünüyle çöker; bu yüzden standart, denenmiş yapı taşları tercih edilir.
