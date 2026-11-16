@@ -44,9 +44,32 @@ jobs:
       - run: npm run test:e2e
       - name: Packaged app checks
         run: npm run pack && npm run test:packaged
-      - name: Build and publish the installer
+      # One draft release first: electron-builder uploads its files in
+      # parallel and, finding no release, each upload created its own (v0.1.0
+      # and v0.2.0 got two releases with the files split; the tag's
+      # latest.yml link answered 404, so updates were not found).
+      - name: Create the release as a draft
+        shell: bash
+        run: gh release create "${GITHUB_REF_NAME}" --draft --verify-tag --title "${GITHUB_REF_NAME#v}" --notes ""
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build the installer and upload it to the draft
         run: npx electron-builder --win nsis --publish always
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - name: Installer checks (install, start, uninstall)
         run: npm run test:installer
+      # Published only after the installer checks, with all three files.
+      - name: Publish the release
+        shell: bash
+        run: |
+          assets="$(gh release view "${GITHUB_REF_NAME}" --json assets -q '[.assets[].name] | sort | join(",")')"
+          version="${GITHUB_REF_NAME#v}"
+          expected="Teneke-Setup-${version}.exe,Teneke-Setup-${version}.exe.blockmap,latest.yml"
+          if [ "${assets}" != "${expected}" ]; then
+            echo "Release files are '${assets}', expected '${expected}'"
+            exit 1
+          fi
+          gh release edit "${GITHUB_REF_NAME}" --draft=false --latest
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
