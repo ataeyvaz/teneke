@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { app, BaseWindow, dialog, Menu, shell, webContents } from 'electron'
+import { app, BaseWindow, dialog, Menu, screen, shell, webContents } from 'electron'
 import { UI_ORIGIN } from '@shared/constants'
 import { searchTemplateOf } from '@shared/settings'
 import {
@@ -34,6 +34,7 @@ import { testEngine, Updater, UPDATE_TEST_ENV } from './updater/Updater'
 import { IpcChannel } from '@shared/ipc'
 import { SafeBrowsing, THREATS_TEST_ENV } from './safety/SafeBrowsing'
 import { SessionRecorder, SessionStore } from './session/SessionRecorder'
+import { WindowStateStore, windowPlacement } from './app/window-state'
 import { historyCutoff } from './history/history-policy'
 
 /** How often visits past the retention setting are deleted while running. */
@@ -188,6 +189,7 @@ if (!app.requestSingleInstanceLock()) {
       // Session restore: the tabs of last time (owner decision 2026-11-15: on
       // by default). Read once at startup, then kept up to date.
       const sessionStore = new SessionStore(db)
+      const windowStateStore = new WindowStateStore(db)
       const savedSession = settings.get().restoreSession ? sessionStore.load() : null
       const sessionRecorder = new SessionRecorder(sessionStore, () => settings.get().restoreSession)
       app.on('before-quit', () => {
@@ -370,7 +372,10 @@ if (!app.requestSingleInstanceLock()) {
           prompts,
           history,
           session: { recorder: sessionRecorder, restore },
-          privateSession: null
+          privateSession: null,
+          saveWindowState: (state) => {
+            windowStateStore.save(state)
+          }
         })
       }
       // Ctrl+Shift+N: its own in-memory session with every rule of the
@@ -388,7 +393,8 @@ if (!app.requestSingleInstanceLock()) {
           prompts: privatePrompts,
           history: null,
           session: null,
-          privateSession: ses
+          privateSession: ses,
+          saveWindowState: null
         })
         win.on('closed', () => {
           void sessions.disposePrivateSession(ses)
@@ -406,7 +412,13 @@ if (!app.requestSingleInstanceLock()) {
         siteAdBlock,
         bookmarks,
         pageTranslation,
-        openPrivateWindow
+        openPrivateWindow,
+        windowPlacement: () =>
+          windowPlacement(
+            windowStateStore.load(),
+            screen.getAllDisplays().map((display) => display.workArea),
+            screen.getPrimaryDisplay().workArea
+          )
       }
       normalWindow(savedSession?.windows[0] ?? null)
       // More windows were open last time: each comes back with its tabs.

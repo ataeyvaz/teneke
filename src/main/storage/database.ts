@@ -50,6 +50,11 @@ const MIGRATIONS: readonly string[] = [
      id       INTEGER PRIMARY KEY CHECK (id = 1),
      data     TEXT NOT NULL,
      saved_at INTEGER NOT NULL
+   ) STRICT`,
+  // 6: the main window's size, position and maximized state, one row
+  `CREATE TABLE window_state (
+     id   INTEGER PRIMARY KEY CHECK (id = 1),
+     data TEXT NOT NULL
    ) STRICT`
 ]
 

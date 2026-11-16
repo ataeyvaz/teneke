@@ -50,6 +50,12 @@ import { buildContextMenu } from './context-menu'
 import { attachShortcuts } from './shortcuts'
 import { guardUiNavigation } from './navigation-guard'
 import { uiWebPreferences } from './web-preferences'
+import {
+  MIN_WINDOW_HEIGHT,
+  MIN_WINDOW_WIDTH,
+  type SavedWindowState,
+  type WindowPlacement
+} from './window-state'
 
 export interface UiSource {
   /** URL the UI is loaded from (app://ui/index.html or the Vite dev server). */
@@ -80,6 +86,8 @@ export interface WindowDeps {
   pageTranslation: TabManagerOptions['pageTranslation']
   /** Ctrl+Shift+N. */
   openPrivateWindow: () => void
+  /** Where a new window opens (the last saved size, position, maximized). */
+  windowPlacement: () => WindowPlacement
 }
 
 /** What makes a window normal or private. */
@@ -92,6 +100,8 @@ export interface WindowKind {
   session: { recorder: SessionRecorder; restore: SavedWindow | null } | null
   /** A private window's own in-memory session; null for a normal window. */
   privateSession: Session | null
+  /** Keeps the window's size and position when it closes; null: not kept (private window). */
+  saveWindowState: ((state: SavedWindowState) => void) | null
 }
 
 export function createMainWindow(deps: WindowDeps, kind: WindowKind): BaseWindow {
@@ -109,12 +119,12 @@ export function createMainWindow(deps: WindowDeps, kind: WindowKind): BaseWindow
     pageTranslation,
     openPrivateWindow
   } = deps
-  const { prompts, history, session, privateSession } = kind
+  const { prompts, history, session, privateSession, saveWindowState } = kind
+  const placement = deps.windowPlacement()
   const win = new BaseWindow({
-    width: 1280,
-    height: 800,
-    minWidth: 480,
-    minHeight: 360,
+    ...placement.bounds,
+    minWidth: MIN_WINDOW_WIDTH,
+    minHeight: MIN_WINDOW_HEIGHT,
     show: false,
     title: TITLE_MOTTO,
     // The packaged exe carries icon.ico (electron-builder) and Windows uses
@@ -189,9 +199,15 @@ export function createMainWindow(deps: WindowDeps, kind: WindowKind): BaseWindow
   // HTML fullscreen (video players, games): the page covers the whole screen
   // and the toolbar is hidden. Esc (handled by Chromium) leaves it again.
   let htmlFullscreen = false
+  // What the window looked like before full screen: that is what is kept
+  // when it closes (full screen itself is never restored).
+  let beforeFullscreen: SavedWindowState | null = null
   const setHtmlFullscreen = (fullscreen: boolean): void => {
     if (win.isDestroyed() || htmlFullscreen === fullscreen) return
     htmlFullscreen = fullscreen
+    if (fullscreen && !win.isFullScreen()) {
+      beforeFullscreen = { bounds: win.getNormalBounds(), maximized: win.isMaximized() }
+    } else if (!fullscreen) beforeFullscreen = null
     if (fullscreen) setOverlay(false)
     uiView.setVisible(!fullscreen)
     win.setFullScreen(fullscreen)
@@ -503,7 +519,7 @@ export function createMainWindow(deps: WindowDeps, kind: WindowKind): BaseWindow
   uiView.webContents.once('did-finish-load', () => {
     // The window may have been closed while the UI was still loading.
     if (win.isDestroyed()) return
-    win.show()
+    showWindow()
     void sessions.applyBrowserIdentity(uiView.webContents).finally(openHomepage)
   })
   // The UI may (re)load after the first tab already reported its state.
@@ -564,9 +580,21 @@ export function createMainWindow(deps: WindowDeps, kind: WindowKind): BaseWindow
     // The window may already be closed (load aborted); never touch it then.
     if (win.isDestroyed()) return
     console.error('[window] Failed to load browser UI:', error)
-    win.show()
+    showWindow()
     openHomepage()
   })
+
+  // Maximized before it is shown: it never flashes at the smaller size.
+  let shown = false
+  function showWindow(): void {
+    if (shown || win.isDestroyed()) return
+    shown = true
+    if (placement.maximized) win.maximize()
+    win.show()
+  }
+  function currentWindowState(): SavedWindowState {
+    return { bounds: win.getNormalBounds(), maximized: win.isMaximized() }
+  }
 
   // WebContentsViews are not destroyed with their window; close them explicitly.
   // Closing the window first closes the tabs (giving pages their beforeunload
@@ -574,6 +602,15 @@ export function createMainWindow(deps: WindowDeps, kind: WindowKind): BaseWindow
   let tabsClosed = false
   win.on('close', (event) => {
     if (tabsClosed) return
+    // Kept before the tabs close (a page may still cancel; then it is kept
+    // again at the next attempt).
+    if (saveWindowState) {
+      try {
+        saveWindowState(beforeFullscreen ?? currentWindowState())
+      } catch (error) {
+        console.warn('[window] Could not read the window state:', error)
+      }
+    }
     event.preventDefault()
     tabs.requestCloseAll(() => {
       tabsClosed = true
