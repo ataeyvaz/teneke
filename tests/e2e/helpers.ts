@@ -33,9 +33,18 @@ export interface TestSite {
   rangeRequests?: () => string[]
 }
 
+/** A 1x1 PNG served as a site icon. */
+export const TEST_ICON_PNG =
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg=='
+
 const PAGES: Record<string, { title: string; body: string }> = {
   '/': { title: 'Teneke Test Page', body: '<h1>first</h1>' },
   '/second': { title: 'Second Page', body: '<h1>second</h1>' },
+  // Site icons in the tab strip.
+  '/with-icon': {
+    title: 'Icon Page',
+    body: '<link rel="icon" href="/broken-icon.png"><link rel="icon" href="/icon.png"><h1>icon</h1>'
+  },
   // Fire button login suggestion: a sign-in form that moves on to another page.
   '/login': {
     title: 'Sign in',
@@ -251,6 +260,12 @@ export async function startTestSite(): Promise<TestSite> {
       req.on('close', () => {
         clearInterval(timer)
       })
+      return
+    }
+    // Site icons: a real 1x1 PNG, and a "PNG" that is no image.
+    if (req.url === '/icon.png' || req.url === '/broken-icon.png') {
+      res.writeHead(200, { 'Content-Type': 'image/png' })
+      res.end(req.url === '/icon.png' ? Buffer.from(TEST_ICON_PNG, 'base64') : 'not an image')
       return
     }
     if (req.url === '/tracker.js') {

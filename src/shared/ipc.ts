@@ -200,6 +200,8 @@ export interface TabSummary {
   asleep: boolean
   /** A new tab showing the browser's start page (drawn by the UI). */
   startPage: boolean
+  /** The site's icon as a small PNG data: address (made by main), or null. */
+  favicon: string | null
 }
 
 /** Two tabs shown side by side; the active tab is the focused one of them. */

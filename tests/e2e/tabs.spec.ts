@@ -267,3 +267,20 @@ test('tab commands with invalid or unknown ids are rejected or ignored', async (
   expect(windows).toBe(1)
   expect((await tabList())?.tabs.length ?? 1).toBe(1)
 })
+
+test('tabs show the site icon (a broken one is skipped); another site starts with its letter', async () => {
+  await typeAddress(ui, `${site.origin}/with-icon`)
+  const strip = ui.getByRole('tablist')
+  const icon = strip.getByTestId('tab-favicon')
+  await expect(icon).toHaveCount(1)
+  // Main made its own PNG: the UI never loads the site's file.
+  expect(await icon.getAttribute('src')).toMatch(/^data:image\/png;base64,/)
+  const favicon = async (): Promise<string | null | undefined> =>
+    (await tabList())?.tabs[0]?.favicon
+  await expect.poll(favicon).toMatch(/^data:image\/png;base64,/)
+
+  // A page without an icon (the test site has no /favicon.ico) on another host.
+  await typeAddress(ui, `${site.origin.replace('127.0.0.1', 'localhost')}/second`)
+  await expect.poll(favicon).toBeNull()
+  await expect(icon).toHaveCount(0)
+})

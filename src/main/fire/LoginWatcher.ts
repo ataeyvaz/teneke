@@ -1,8 +1,8 @@
 import type { WebContents } from 'electron'
 import { FILLED_PASSWORD_CHECK, LOGIN_WINDOW_MS, loginSite } from './login-watch'
 
-/** Separate from the ad blocker's world: nothing here is shared with it or the page. */
-const LOGIN_WORLD_ID = 1_000_002
+/** Its own world (ad blocker 1000001, translation 1000002, site icons 1000004): nothing shared. */
+const LOGIN_WORLD_ID = 1_000_003
 
 const NAVIGATIONS = ['did-navigate', 'did-navigate-in-page'] as const
 

@@ -21,6 +21,8 @@ import type {
   UiPanel
 } from '@shared/ipc'
 import { orderPair, splitLayout } from './split-layout'
+import { FaviconLoader } from './favicons'
+import { decodeInPage } from './page-icon-decode'
 import type { CapturePane, CaptureSource } from '../capture/ScreenCapture'
 import { contentWebPreferences } from '../app/web-preferences'
 import { buildContextMenu } from '../app/context-menu'
@@ -94,6 +96,10 @@ interface Tab {
   queuedUrl: string | null
   /** The fire button reloads the page: that reload is no new visit in the history. */
   skipVisit: boolean
+  /** Site icon for the strip (a PNG data: address made by main), or null. */
+  favicon: string | null
+  /** Counts icon loads, so a slow answer for an earlier page is dropped. */
+  faviconRequest: number
 }
 
 /** Address of a new tab that shows the browser's start page. */
@@ -226,6 +232,7 @@ export class TabManager implements NavigationTarget, CaptureSource {
   private closingSnapshot: SavedWindow | null = null
   private readonly window: BaseWindow
   private readonly options: Required<TabManagerOptions>
+  private readonly favicons: FaviconLoader
 
   constructor(options: TabManagerOptions) {
     this.window = options.window
@@ -254,6 +261,10 @@ export class TabManager implements NavigationTarget, CaptureSource {
       newTabUrl: options.homepage,
       ...options
     }
+    const contentSession = this.options.contentSession
+    this.favicons = new FaviconLoader({
+      fetch: (url, signal) => contentSession.fetch(url, { credentials: 'omit', signal })
+    })
     this.scheduleSleepCheck()
   }
 
@@ -377,7 +388,9 @@ export class TabManager implements NavigationTarget, CaptureSource {
       hidden: false,
       blankLoading: false,
       skipVisit: false,
-      queuedUrl: null
+      queuedUrl: null,
+      favicon: null,
+      faviconRequest: 0
     }
     this.wireView(tab, view)
 
@@ -489,7 +502,23 @@ export class TabManager implements NavigationTarget, CaptureSource {
       tab.visitId = this.options.recordVisit(url, view.webContents.getTitle())
       tab.visitUrl = url
     }
+    // The page names its icons; main loads one (see favicons.ts).
+    view.webContents.on('page-favicon-updated', (_event, urls) => {
+      const request = ++tab.faviconRequest
+      void this.favicons
+        .load(urls, (source) => decodeInPage(view.webContents, source))
+        .then((icon) => {
+          if (request !== tab.faviconRequest || icon === tab.favicon) return
+          tab.favicon = icon
+          this.emitList()
+        })
+    })
     view.webContents.on('did-navigate', (_event, url, httpResponseCode) => {
+      // Another site: its icon is not the last one (same site: kept until the new one).
+      if (hostOf(url) !== hostOf(tab.lastUrl)) {
+        tab.faviconRequest++
+        tab.favicon = null
+      }
       // Only pages a server answered: a failed load (our error page) is no visit.
       if (httpResponseCode > 0 && !tab.skipVisit) recordVisit(url)
       else tab.visitId = null
@@ -1765,7 +1794,8 @@ function summaryOf(tab: Tab): TabSummary {
       isLoading: false,
       hasError: false,
       asleep: true,
-      startPage: tab.onStartPage
+      startPage: tab.onStartPage,
+      favicon: tab.favicon
     }
   }
   if (contents.isDestroyed()) {
@@ -1776,7 +1806,8 @@ function summaryOf(tab: Tab): TabSummary {
       isLoading: false,
       hasError: false,
       asleep: false,
-      startPage: tab.onStartPage
+      startPage: tab.onStartPage,
+      favicon: tab.favicon
     }
   }
   return {
@@ -1786,7 +1817,8 @@ function summaryOf(tab: Tab): TabSummary {
     isLoading: contents.isLoading(),
     hasError: tab.error !== null,
     asleep: false,
-    startPage: tab.onStartPage && tab.error === null
+    startPage: tab.onStartPage && tab.error === null,
+    favicon: tab.error === null ? tab.favicon : null
   }
 }
 
@@ -1796,4 +1828,13 @@ function showsStartPage(tab: Tab): boolean {
   const contents = tab.view.webContents as Electron.WebContents | undefined
   const url = contents && !contents.isDestroyed() ? contents.getURL() || tab.lastUrl : tab.lastUrl
   return url === START_PAGE_URL
+}
+
+/** Host name of an address ("" when it has none), to tell sites apart. */
+function hostOf(url: string): string {
+  try {
+    return new URL(url).hostname
+  } catch {
+    return ''
+  }
 }

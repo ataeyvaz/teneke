@@ -51,7 +51,12 @@ export function tabLabel(title: string, url: string): string {
   return siteOf(url) || formatDisplayUrl(url) || 'Yeni sekme'
 }
 
-/** One letter standing in for the site icon (favicons come later). */
+/** A site icon from main: a small PNG data: address, nothing else. */
+export function isIconDataUrl(value: string): boolean {
+  return /^data:image\/png;base64,[A-Za-z0-9+/]+={0,2}$/.test(value)
+}
+
+/** One letter standing in for the site icon until (or when no) icon loads. */
 export function tabInitial(url: string): string {
   const site = siteOf(url)
   const letter = site.match(/\p{L}|\p{N}/u)?.[0]

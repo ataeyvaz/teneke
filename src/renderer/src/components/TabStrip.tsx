@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { TabList, TabSummary } from '@shared/ipc'
-import { tabInitial, tabLabel } from '../lib/display'
+import { isIconDataUrl, tabInitial, tabLabel } from '../lib/display'
 import { run } from '../lib/ipc'
 
 interface TabStripProps {
@@ -275,6 +275,19 @@ function TabIcon({ tab }: { tab: TabSummary }): React.JSX.Element {
       >
         !
       </span>
+    )
+  }
+  // Only main's own small PNG (never an address the page chose).
+  if (tab.favicon !== null && !tab.startPage && isIconDataUrl(tab.favicon)) {
+    return (
+      <img
+        src={tab.favicon}
+        alt=""
+        aria-hidden="true"
+        data-testid="tab-favicon"
+        draggable={false}
+        className="size-4 shrink-0 rounded-sm"
+      />
     )
   }
   return (
