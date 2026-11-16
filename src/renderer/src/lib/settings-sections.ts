@@ -18,6 +18,7 @@ export const SETTINGS_SECTIONS = [
   { id: 'tab-sleep', title: 'Sekme uyutma' },
   { id: 'safe-browsing', title: 'Sahte ve zararlı site uyarısı' },
   { id: 'https-only', title: 'Yalnızca HTTPS' },
+  { id: 'privacy-shields', title: 'Gizlilik kalkanları' },
   { id: 'secure-dns', title: 'Güvenli DNS' }
 ] as const
 

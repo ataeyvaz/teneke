@@ -25,6 +25,8 @@ export class SessionManager {
   private identity: { languages: string; hints: Record<string, string> } | null = null
   /** The sessions of open private windows. */
   private readonly privateSessions = new Set<Session>()
+  /** The "send Global Privacy Control" setting (read per request). */
+  private globalPrivacyControl: () => boolean = () => false
 
   constructor(
     private readonly permissions: PermissionManager,
@@ -123,12 +125,18 @@ export class SessionManager {
     return ses === this.content || this.privateSessions.has(ses)
   }
 
+  /** Where the GPC setting is read from (call before `init`; read per request). */
+  setGlobalPrivacyControl(enabled: () => boolean): void {
+    this.globalPrivacyControl = enabled
+  }
+
   /** The header hook, before the session sends anything (see installRequestHeaders). */
   private installHeaders(ses: Session): void {
     installRequestHeaders(
       ses,
       () => this.identity?.hints ?? {},
-      (url) => this.userAgentFor(url)
+      (url) => this.userAgentFor(url),
+      () => this.globalPrivacyControl()
     )
   }
 

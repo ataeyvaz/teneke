@@ -474,6 +474,28 @@ export function SettingsPanel({
         </Section>
 
         <Section
+          id="privacy-shields"
+          description="Sitelerin seni sayfadan sayfaya izlemesini zorlaştıran küçük korumalar."
+        >
+          <Toggle
+            label="Bağlantılardaki izleme etiketlerini sil"
+            hint="Reklam ve e-posta bağlantılarına eklenen utm_source, fbclid, gclid gibi etiketler sayfa açılmadan silinir. Sayfanın kendisi değişmez."
+            checked={settings.stripTrackingParams}
+            onChange={(enabled) => {
+              run('setSetting', window.teneke.setSetting('stripTrackingParams', enabled))
+            }}
+          />
+          <Toggle
+            label="Sitelere “verilerimi satma, paylaşma” de (GPC)"
+            hint="Her isteğe Global Privacy Control işareti eklenir. Bazı ülkelerde (ör. Kaliforniya) siteler buna uymak zorunda; diğerlerinde uyup uymamak siteye kalmış."
+            checked={settings.globalPrivacyControl}
+            onChange={(enabled) => {
+              run('setSetting', window.teneke.setSetting('globalPrivacyControl', enabled))
+            }}
+          />
+        </Section>
+
+        <Section
           id="secure-dns"
           description="Ziyaret ettiğin sitelerin adları şifreli sorulur; internet sağlayıcın ya da aynı ağdaki biri bunları göremez ve değiştiremez."
         >

@@ -85,6 +85,18 @@ export function withClientHints(
   return result
 }
 
+/** Adds (or removes) the GPC request header: https://w3c.github.io/gpc/ */
+export function withGlobalPrivacyControl(
+  headers: Record<string, string>,
+  enabled: boolean
+): Record<string, string> {
+  for (const key of Object.keys(headers)) {
+    if (key.toLowerCase() === 'sec-gpc') Reflect.deleteProperty(headers, key)
+  }
+  if (enabled) headers['Sec-GPC'] = '1'
+  return headers
+}
+
 /**
  * Installs the header hook on a session: client hints + per-site user agent. Note: Electron allows one
  * onBeforeSendHeaders listener per session; a later feature that needs this
@@ -99,7 +111,9 @@ export function withClientHints(
 export function installRequestHeaders(
   ses: Session,
   hints: () => Record<string, string>,
-  userAgentFor: (url: string) => string
+  userAgentFor: (url: string) => string,
+  /** Global Privacy Control: "do not sell or share my data" (the setting, read per request). */
+  globalPrivacyControl: () => boolean = () => false
 ): void {
   ses.webRequest.onBeforeSendHeaders((details, callback) => {
     try {
@@ -107,6 +121,7 @@ export function installRequestHeaders(
       // Per-site identity (site-identity.ts) for every request to that site,
       // including ones from its service workers.
       headers['User-Agent'] = userAgentFor(details.url)
+      withGlobalPrivacyControl(headers, globalPrivacyControl())
       callback({ requestHeaders: headers })
     } catch (error) {
       // The callback must always run, or the request waits forever.

@@ -490,6 +490,16 @@ export const HELP_TOPICS: readonly HelpTopic[] = [
         setting: 'https-only'
       },
       {
+        heading: 'Gizlilik kalkanları',
+        steps: [
+          'Reklam ve e-posta bağlantılarındaki izleme etiketleri (utm_source, fbclid, gclid…) sayfa açılmadan silinir; adres çubuğunda temiz adresi görürsün.',
+          'Sitelere her istekte “verilerimi satma, paylaşma” işareti (Global Privacy Control) gönderilir.',
+          'İkisini de Ayarlar’daki “Gizlilik kalkanları” bölümünden ayrı ayrı kapatabilirsin.'
+        ],
+        setting: 'privacy-shields',
+        note: 'Bir kampanya ya da indirim bağlantısı beklediğin gibi açılmazsa izleme etiketlerini silmeyi kapatıp yeniden dene.'
+      },
+      {
         heading: 'Güvenli DNS',
         steps: [
           'Ziyaret ettiğin sitelerin adları şifreli sorulur; internet sağlayıcın ya da aynı ağdaki biri bunları göremez.',

@@ -16,6 +16,7 @@ import { DownloadManager } from './downloads/DownloadManager'
 import { googleAiRule } from './sessions/google-ai'
 import { HttpsUpgrader } from './sessions/https-upgrade'
 import { RequestPipeline } from './sessions/request-pipeline'
+import { trackingParamsRule } from './sessions/tracking-params'
 import { hostResolverOptions, secureDnsTestTemplate } from './sessions/secure-dns'
 import { searchPlaces } from './weather/geocoding'
 import { SettingsStore } from './settings/SettingsStore'
@@ -175,6 +176,7 @@ if (!app.requestSingleInstanceLock()) {
       const permissionStore = new PermissionStore(db)
       const sitePermissions = new SitePermissions(permissionStore)
       const prompts = new PermissionPrompts(sitePermissions, permissionStore)
+      sessions.setGlobalPrivacyControl(() => settings.get().globalPrivacyControl)
       sessions.init(sitePermissions)
       // No default Electron menu bar (File/Edit/View/Window): its shortcuts
       // (reload, DevTools) would bypass ours. macOS needs a menu for
@@ -277,6 +279,10 @@ if (!app.requestSingleInstanceLock()) {
       const httpsUpgrader = new HttpsUpgrader(() => settings.get().httpsOnly)
       requests.addBeforeRequest('https-only', httpsUpgrader.rule)
       requests.addObserver('https-only', httpsUpgrader.observer)
+      requests.addBeforeRequest(
+        'tracking-params',
+        trackingParamsRule(() => settings.get().stripTrackingParams)
+      )
       requests.addBeforeRequest(
         'google-ai',
         googleAiRule(() => settings.get().hideGoogleAi)

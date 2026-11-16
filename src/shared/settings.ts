@@ -109,6 +109,10 @@ export interface Settings {
   secureDns: SecureDnsChoice
   /** Upgrade http:// pages to https://; warn when a site has no HTTPS. */
   httpsOnly: boolean
+  /** Privacy shield: remove tracking labels (utm_source, fbclid, gclid...) from page addresses. */
+  stripTrackingParams: boolean
+  /** Privacy shield: tell sites "do not sell or share my data" (Global Privacy Control). */
+  globalPrivacyControl: boolean
   /**
    * Ad and tracker blocker; `allowedSites` are sites ("example.com", covers
    * subdomains) where the user turned it off.
@@ -174,6 +178,9 @@ export const DEFAULT_SETTINGS: Settings = {
   addressCommands: true,
   secureDns: 'automatic',
   httpsOnly: true,
+  // Owner decision 2026-11-16: privacy shields on by default.
+  stripTrackingParams: true,
+  globalPrivacyControl: true,
   adBlocker: { enabled: true, allowedSites: [] },
   // The owner's computer has 7.9 GB of memory; 30 minutes like Chrome's saver.
   tabSleepMinutes: 30,

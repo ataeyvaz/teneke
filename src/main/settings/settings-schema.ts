@@ -139,6 +139,8 @@ export const SETTING_SCHEMAS = {
   addressCommands: z.boolean(),
   secureDns,
   httpsOnly: z.boolean(),
+  stripTrackingParams: z.boolean(),
+  globalPrivacyControl: z.boolean(),
   adBlocker,
   tabSleepMinutes: z.union(
     TAB_SLEEP_MINUTES.map((m) => z.literal(m)) as [
