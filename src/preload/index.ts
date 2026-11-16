@@ -19,6 +19,7 @@ import type { BookmarkEntry } from '@shared/bookmarks'
 import type { ReadingEntry } from '@shared/reading-list'
 import type { FirePreview, FireRange, FireResult, FireSuggestionAnswer } from '@shared/fire'
 import type { FindResult, ZoomAction } from '@shared/page-tools'
+import type { AboutInfo } from '@shared/about'
 import type { HistoryCursor, HistoryPage, OpenDisposition, Suggestion } from '@shared/history'
 import type { TranslateAction } from '@shared/translation'
 import type {
@@ -325,6 +326,8 @@ const api = {
   /** Automatic updates: the waiting version, its push, and "install now". */
   getUpdate: (): Promise<string | null> => request<string | null>(IpcChannel.getUpdate),
   installUpdate: (): Promise<boolean> => request<boolean>(IpcChannel.installUpdate),
+  /** Settings → "Hakkında": versions (Teneke, Chromium, Electron). */
+  getAbout: (): Promise<AboutInfo> => request<AboutInfo>(IpcChannel.getAbout),
   onUpdateReady: (listener: (version: string | null) => void): (() => void) => {
     const handler = (_event: IpcRendererEvent, version: string | null): void => {
       listener(version)

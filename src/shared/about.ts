@@ -1,0 +1,15 @@
+/** Settings → "Hakkında": which Teneke this is and what it is built on. */
+export interface AboutInfo {
+  /** Teneke's own version (package.json), e.g. "0.2.0". */
+  version: string
+  /** The Chromium the pages run in. */
+  chromium: string
+  electron: string
+  /** False in development builds (npm run dev), where updates are off. */
+  packaged: boolean
+}
+
+/** The project's home (source code, releases). */
+export const PROJECT_URL = 'https://github.com/ataeyvaz/teneke'
+
+export const LICENSE_NAME = 'MIT'

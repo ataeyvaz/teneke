@@ -20,7 +20,8 @@ export const SETTINGS_SECTIONS = [
   { id: 'https-only', title: 'Yalnızca HTTPS' },
   { id: 'privacy-shields', title: 'Gizlilik kalkanları' },
   { id: 'fireproof', title: 'Yangın düğmesi' },
-  { id: 'secure-dns', title: 'Güvenli DNS' }
+  { id: 'secure-dns', title: 'Güvenli DNS' },
+  { id: 'about', title: 'Hakkında' }
 ] as const
 
 export type SettingsSectionId = (typeof SETTINGS_SECTIONS)[number]['id']

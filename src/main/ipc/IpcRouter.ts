@@ -1,4 +1,4 @@
-import { ipcMain, type BaseWindow, type IpcMainInvokeEvent, type WebContents } from 'electron'
+import { app, ipcMain, type BaseWindow, type IpcMainInvokeEvent, type WebContents } from 'electron'
 import type { z } from 'zod'
 import type { TranslateAction } from '@shared/translation'
 import type {
@@ -19,6 +19,7 @@ import type { BookmarkEntry } from '@shared/bookmarks'
 import type { ReadingEntry } from '@shared/reading-list'
 import type { FirePreview, FireRange, FireResult, FireSuggestionAnswer } from '@shared/fire'
 import type { ZoomAction } from '@shared/page-tools'
+import { aboutInfo } from '../app/about'
 import {
   HISTORY_PAGE_SIZE,
   type HistoryCursor,
@@ -460,6 +461,9 @@ export class IpcRouter {
       window.zoom(action)
     })
     this.handle(IpcChannel.getUpdate, noArgs, () => this.services.updates?.readyVersion() ?? null)
+    this.handle(IpcChannel.getAbout, noArgs, () =>
+      aboutInfo(app.getVersion(), process.versions, app.isPackaged)
+    )
     this.handle(
       IpcChannel.installUpdate,
       noArgs,

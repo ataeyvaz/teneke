@@ -183,6 +183,8 @@ export const IpcChannel = {
   installUpdate: 'updater:install',
   /** UI -> main: the waiting update's version, or null (for a reloaded UI). */
   getUpdate: 'updater:get',
+  /** UI -> main: Settings → "Hakkında" facts (AboutInfo); no arguments. */
+  getAbout: 'app:about',
   /** UI -> main: suggestions for text typed in the address bar; returns Suggestion[]. */
   suggest: 'suggest:query',
   /**
