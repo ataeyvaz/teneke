@@ -1,6 +1,6 @@
 {
   "name": "teneke",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "A secure, compatible and fast desktop web browser",
   "private": true,
   "main": "./out/main/index.js",
