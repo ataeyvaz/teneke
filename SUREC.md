@@ -204,7 +204,9 @@ Hedef: Büyük sorunları erken yakalamak.
 - [x] Adres çubuğunu pencerenin altına taşıma seçeneği (kullanıcı fikri 2026-11-12) — yapıldı 2026-11-13 (Ayarlar → Görünüm, sabah istekleri 3)
 - [ ] (Yeni fikirler buraya)
 
-### İstişare için planlar (yazıldı 2026-11-17 — KARAR BEKLİYOR, kod yok)
+### İstişare için planlar (yazıldı 2026-11-17)
+
+**Kararlar (kullanıcı, 2026-11-17):** **A) Şifre yöneticisi → A1 (kendi şifre yöneticimiz) ONAYLANDI; kasa ana şifreyle kilitli + kurtarma kodu (Windows Hello YOK — kullanıcı güvenmiyor). Tasarım ve açık sorular: `docs/SIFRE-YONETICISI.md`.** **B) DRM → RAFTA.** **C) Eklentiler → birkaç eklenti denenecek; gerçekten fark yaratanlar eklenti olarak değil, Teneke'ye yerleşik özellik olarak yazılabilir** (eklenti desteğinin güvenlik yükü olmadan).
 
 Kullanıcı isteği 2026-11-17: "4. maddedeki özellikleri planlayıp surec.md'ye ekleyelim, karar verince başlarız". Aşağıdakiler **öneri**; işaretli "doğrulanacak" yerler denenmeden kesin sayılmaz. Ortak gerçek: Teneke'ye eklenecek her özellik güvenlik önceliğiyle (CLAUDE.md §1) tartılır.
 
