@@ -16,6 +16,7 @@ import { IpcChannel, type DownloadAction, type DownloadEntry } from '@shared/ipc
 import type { PermissionAnswer, SitePermissionEntry, SitePermissionKind } from '@shared/permissions'
 import type { Settings, SettingKey, WeatherPlace } from '@shared/settings'
 import type { BookmarkEntry } from '@shared/bookmarks'
+import type { ReadingEntry } from '@shared/reading-list'
 import type { FirePreview, FireRange, FireResult, FireSuggestionAnswer } from '@shared/fire'
 import type { ZoomAction } from '@shared/page-tools'
 import {
@@ -33,6 +34,9 @@ import {
 import {
   booleanArgs,
   bookmarkIdArgs,
+  readingIdArgs,
+  readingOpenArgs,
+  readingSetReadArgs,
   bookmarkMoveArgs,
   bookmarkOpenArgs,
   bookmarkRenameArgs,
@@ -146,6 +150,8 @@ export interface WindowTargets {
   overlay(raised: boolean): void
   /** Bookmarks the active tab's page or removes its bookmark; whether it is bookmarked now. */
   toggleBookmark(): boolean
+  /** Adds the active tab's page to the reading list; whether it was added. */
+  addToReadingList(): boolean
   /** Find in the active tab; '' clears the highlights. */
   findInPage(text: string, forward: boolean, again: boolean): void
   /** The find bar opened / closed: room above the page; closing ends the search. */
@@ -183,6 +189,14 @@ export interface AppServices {
     remove(id: number): boolean
     rename(id: number, title: string): boolean
     move(id: number, toIndex: number): boolean
+  }
+  /** The reading list (ReadingListStore). */
+  readingList: {
+    list(): ReadingEntry[]
+    urlOf(id: number): string | null
+    setRead(id: number, read: boolean): boolean
+    remove(id: number): boolean
+    clearRead(): number
   }
   /** The browsing history (HistoryStore). */
   history: {
@@ -401,6 +415,26 @@ export class IpcRouter {
       else target.navigateInput({ kind: 'url', url })
       return true
     })
+    // Reading list: the page added is the active tab's (read by main); entries by id only.
+    this.handle(IpcChannel.readingList, noArgs, () => this.services.readingList.list())
+    this.handle(IpcChannel.readingAdd, noArgs, (_target, _args, window) =>
+      window.addToReadingList()
+    )
+    this.handle(IpcChannel.readingOpen, readingOpenArgs, (target, [id, disposition]) => {
+      const url = this.services.readingList.urlOf(id)
+      if (url === null || classifyWebNavigation(url) !== 'allow') return false
+      if (disposition === 'new-tab') target.openInNewTab(url)
+      else target.navigateInput({ kind: 'url', url })
+      this.services.readingList.setRead(id, true)
+      return true
+    })
+    this.handle(IpcChannel.readingSetRead, readingSetReadArgs, (_target, [id, read]) =>
+      this.services.readingList.setRead(id, read)
+    )
+    this.handle(IpcChannel.readingRemove, readingIdArgs, (_target, [id]) =>
+      this.services.readingList.remove(id)
+    )
+    this.handle(IpcChannel.readingClearRead, noArgs, () => this.services.readingList.clearRead())
     this.handle(IpcChannel.bookmarksRemove, bookmarkIdArgs, (_target, [id]) =>
       this.services.bookmarks.remove(id)
     )

@@ -138,6 +138,10 @@ export const suggestArgs = z.tuple([
 /** Bookmarks: named by the ids BookmarkStore handed out. */
 const bookmarkId = z.number().int().positive().max(Number.MAX_SAFE_INTEGER)
 export const bookmarkIdArgs = z.tuple([bookmarkId])
+const readingId = z.number().int().positive().max(Number.MAX_SAFE_INTEGER)
+export const readingIdArgs = z.tuple([readingId])
+export const readingOpenArgs = z.tuple([readingId, z.enum(OPEN_DISPOSITIONS)])
+export const readingSetReadArgs = z.tuple([readingId, z.boolean()])
 export const bookmarkOpenArgs = z.tuple([bookmarkId, z.enum(OPEN_DISPOSITIONS)])
 export const bookmarkMoveArgs = z.tuple([bookmarkId, z.number().int().min(0).max(MAX_BOOKMARKS)])
 export const bookmarkRenameArgs = z.tuple([

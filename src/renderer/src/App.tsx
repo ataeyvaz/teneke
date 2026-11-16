@@ -14,6 +14,9 @@ import { BookmarkBar } from './components/BookmarkBar'
 import { FindBar } from './components/FindBar'
 import { FIND_BAR_HEIGHT, type FindResult } from '@shared/page-tools'
 import { BookmarksPanel } from './components/BookmarksPanel'
+import { ReadingListPanel } from './components/ReadingListPanel'
+import { unreadBadge } from './lib/reading-list'
+import type { ReadingEntry } from '@shared/reading-list'
 import { HiddenTabsPanel } from './components/HiddenTabsPanel'
 import { BOOKMARK_BAR_HEIGHT, type BookmarkEntry } from '@shared/bookmarks'
 import { PdfBasketPanel } from './components/PdfBasketPanel'
@@ -63,7 +66,15 @@ const PRIVATE_WINDOW = new URLSearchParams(window.location.search).get('private'
 
 /** Panels the UI draws over the page area, one at a time. */
 type Panel =
-  'settings' | 'downloads' | 'help' | 'pdf' | 'history' | 'bookmarks' | 'hiddenTabs' | 'fire'
+  | 'settings'
+  | 'downloads'
+  | 'help'
+  | 'pdf'
+  | 'history'
+  | 'bookmarks'
+  | 'hiddenTabs'
+  | 'fire'
+  | 'reading'
 
 const EMPTY_LIST: TabList = {
   tabs: [],
@@ -167,6 +178,7 @@ export function App(): React.JSX.Element {
   const historyOpen = panel === 'history'
   const bookmarksOpen = panel === 'bookmarks'
   const fireOpen = panel === 'fire'
+  const readingOpen = panel === 'reading'
   // After a login: "protect this site from the fire button?" (main names the site).
   const [fireSuggestion, setFireSuggestion] = useState<string | null>(null)
   useEffect(() => window.teneke.onFireSuggest(setFireSuggestion), [])
@@ -179,6 +191,12 @@ export function App(): React.JSX.Element {
   useEffect(() => {
     run('bookmarksList', window.teneke.bookmarksList().then(setBookmarks))
     return window.teneke.onBookmarks(setBookmarks)
+  }, [])
+  // Reading list: loaded once, then pushed by the main process on every change.
+  const [readingList, setReadingList] = useState<ReadingEntry[]>([])
+  useEffect(() => {
+    run('readingList', window.teneke.readingList().then(setReadingList))
+    return window.teneke.onReadingList(setReadingList)
   }, [])
   useEffect(() => {
     run(
@@ -579,6 +597,28 @@ export function App(): React.JSX.Element {
           </button>
         </div>
       )}
+      <span className="relative flex shrink-0">
+        <NavButton
+          label="Okuma listesi"
+          title="Okuma listesi: sonra okumak için kaydettiğin sayfalar"
+          pressed={readingOpen}
+          onClick={() => {
+            setPanel(readingOpen ? null : 'reading')
+          }}
+        >
+          <path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H10a2 2 0 0 1 2 2v14a1.5 1.5 0 0 0-1.5-1.5h-5A1.5 1.5 0 0 1 4 17Z" />
+          <path d="M20 5.5A1.5 1.5 0 0 0 18.5 4H14a2 2 0 0 0-2 2v14a1.5 1.5 0 0 1 1.5-1.5h5A1.5 1.5 0 0 0 20 17Z" />
+        </NavButton>
+        {unreadBadge(readingList) !== null && (
+          <span
+            data-testid="reading-count"
+            aria-hidden
+            className="pointer-events-none absolute -top-0.5 -right-0.5 min-w-4 rounded-full bg-sky-600 px-1 text-center text-[10px] leading-4 font-semibold text-white"
+          >
+            {unreadBadge(readingList)}
+          </span>
+        )}
+      </span>
       {!PRIVATE_WINDOW && (
         <NavButton
           label="Yangın düğmesi"
@@ -696,6 +736,19 @@ export function App(): React.JSX.Element {
   ) : panel === 'hiddenTabs' ? (
     <HiddenTabsPanel
       tabs={tabList.hidden}
+      onClose={() => {
+        setPanel(null)
+      }}
+    />
+  ) : readingOpen ? (
+    <ReadingListPanel
+      entries={readingList}
+      canAdd={
+        isWebsiteUrl(tab.url) &&
+        !tab.startPage &&
+        tab.error === null &&
+        !readingList.some((entry) => entry.url === tab.url && !entry.read)
+      }
       onClose={() => {
         setPanel(null)
       }}

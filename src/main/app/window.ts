@@ -14,6 +14,7 @@ import type { HistoryStore } from '../history/HistoryStore'
 import type { SessionRecorder } from '../session/SessionRecorder'
 import type { SavedWindow } from '../session/session-state'
 import type { BookmarkStore } from '../bookmarks/BookmarkStore'
+import type { ReadingListStore } from '../reading/ReadingListStore'
 import { BOOKMARK_BAR_HEIGHT } from '@shared/bookmarks'
 import { FIND_BAR_HEIGHT } from '@shared/page-tools'
 import type { Suggestion } from '@shared/history'
@@ -91,6 +92,7 @@ export interface WindowDeps {
   siteAdBlock: TabManagerOptions['siteAdBlock']
   siteFireproof: TabManagerOptions['siteFireproof']
   bookmarks: BookmarkStore
+  readingList: ReadingListStore
   pageTranslation: TabManagerOptions['pageTranslation']
   /** Ctrl+Shift+N. */
   openPrivateWindow: () => void
@@ -427,6 +429,16 @@ export function createMainWindow(deps: WindowDeps, kind: WindowKind): BaseWindow
     uiView.webContents.send(IpcChannel.bookmarksChanged, bookmarks.list())
   }
   const unsubscribeBookmarks = bookmarks.subscribe(sendBookmarks)
+  // Reading list: the page added is the active tab's, as main sees it.
+  const addToReadingList = (): boolean => {
+    const state = tabs.activeState()
+    if (!state || state.startPage || state.error !== null) return false
+    return deps.readingList.add(state.url, state.title)
+  }
+  const unsubscribeReading = deps.readingList.subscribe((list) => {
+    if (win.isDestroyed() || uiView.webContents.isDestroyed()) return
+    uiView.webContents.send(IpcChannel.readingChanged, list)
+  })
 
   // Address bar suggestions: visits from this profile's history and, when the
   // setting allows, the search engine's (the private window gets neither).
@@ -513,6 +525,7 @@ export function createMainWindow(deps: WindowDeps, kind: WindowKind): BaseWindow
       tabs.zoom(action)
     },
     answerFireSuggestion,
+    addToReadingList,
     showShieldMenu: () => {
       const page = tabs.activePage()
       if (!page || win.isDestroyed()) return false
@@ -722,6 +735,7 @@ export function createMainWindow(deps: WindowDeps, kind: WindowKind): BaseWindow
     unsubscribePrompts()
     unsubscribeShield()
     unsubscribeBookmarks()
+    unsubscribeReading()
     unregisterFire()
     tabs.destroyAll()
     if (!uiView.webContents.isDestroyed()) uiView.webContents.close()

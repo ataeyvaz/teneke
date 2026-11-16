@@ -33,6 +33,7 @@ import { PermissionManager } from './permissions/PermissionManager'
 import { PermissionPrompts } from './permissions/PermissionPrompts'
 import { HistoryStore } from './history/HistoryStore'
 import { BookmarkStore } from './bookmarks/BookmarkStore'
+import { ReadingListStore } from './reading/ReadingListStore'
 import { autoUpdater } from 'electron-updater'
 import { testEngine, Updater, UPDATE_TEST_ENV } from './updater/Updater'
 import { IpcChannel } from '@shared/ipc'
@@ -191,6 +192,7 @@ if (!app.requestSingleInstanceLock()) {
       // startup, every few hours and when the setting changes.
       const history = new HistoryStore(db)
       const bookmarks = new BookmarkStore(db)
+      const readingList = new ReadingListStore(db)
       // Session restore: the tabs of last time (owner decision 2026-11-15: on
       // by default). Read once at startup, then kept up to date.
       const sessionStore = new SessionStore(db)
@@ -390,6 +392,7 @@ if (!app.requestSingleInstanceLock()) {
         },
         history,
         bookmarks,
+        readingList,
         fire,
         sitePermissions: () => prompts.entries(),
         forgetSitePermission: (site, kind) => prompts.forget(site, kind)
@@ -454,6 +457,7 @@ if (!app.requestSingleInstanceLock()) {
         siteFireproof,
         shield,
         bookmarks,
+        readingList,
         pageTranslation,
         openPrivateWindow,
         fire,

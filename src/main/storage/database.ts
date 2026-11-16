@@ -55,7 +55,16 @@ const MIGRATIONS: readonly string[] = [
   `CREATE TABLE window_state (
      id   INTEGER PRIMARY KEY CHECK (id = 1),
      data TEXT NOT NULL
-   ) STRICT`
+   ) STRICT`,
+  // 7: the reading list ("read later"), one row per page
+  `CREATE TABLE reading_list (
+     id       INTEGER PRIMARY KEY,
+     url      TEXT NOT NULL UNIQUE,
+     title    TEXT NOT NULL DEFAULT '',
+     added_at INTEGER NOT NULL,
+     read_at  INTEGER
+   ) STRICT;
+   CREATE INDEX reading_list_by_time ON reading_list (added_at)`
 ]
 
 /** Opens (or creates) the database file and brings its schema up to date. */

@@ -16,6 +16,7 @@ import type {
 } from '@shared/permissions'
 import type { Settings, SettingKey, WeatherPlace } from '@shared/settings'
 import type { BookmarkEntry } from '@shared/bookmarks'
+import type { ReadingEntry } from '@shared/reading-list'
 import type { FirePreview, FireRange, FireResult, FireSuggestionAnswer } from '@shared/fire'
 import type { FindResult, ZoomAction } from '@shared/page-tools'
 import type { HistoryCursor, HistoryPage, OpenDisposition, Suggestion } from '@shared/history'
@@ -260,6 +261,24 @@ const api = {
    * it); existing bookmarks are named by id.
    */
   bookmarksList: (): Promise<BookmarkEntry[]> => request<BookmarkEntry[]>(IpcChannel.bookmarksList),
+  /** Reading list. Adding takes the active tab's page (main reads it); entries by id. */
+  readingList: (): Promise<ReadingEntry[]> => request<ReadingEntry[]>(IpcChannel.readingList),
+  readingAdd: (): Promise<boolean> => request<boolean>(IpcChannel.readingAdd),
+  readingOpen: (id: number, disposition: OpenDisposition): Promise<boolean> =>
+    request<boolean>(IpcChannel.readingOpen, id, disposition),
+  readingSetRead: (id: number, read: boolean): Promise<boolean> =>
+    request<boolean>(IpcChannel.readingSetRead, id, read),
+  readingRemove: (id: number): Promise<boolean> => request<boolean>(IpcChannel.readingRemove, id),
+  readingClearRead: (): Promise<number> => request<number>(IpcChannel.readingClearRead),
+  onReadingList: (listener: (list: ReadingEntry[]) => void): (() => void) => {
+    const handler = (_event: IpcRendererEvent, list: ReadingEntry[]): void => {
+      listener(list)
+    }
+    ipcRenderer.on(IpcChannel.readingChanged, handler)
+    return () => {
+      ipcRenderer.removeListener(IpcChannel.readingChanged, handler)
+    }
+  },
   bookmarksToggle: (): Promise<boolean> => request<boolean>(IpcChannel.bookmarksToggle),
   bookmarksOpen: (id: number, disposition: OpenDisposition): Promise<boolean> =>
     request<boolean>(IpcChannel.bookmarksOpen, id, disposition),

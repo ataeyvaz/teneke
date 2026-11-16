@@ -220,6 +220,14 @@ export const HELP_TOPICS: readonly HelpTopic[] = [
     summary: 'Sık açtığın sayfaları kaydetmek ve tek tıkla açmak.',
     recipes: [
       {
+        heading: 'Sonra okumak için kaydetmek (okuma listesi)',
+        steps: [
+          'Okumak istediğin sayfadayken araç çubuğundaki kitap simgesine (Okuma listesi) bas.',
+          '“+ Bu sayfayı ekle”ye bas. Simgenin üstündeki sayı, okunacak sayfa sayısıdır.',
+          'Listeden bir sayfaya tıklayınca açılır ve “Okunanlar”a geçer. ✓ ile okundu, ↺ ile okunmadı yapabilir, ✕ ile listeden çıkarabilirsin.'
+        ]
+      },
+      {
         heading: 'Yer imi eklemek ve çıkarmak',
         steps: [
           'Sayfadayken adres çubuğunun sağındaki yıldıza bas ya da Ctrl+D. Yıldız sarı olur.',

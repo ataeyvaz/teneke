@@ -148,6 +148,20 @@ export const IpcChannel = {
   bookmarksMove: 'bookmarks:move',
   /** main -> UI: the bookmarks changed (BookmarkEntry[]). */
   bookmarksChanged: 'bookmarks:changed',
+  /** UI -> main: the reading list, newest first (returns ReadingEntry[]). */
+  readingList: 'reading:list',
+  /** UI -> main: add the active tab's page to the reading list; returns whether it was added. */
+  readingAdd: 'reading:add',
+  /** UI -> main: open an entry (id, OpenDisposition) and mark it read. */
+  readingOpen: 'reading:open',
+  /** UI -> main: mark an entry read or unread (id, boolean). */
+  readingSetRead: 'reading:set-read',
+  /** UI -> main: remove an entry (id). */
+  readingRemove: 'reading:remove',
+  /** UI -> main: remove every entry already read. */
+  readingClearRead: 'reading:clear-read',
+  /** main -> UI: the reading list changed (ReadingEntry[]). */
+  readingChanged: 'reading:changed',
   /**
    * UI -> main: find text in the active tab (text, forward, again); an empty
    * text clears the highlights. Results come back as findResult.
@@ -176,7 +190,15 @@ export const IpcChannel = {
 } as const
 
 /** Panels the main process may ask the UI to show (keyboard shortcuts). */
-export const UI_PANELS = ['help', 'history', 'bookmarks', 'find', 'hiddenTabs', 'fire'] as const
+export const UI_PANELS = [
+  'help',
+  'history',
+  'bookmarks',
+  'find',
+  'hiddenTabs',
+  'fire',
+  'reading'
+] as const
 export type UiPanel = (typeof UI_PANELS)[number]
 
 /** Upper bound for anything typed into the address bar. */
