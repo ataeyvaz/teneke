@@ -21,12 +21,24 @@ export const HELLO_POLL_MS = 1000
 
 /**
  * The dialog's window title, which is all Electron can see of it. It follows
- * the Windows display language; a language missing here only means the
- * dialog is not brought forward (as before). Verified: Turkish.
+ * the Windows display language; a language missing (or spelled differently)
+ * here only means the dialog is not brought forward, as before. Verified on
+ * this computer: Turkish. The others are Windows' usual names for "Windows
+ * Security" in those languages, not checked on a machine.
  */
 export const HELLO_DIALOG_TITLES: ReadonlySet<string> = new Set([
   'Windows Güvenliği',
-  'Windows Security'
+  'Windows Security',
+  'Windows-Sicherheit',
+  'Sécurité Windows',
+  'Seguridad de Windows',
+  'Sicurezza di Windows',
+  'Segurança do Windows',
+  'Windows-beveiliging',
+  'Zabezpieczenia Windows',
+  'Безопасность Windows',
+  'Windows セキュリティ',
+  'Windows 보안'
 ])
 
 export interface ListedWindow {

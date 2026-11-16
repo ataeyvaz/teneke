@@ -30,6 +30,7 @@ describe('hello dialog rules', () => {
     // An always-on-top window above us does not matter.
     expect(helloDialogBehind([other, own, dialog], OWN)).toBe('200')
     expect(helloDialogBehind([own, { ...dialog, name: 'Windows Security' }], OWN)).toBe('200')
+    expect(helloDialogBehind([own, { ...dialog, name: 'Windows-Sicherheit' }], OWN)).toBe('200')
     // Another window in between would get the focus instead: leave it alone.
     expect(helloDialogBehind([own, other, dialog], OWN)).toBeNull()
     // In front of us already: nothing to do.
