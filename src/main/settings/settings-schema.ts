@@ -1,3 +1,4 @@
+import { MAX_FIREPROOF_SITES } from '@shared/fire'
 import { PDF_LAYOUTS } from '@shared/capture'
 import { HISTORY_DAYS } from '@shared/history'
 import { BOOKMARK_BAR_MODES } from '@shared/bookmarks'
@@ -141,6 +142,10 @@ export const SETTING_SCHEMAS = {
   httpsOnly: z.boolean(),
   stripTrackingParams: z.boolean(),
   globalPrivacyControl: z.boolean(),
+  fireproofSites: z
+    .array(siteName)
+    .max(MAX_FIREPROOF_SITES)
+    .refine((sites) => new Set(sites).size === sites.length, 'No duplicates'),
   adBlocker,
   tabSleepMinutes: z.union(
     TAB_SLEEP_MINUTES.map((m) => z.literal(m)) as [

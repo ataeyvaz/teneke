@@ -122,6 +122,29 @@ export class HistoryStore {
     this.db.exec('DELETE FROM history')
   }
 
+  /** Origins ("https://example.com:8080") of the pages visited since `cutoff` (fire button). */
+  originsSince(cutoff: number): string[] {
+    const rows = this.db
+      .prepare('SELECT DISTINCT url FROM history WHERE visited_at >= ?')
+      .all(cutoff) as { url?: unknown }[]
+    const origins = new Set<string>()
+    for (const row of rows) {
+      if (typeof row.url !== 'string') continue
+      try {
+        const url = new URL(row.url)
+        if (url.hostname !== '') origins.add(url.origin)
+      } catch {
+        // A stored address that does not parse has no site data to find.
+      }
+    }
+    return [...origins]
+  }
+
+  /** Deletes visits since `cutoff` (fire button); returns how many. */
+  removeSince(cutoff: number): number {
+    return Number(this.db.prepare('DELETE FROM history WHERE visited_at >= ?').run(cutoff).changes)
+  }
+
   /** Deletes visits older than `cutoff`; returns how many. */
   prune(cutoff: number): number {
     return Number(this.db.prepare('DELETE FROM history WHERE visited_at < ?').run(cutoff).changes)

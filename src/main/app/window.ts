@@ -50,6 +50,7 @@ import { buildContextMenu } from './context-menu'
 import { attachShortcuts } from './shortcuts'
 import { guardUiNavigation } from './navigation-guard'
 import { uiWebPreferences } from './web-preferences'
+import type { FireTabs } from '../fire/FireService'
 import {
   MIN_WINDOW_HEIGHT,
   MIN_WINDOW_WIDTH,
@@ -86,6 +87,8 @@ export interface WindowDeps {
   pageTranslation: TabManagerOptions['pageTranslation']
   /** Ctrl+Shift+N. */
   openPrivateWindow: () => void
+  /** Fire button: normal windows register their tabs (private windows never do). */
+  fire: { register(tabs: FireTabs): () => void }
   /** Where a new window opens (the last saved size, position, maximized). */
   windowPlacement: () => WindowPlacement
 }
@@ -302,6 +305,8 @@ export function createMainWindow(deps: WindowDeps, kind: WindowKind): BaseWindow
       afterTabListChange()
     }
   })
+  // The fire button forgets this window's back/forward lists (never a private window's).
+  const unregisterFire = session ? deps.fire.register(tabs) : (): void => undefined
   attachShortcuts(uiView.webContents, (action) => {
     tabs.runShortcut(action)
   })
@@ -629,6 +634,7 @@ export function createMainWindow(deps: WindowDeps, kind: WindowKind): BaseWindow
     unsubscribeDownloads()
     unsubscribePrompts()
     unsubscribeBookmarks()
+    unregisterFire()
     tabs.destroyAll()
     if (!uiView.webContents.isDestroyed()) uiView.webContents.close()
   })

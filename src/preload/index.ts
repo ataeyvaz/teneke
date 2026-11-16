@@ -16,6 +16,7 @@ import type {
 } from '@shared/permissions'
 import type { Settings, SettingKey, WeatherPlace } from '@shared/settings'
 import type { BookmarkEntry } from '@shared/bookmarks'
+import type { FirePreview, FireRange, FireResult } from '@shared/fire'
 import type { FindResult, ZoomAction } from '@shared/page-tools'
 import type { HistoryCursor, HistoryPage, OpenDisposition, Suggestion } from '@shared/history'
 import type { TranslateAction } from '@shared/translation'
@@ -235,6 +236,11 @@ const api = {
     request<boolean>(IpcChannel.historyOpen, id, disposition),
   historyRemove: (id: number): Promise<boolean> => request<boolean>(IpcChannel.historyRemove, id),
   historyClear: (): Promise<void> => invoke(IpcChannel.historyClear),
+  /** Fire button: only the time range is sent; main decides what is deleted. */
+  firePreview: (range: FireRange): Promise<FirePreview> =>
+    request<FirePreview>(IpcChannel.firePreview, range),
+  fireBurn: (range: FireRange): Promise<FireResult> =>
+    request<FireResult>(IpcChannel.fireBurn, range),
   /**
    * Bookmarks. The star / Ctrl+D bookmarks the active tab's page (main reads
    * it); existing bookmarks are named by id.

@@ -1,3 +1,4 @@
+import { FIRE_RANGES } from '@shared/fire'
 import { z } from 'zod'
 import {
   DOWNLOAD_ACTIONS,
@@ -109,6 +110,7 @@ export const pdfSaveArgs = z.tuple([z.enum(PDF_LAYOUTS)])
 /** History: visits are named by the ids HistoryStore handed out. */
 const historyId = z.number().int().positive().max(Number.MAX_SAFE_INTEGER)
 export const historyIdArgs = z.tuple([historyId])
+export const fireRangeArgs = z.tuple([z.enum(FIRE_RANGES)])
 export const historyOpenArgs = z.tuple([historyId, z.enum(OPEN_DISPOSITIONS)])
 export const historyListArgs = z.tuple([
   z

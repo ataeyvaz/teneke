@@ -92,6 +92,8 @@ interface Tab {
    */
   blankLoading: boolean
   queuedUrl: string | null
+  /** The fire button reloads the page: that reload is no new visit in the history. */
+  skipVisit: boolean
 }
 
 /** Address of a new tab that shows the browser's start page. */
@@ -369,6 +371,7 @@ export class TabManager implements NavigationTarget, CaptureSource {
       onStartPage: url === START_PAGE_URL,
       hidden: false,
       blankLoading: false,
+      skipVisit: false,
       queuedUrl: null
     }
     this.wireView(tab, view)
@@ -479,8 +482,9 @@ export class TabManager implements NavigationTarget, CaptureSource {
     }
     view.webContents.on('did-navigate', (_event, url, httpResponseCode) => {
       // Only pages a server answered: a failed load (our error page) is no visit.
-      if (httpResponseCode > 0) recordVisit(url)
+      if (httpResponseCode > 0 && !tab.skipVisit) recordVisit(url)
       else tab.visitId = null
+      tab.skipVisit = false
       tab.lastUrl = url
       tab.typedInto = false
       if (tab.blockedPopups > 0) {
@@ -724,6 +728,34 @@ export class TabManager implements NavigationTarget, CaptureSource {
   /** Window of these tabs (parent for dialogs). */
   parentWindow(): BaseWindow {
     return this.window
+  }
+
+  /**
+   * Fire button: every tab forgets its back/forward list and the closed tabs
+   * are forgotten; the pages shown reload (their site data may be gone).
+   * Sleeping tabs keep only the page they show.
+   */
+  forgetHistory(): void {
+    this.closedTabs.clear()
+    for (const tab of this.tabs) {
+      if (tab.asleep) {
+        const current = tab.asleep.entries[tab.asleep.index]
+        if (current) {
+          tab.asleep.entries = [current]
+          tab.asleep.index = 0
+        }
+        continue
+      }
+      const contents = tab.view.webContents
+      if (contents.isDestroyed()) continue
+      contents.navigationHistory.clear()
+      if (!tab.onStartPage && tab.error === null) {
+        tab.skipVisit = true
+        contents.reload()
+      }
+      this.emitIfActive(tab)
+    }
+    this.emitList()
   }
 
   /** Re-sends the tab strip state (e.g. after a setting it shows changed). */

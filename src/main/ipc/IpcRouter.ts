@@ -16,6 +16,7 @@ import { IpcChannel, type DownloadAction, type DownloadEntry } from '@shared/ipc
 import type { PermissionAnswer, SitePermissionEntry, SitePermissionKind } from '@shared/permissions'
 import type { Settings, SettingKey, WeatherPlace } from '@shared/settings'
 import type { BookmarkEntry } from '@shared/bookmarks'
+import type { FirePreview, FireRange, FireResult } from '@shared/fire'
 import type { ZoomAction } from '@shared/page-tools'
 import {
   HISTORY_PAGE_SIZE,
@@ -37,6 +38,7 @@ import {
   bookmarkRenameArgs,
   captureFinishArgs,
   findArgs,
+  fireRangeArgs,
   zoomArgs,
   historyIdArgs,
   historyListArgs,
@@ -183,6 +185,11 @@ export interface AppServices {
     urlOf(id: number): string | null
     remove(id: number): boolean
     clear(): void
+  }
+  /** The fire button (FireService). */
+  fire: {
+    preview(range: FireRange): FirePreview
+    burn(range: FireRange): Promise<FireResult>
   }
   /** Every remembered site permission (settings list). */
   sitePermissions(): SitePermissionEntry[]
@@ -364,6 +371,13 @@ export class IpcRouter {
     this.handle(IpcChannel.historyClear, noArgs, () => {
       this.services.history.clear()
     })
+    // Fire button: only the range comes from the UI; what burns is main's decision.
+    this.handle(IpcChannel.firePreview, fireRangeArgs, (_target, [range]) =>
+      this.services.fire.preview(range)
+    )
+    this.handle(IpcChannel.fireBurn, fireRangeArgs, (_target, [range]) =>
+      this.services.fire.burn(range)
+    )
     // Bookmarks: the page bookmarked is the active tab's (read by main); the
     // UI names existing bookmarks by id only.
     this.handle(IpcChannel.bookmarksList, noArgs, () => this.services.bookmarks.list())

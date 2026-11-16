@@ -113,6 +113,8 @@ export interface Settings {
   stripTrackingParams: boolean
   /** Privacy shield: tell sites "do not sell or share my data" (Global Privacy Control). */
   globalPrivacyControl: boolean
+  /** Fire button: sites ("example.com") whose cookies and site data are never burnt. */
+  fireproofSites: string[]
   /**
    * Ad and tracker blocker; `allowedSites` are sites ("example.com", covers
    * subdomains) where the user turned it off.
@@ -181,6 +183,7 @@ export const DEFAULT_SETTINGS: Settings = {
   // Owner decision 2026-11-16: privacy shields on by default.
   stripTrackingParams: true,
   globalPrivacyControl: true,
+  fireproofSites: [],
   adBlocker: { enabled: true, allowedSites: [] },
   // The owner's computer has 7.9 GB of memory; 30 minutes like Chrome's saver.
   tabSleepMinutes: 30,

@@ -124,6 +124,10 @@ export const IpcChannel = {
   historyRemove: 'history:remove',
   /** UI -> main: delete the whole history. */
   historyClear: 'history:clear',
+  /** UI -> main: what the fire button would delete (FireRange); returns FirePreview. */
+  firePreview: 'fire:preview',
+  /** UI -> main: delete the browsing data of a time range (FireRange); returns FireResult. */
+  fireBurn: 'fire:burn',
   /** UI -> main: all bookmarks, in order (returns BookmarkEntry[]). */
   bookmarksList: 'bookmarks:list',
   /** UI -> main: bookmark the active tab's page, or remove its bookmark; returns whether it is bookmarked now. */

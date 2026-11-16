@@ -81,4 +81,8 @@ export class ClosedTabStack {
   get size(): number {
     return this.urls.length
   }
+
+  clear(): void {
+    this.urls.length = 0
+  }
 }

@@ -17,6 +17,7 @@ import { googleAiRule } from './sessions/google-ai'
 import { HttpsUpgrader } from './sessions/https-upgrade'
 import { RequestPipeline } from './sessions/request-pipeline'
 import { trackingParamsRule } from './sessions/tracking-params'
+import { FireService } from './fire/FireService'
 import { hostResolverOptions, secureDnsTestTemplate } from './sessions/secure-dns'
 import { searchPlaces } from './weather/geocoding'
 import { SettingsStore } from './settings/SettingsStore'
@@ -300,6 +301,15 @@ if (!app.requestSingleInstanceLock()) {
         }
       })
       downloads.install()
+      // Fire button: normal windows' browsing data (private windows have their own).
+      const fire = new FireService({
+        session: sessions.contentSession,
+        history,
+        fireproof: () => settings.get().fireproofSites,
+        clearDownloads: () => {
+          downloads.clearFinished()
+        }
+      })
       // On-device page translation (process starts on first use).
       const translator = createTranslator(sessions.servicesSession)
       const pageTranslation = new PageTranslation(
@@ -356,6 +366,7 @@ if (!app.requestSingleInstanceLock()) {
         },
         history,
         bookmarks,
+        fire,
         sitePermissions: () => prompts.entries(),
         forgetSitePermission: (site, kind) => prompts.forget(site, kind)
       })
@@ -419,6 +430,7 @@ if (!app.requestSingleInstanceLock()) {
         bookmarks,
         pageTranslation,
         openPrivateWindow,
+        fire,
         windowPlacement: () =>
           windowPlacement(
             windowStateStore.load(),
