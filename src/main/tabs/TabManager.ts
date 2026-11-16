@@ -22,6 +22,7 @@ import type {
 } from '@shared/ipc'
 import { orderPair, splitLayout } from './split-layout'
 import { FaviconLoader } from './favicons'
+import { ASSISTANT_URL, isAssistantUrl } from './assistant'
 import { decodeInPage } from './page-icon-decode'
 import type { CapturePane, CaptureSource } from '../capture/ScreenCapture'
 import { contentWebPreferences } from '../app/web-preferences'
@@ -885,6 +886,45 @@ export class TabManager implements NavigationTarget, CaptureSource {
     this.options.onFocusAddress()
   }
 
+  /**
+   * Toolbar "Claude": claude.ai (assistant.ts) in the right pane next to the
+   * active tab, or closes that pane (the claude.ai tab stays in the strip and
+   * is used again next time, so the conversation is kept).
+   */
+  toggleAssistant(): void {
+    const split = this.split
+    if (split?.assistant) {
+      this.exitSplit()
+      return
+    }
+    let active = this.activeTab()
+    if (!active) return
+    const existing = this.tabs.find(
+      (tab) => tab.id !== active?.id && isAlive(tab) && isAssistantUrl(tab.lastUrl)
+    )
+    // The assistant itself is the active tab: put it next to the page before it.
+    if (isAssistantUrl(active.lastUrl)) {
+      const ids = this.ids()
+      const index = ids.indexOf(active.id)
+      const page = this.find(ids[index - 1] ?? ids[index + 1] ?? -1)
+      if (!page) return
+      this.split = { leftId: page.id, rightId: active.id, dualSearch: false, assistant: true }
+      this.activate(page.id)
+      return
+    }
+    let assistantId: number
+    if (existing) {
+      if (existing.hidden) existing.hidden = false
+      assistantId = existing.id
+    } else {
+      assistantId = this.openTab(ASSISTANT_URL, { background: true, openerId: active.id })
+      active = this.find(active.id)
+      if (!active) return
+    }
+    this.split = { leftId: active.id, rightId: assistantId, dualSearch: false, assistant: true }
+    this.activate(active.id)
+  }
+
   /** Right-click on a tab in the strip: Chrome-like native menu. */
   showTabMenu(id: number): boolean {
     const tab = this.find(id)
@@ -981,7 +1021,7 @@ export class TabManager implements NavigationTarget, CaptureSource {
   }
 
   private enterSplit(a: number, b: number, focusId: number): void {
-    this.split = { ...orderPair(this.ids(), a, b), dualSearch: false }
+    this.split = { ...orderPair(this.ids(), a, b), dualSearch: false, assistant: false }
     // Lays out both panes and makes the focused one the active tab.
     this.activate(focusId)
   }
@@ -1049,7 +1089,7 @@ export class TabManager implements NavigationTarget, CaptureSource {
     this.split = null
     this.loadInTab(active, leftUrl)
     const rightId = this.openTab(rightUrl, { background: true, openerId: active.id })
-    this.split = { leftId: active.id, rightId, dualSearch: true }
+    this.split = { leftId: active.id, rightId, dualSearch: true, assistant: false }
     this.activate(active.id)
   }
 

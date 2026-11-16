@@ -99,6 +99,8 @@ export interface NavigationTarget {
   translatePage(action: TranslateAction): Promise<boolean>
   /** Enters split view with the active tab and its neighbour, or leaves it. */
   toggleSplit(): void
+  /** Opens claude.ai next to the active tab, or closes that pane. */
+  toggleAssistant(): void
   /** The window the UI belongs to (parent of dialogs such as the folder picker). */
   parentWindow(): BaseWindow
   /** The settings panel (drawn by the UI) covers the page area while open. */
@@ -309,6 +311,10 @@ export class IpcRouter {
     this.handle(IpcChannel.translatePage, translateArgs, (target, [action]) =>
       target.translatePage(action)
     )
+    // The address is a constant in main (assistant.ts); the UI sends nothing.
+    this.handle(IpcChannel.toggleAssistant, noArgs, (target) => {
+      target.toggleAssistant()
+    })
     this.handle(IpcChannel.toggleSplit, noArgs, (target) => {
       target.toggleSplit()
     })

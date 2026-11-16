@@ -33,6 +33,8 @@ export const IpcChannel = {
   translatePage: 'page:translate',
   /** Toolbar "Yan yana" button: enter or leave split view. */
   toggleSplit: 'split:toggle',
+  /** Toolbar "Claude" button: claude.ai next to the active tab, or close that pane. */
+  toggleAssistant: 'assistant:toggle',
   /** Toolbar "İkili arama" switch: on/off (boolean). */
   setDualSearch: 'dual-search:set',
   /** UI -> main: all current settings (returns Settings). */
@@ -234,6 +236,8 @@ export interface SplitPair {
   rightId: number
   /** The pair was opened by dual search (DuckDuckGo left, Google right). */
   dualSearch: boolean
+  /** The right pane is the AI assistant (claude.ai) opened by its button. */
+  assistant: boolean
 }
 
 /** All tabs of a window, pushed from main to the UI on every change. */

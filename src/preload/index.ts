@@ -72,6 +72,7 @@ const api = {
   showHiddenTab: (id: number): Promise<boolean> => request<boolean>(IpcChannel.showHiddenTab, id),
   showAllHiddenTabs: (): Promise<void> => invoke(IpcChannel.showAllHiddenTabs),
   toggleSplit: (): Promise<void> => invoke(IpcChannel.toggleSplit),
+  toggleAssistant: (): Promise<void> => invoke(IpcChannel.toggleAssistant),
   translatePage: (action: TranslateAction): Promise<boolean> =>
     request<boolean>(IpcChannel.translatePage, action),
   /** Deceptive site warning: open the stopped page anyway (main knows which address). */

@@ -491,6 +491,20 @@ export function App(): React.JSX.Element {
         <path d="M19 5v14" />
       </NavButton>
       <NavButton
+        label="Claude"
+        title={
+          tabList.split?.assistant
+            ? 'Claude panelini kapat'
+            : 'Claude: claude.ai sitesini sayfanın yanında aç (kendi hesabınla girersin)'
+        }
+        pressed={tabList.split?.assistant === true}
+        onClick={() => {
+          run('toggleAssistant', window.teneke.toggleAssistant())
+        }}
+      >
+        <path d="M12 3v4M12 17v4M3 12h4M17 12h4M5.6 5.6l2.8 2.8M15.6 15.6l2.8 2.8M5.6 18.4l2.8-2.8M15.6 8.4l2.8-2.8" />
+      </NavButton>
+      <NavButton
         label="Yan yana"
         title={
           tabList.split

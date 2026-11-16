@@ -215,6 +215,22 @@ export const HELP_TOPICS: readonly HelpTopic[] = [
     ]
   },
   {
+    id: 'assistant',
+    title: 'Claude (yapay zekâ)',
+    summary: 'claude.ai’yi sayfanın yanında, kendi hesabınla kullanmak.',
+    recipes: [
+      {
+        heading: 'Claude’u sayfanın yanında kullanmak',
+        steps: [
+          'Araç çubuğundaki Claude düğmesine (yıldız) bas: claude.ai sayfanın sağında açılır.',
+          'İlk seferde claude.ai’ye kendi hesabınla gir; Teneke şifrene ve konuşmalarına dokunmaz.',
+          'Bir sayfayı sormak için adres çubuğundan adresi kopyala, Claude’a yapıştır (ör. “Bu sayfayı özetle: …”).',
+          'Düğmeye yeniden basınca panel kapanır; claude.ai sekmesi kalır, konuşman kaybolmaz.'
+        ]
+      }
+    ]
+  },
+  {
     id: 'bookmarks',
     title: 'Yer imleri',
     summary: 'Sık açtığın sayfaları kaydetmek ve tek tıkla açmak.',
