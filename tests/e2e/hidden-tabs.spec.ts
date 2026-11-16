@@ -61,8 +61,12 @@ async function threeTabs(): Promise<number[]> {
     await ui.evaluate(() => window.teneke.newTab())
     await typeAddress(ui, `${site.origin}${path}`)
   }
+  // New tabs are new pages for Playwright, which holds each one until it has
+  // attached; under load that took over 5 s (2026-11-17: 1 of 5 repeats, the
+  // stuck pages were always the new tabs, never the first). Not seen without
+  // the test driver; if it shows in real use it is a bug, not slowness.
   await expect
-    .poll(shown)
+    .poll(shown, { timeout: 15_000 })
     .toEqual([`${site.origin}/`, `${site.origin}/second`, `${site.origin}/tall`])
   return (await list())?.tabs.map((tab) => tab.id) ?? []
 }
