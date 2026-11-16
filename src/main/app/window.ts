@@ -101,6 +101,8 @@ export interface WindowDeps {
   fire: { register(tabs: FireTabs): () => void }
   /** Privacy dashboard: ads and trackers blocked per page. */
   shield: Pick<PageShield, 'countOf' | 'ownersOf' | 'subscribe'>
+  /** Load indicator: when each page last made a request. */
+  networkActivity: TabManagerOptions['networkActivity']
   /** Where a new window opens (the last saved size, position, maximized). */
   windowPlacement: () => WindowPlacement
 }
@@ -304,6 +306,7 @@ export function createMainWindow(deps: WindowDeps, kind: WindowKind): BaseWindow
 
   const tabs = new TabManager({
     window: win,
+    networkActivity: deps.networkActivity,
     onPageInput: (type, key, contents) => {
       if (startsHelloWatch(type, key)) helloDialog?.noteActivation()
       if (startsLoginCheck(type, key)) loginWatcher?.check(contents)

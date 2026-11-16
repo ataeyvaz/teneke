@@ -41,6 +41,11 @@ const PAGES: Record<string, { title: string; body: string }> = {
   '/': { title: 'Teneke Test Page', body: '<h1>first</h1>' },
   '/second': { title: 'Second Page', body: '<h1>second</h1>' },
   // Site icons in the tab strip.
+  // Load indicator: a web app that fetches its content after "loaded".
+  '/web-app': {
+    title: 'Web App',
+    body: '<h1 id="app">loading</h1><script>addEventListener("load", () => setTimeout(() => fetch("/late-data").then((r) => r.text()).then((t) => { document.getElementById("app").textContent = t }), 50))</script>'
+  },
   '/with-icon': {
     title: 'Icon Page',
     body: '<link rel="icon" href="/broken-icon.png"><link rel="icon" href="/icon.png"><h1>icon</h1>'
@@ -236,6 +241,17 @@ export async function startTestSite(): Promise<TestSite> {
       }, 100)
       req.on('close', () => {
         clearInterval(timer)
+      })
+      return
+    }
+    // Content a web app asks for after its page loaded (answers in 2 s).
+    if (req.url === '/late-data') {
+      const timer = setTimeout(() => {
+        res.writeHead(200, { 'Content-Type': 'text/plain' })
+        res.end('ready')
+      }, 2000)
+      req.on('close', () => {
+        clearTimeout(timer)
       })
       return
     }

@@ -23,6 +23,7 @@ import type {
 import { orderPair, splitLayout } from './split-layout'
 import { FaviconLoader } from './favicons'
 import { ASSISTANT_URL, isAssistantUrl } from './assistant'
+import { settleDelay, type NetworkActivity } from './network-quiet'
 import { decodeInPage } from './page-icon-decode'
 import type { CapturePane, CaptureSource } from '../capture/ScreenCapture'
 import { contentWebPreferences } from '../app/web-preferences'
@@ -59,6 +60,8 @@ interface Tab {
   closeRequested: boolean
   /** Stage of the current main-page load (toolbar load indicator). */
   phase: LoadPhase
+  /** Waiting for the page's requests to go quiet before "done" (network-quiet.ts). */
+  settleTimer: ReturnType<typeof setTimeout> | null
   /** Tab this one was opened from (link, pop-up), for placing it next to it. */
   openerId: number | null
   /** Allows pop-ups only right after the user clicked or typed in the page. */
@@ -170,6 +173,11 @@ export interface TabManagerOptions {
   visitTitle?: (id: number, title: string) => void
   /** The user closed the last tab; the window should close (Chrome behaviour). */
   onLastTabClosed?: () => void
+  /**
+   * Load indicator: when this page last made a request (network-quiet.ts);
+   * without it the indicator turns green on Chromium's "loaded".
+   */
+  networkActivity?: Pick<NetworkActivity, 'lastActivity' | 'forget'>
   /** Real input in a page: the event type and, for keys, the key ("Enter"). */
   onPageInput?: (type: string, key: string | undefined, contents: Electron.WebContents) => void
   /** The user agent a site gets (SessionManager.userAgentFor). */
@@ -258,6 +266,7 @@ export class TabManager implements NavigationTarget, CaptureSource {
       popupsAllowed: () => false,
       onSiteStatusChange: noop,
       pageTranslation: null,
+      networkActivity: { lastActivity: () => null, forget: noop },
       translationTarget: () => 'tr',
       newTabUrl: options.homepage,
       ...options
@@ -373,6 +382,7 @@ export class TabManager implements NavigationTarget, CaptureSource {
       lastUrl: url,
       closeRequested: false,
       phase: 'idle',
+      settleTimer: null,
       openerId: placement.openerId,
       popupGate: new PopupGate(),
       httpFallbackUrl: null,
@@ -467,18 +477,42 @@ export class TabManager implements NavigationTarget, CaptureSource {
           })
       })
     }
+    const stopSettling = (): void => {
+      if (tab.settleTimer !== null) clearTimeout(tab.settleTimer)
+      tab.settleTimer = null
+    }
     const setPhase = (phase: LoadPhase): void => {
+      stopSettling()
       if (tab.phase === phase) return
       tab.phase = phase
       changed()
     }
+    // Chromium's "loaded" is often early for web apps: stay light green
+    // until the page's own requests go quiet (capped), then green.
+    const settle = (stoppedAt: number): void => {
+      if (view.webContents.isDestroyed()) return
+      const activity = this.options.networkActivity.lastActivity(view.webContents.id)
+      const wait = settleDelay(Date.now(), stoppedAt, activity)
+      if (wait === 0) {
+        setPhase('done')
+        return
+      }
+      tab.settleTimer = setTimeout(() => {
+        tab.settleTimer = null
+        settle(stoppedAt)
+      }, wait)
+    }
     view.webContents.on('did-start-loading', changed)
     view.webContents.on('did-stop-loading', () => {
+      stopSettling()
       // Stopped before the server answered (Stop button, blocked redirect):
       // the old page is still shown, so the indicator goes back to neutral.
       if (tab.error !== null) tab.phase = 'failed'
       else if (tab.phase === 'started') tab.phase = 'idle'
-      else if (tab.phase !== 'idle') tab.phase = 'done'
+      else if (tab.phase !== 'idle' && tab.phase !== 'done') {
+        tab.phase = 'ready'
+        settle(Date.now())
+      }
       changed()
     })
     // Find in page: results of the active tab go to the find bar.
@@ -567,6 +601,7 @@ export class TabManager implements NavigationTarget, CaptureSource {
         threat: this.options.safeBrowsing.threatFor(view.webContents.id, failedUrl)
       }
       tab.lastUrl = failedUrl
+      stopSettling()
       tab.phase = 'failed'
       this.applyLayout()
       changed()
@@ -585,6 +620,7 @@ export class TabManager implements NavigationTarget, CaptureSource {
     })
     view.webContents.on('render-process-gone', (_event, details) => {
       console.error(`[tabs] Renderer of tab ${String(tab.id)} gone:`, details.reason)
+      stopSettling()
       tab.phase = 'failed'
       changed()
     })
@@ -695,6 +731,11 @@ export class TabManager implements NavigationTarget, CaptureSource {
 
     const webContentsId = view.webContents.id
     view.webContents.once('destroyed', () => {
+      if (tab.view === view && tab.settleTimer !== null) {
+        clearTimeout(tab.settleTimer)
+        tab.settleTimer = null
+      }
+      this.options.networkActivity.forget(webContentsId)
       this.options.httpsFallback.forget(webContentsId)
       this.options.safeBrowsing.forget(webContentsId)
       this.options.pageTranslation?.forget({ id: webContentsId })

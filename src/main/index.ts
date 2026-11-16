@@ -17,6 +17,7 @@ import { DownloadManager } from './downloads/DownloadManager'
 import { googleAiRule } from './sessions/google-ai'
 import { HttpsUpgrader } from './sessions/https-upgrade'
 import { RequestPipeline } from './sessions/request-pipeline'
+import { NetworkActivity } from './tabs/network-quiet'
 import { trackingParamsRule } from './sessions/tracking-params'
 import { FireService } from './fire/FireService'
 import { isProtected, withFireproof } from './fire/fire-policy'
@@ -286,6 +287,20 @@ if (!app.requestSingleInstanceLock()) {
         }
       })
       void safeBrowsing.start(app.isPackaged ? undefined : process.env[THREATS_TEST_ENV])
+      // Load indicator: when each page last made a request (never decides).
+      const networkActivity = new NetworkActivity()
+      requests.addBeforeRequest('network-activity', (details) => {
+        networkActivity.touch(details.webContentsId)
+        return null
+      })
+      requests.addObserver('network-activity', {
+        onCompleted: (details) => {
+          networkActivity.touch(details.webContentsId)
+        },
+        onErrorOccurred: (details) => {
+          networkActivity.touch(details.webContentsId)
+        }
+      })
       requests.addBeforeRequest('safe-browsing', safeBrowsing.rule)
       requests.addBeforeRequest('ad-blocker', blocker.rule)
       requests.addHeadersReceived('ad-blocker', blocker.headersRule)
@@ -456,6 +471,7 @@ if (!app.requestSingleInstanceLock()) {
         siteAdBlock,
         siteFireproof,
         shield,
+        networkActivity,
         bookmarks,
         readingList,
         pageTranslation,
