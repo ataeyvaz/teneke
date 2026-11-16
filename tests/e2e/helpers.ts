@@ -36,6 +36,11 @@ export interface TestSite {
 const PAGES: Record<string, { title: string; body: string }> = {
   '/': { title: 'Teneke Test Page', body: '<h1>first</h1>' },
   '/second': { title: 'Second Page', body: '<h1>second</h1>' },
+  // Fire button login suggestion: a sign-in form that moves on to another page.
+  '/login': {
+    title: 'Sign in',
+    body: '<form action="/second" method="get"><input id="user" name="user"><input id="pass" type="password"><button id="go">Sign in</button></form>'
+  },
   // Screenshots: a page much taller than the window (full-page capture).
   '/tall': {
     title: 'Tall Page',

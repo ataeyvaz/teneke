@@ -22,6 +22,8 @@ export interface ContextMenuActions {
   openLinkInNewTab?: (url: string) => void
   /** Ad blocker state of this page's site, with an on/off switch (web pages only). */
   siteAdBlock?: { blocked: boolean; toggle: () => void }
+  /** Fire button: whether this page's site is protected, with a switch (normal windows only). */
+  siteFireproof?: { protected: boolean; toggle: () => void }
   /** "Sayfada bul" and "Yazdır" (web pages only). */
   findInPage?: () => void
   print?: () => void
@@ -111,17 +113,26 @@ export function buildContextMenu(
       tools.push({ label: 'Sayfada bul… (Ctrl+F)', click: actions.findInPage })
     if (actions.print) tools.push({ label: 'Yazdır… (Ctrl+P)', click: actions.print })
     if (tools.length > 0) sections.push(tools)
+    const siteItems: MenuItemConstructorOptions[] = []
     const adBlock = actions.siteAdBlock
     if (adBlock) {
-      sections.push([
-        {
-          label: adBlock.blocked
-            ? 'Bu sitede reklam engelleyiciyi kapat'
-            : 'Bu sitede reklam engelleyiciyi aç',
-          click: adBlock.toggle
-        }
-      ])
+      siteItems.push({
+        label: adBlock.blocked
+          ? 'Bu sitede reklam engelleyiciyi kapat'
+          : 'Bu sitede reklam engelleyiciyi aç',
+        click: adBlock.toggle
+      })
     }
+    const fireproof = actions.siteFireproof
+    if (fireproof) {
+      siteItems.push({
+        label: fireproof.protected
+          ? 'Bu sitenin yangın korumasını kaldır'
+          : 'Bu siteyi yangından koru',
+        click: fireproof.toggle
+      })
+    }
+    if (siteItems.length > 0) sections.push(siteItems)
   }
 
   return sections.flatMap((section, index) => (index === 0 ? section : [SEPARATOR, ...section]))

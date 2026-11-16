@@ -146,6 +146,10 @@ export const SETTING_SCHEMAS = {
     .array(siteName)
     .max(MAX_FIREPROOF_SITES)
     .refine((sites) => new Set(sites).size === sites.length, 'No duplicates'),
+  fireproofDeclined: z
+    .array(siteName)
+    .max(MAX_FIREPROOF_SITES)
+    .refine((sites) => new Set(sites).size === sites.length, 'No duplicates'),
   adBlocker,
   tabSleepMinutes: z.union(
     TAB_SLEEP_MINUTES.map((m) => z.literal(m)) as [

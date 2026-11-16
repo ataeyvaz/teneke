@@ -16,7 +16,7 @@ import type {
 } from '@shared/permissions'
 import type { Settings, SettingKey, WeatherPlace } from '@shared/settings'
 import type { BookmarkEntry } from '@shared/bookmarks'
-import type { FirePreview, FireRange, FireResult } from '@shared/fire'
+import type { FirePreview, FireRange, FireResult, FireSuggestionAnswer } from '@shared/fire'
 import type { FindResult, ZoomAction } from '@shared/page-tools'
 import type { HistoryCursor, HistoryPage, OpenDisposition, Suggestion } from '@shared/history'
 import type { TranslateAction } from '@shared/translation'
@@ -241,6 +241,18 @@ const api = {
     request<FirePreview>(IpcChannel.firePreview, range),
   fireBurn: (range: FireRange): Promise<FireResult> =>
     request<FireResult>(IpcChannel.fireBurn, range),
+  /** Answer to the "protect this site?" offer; main knows which site it offered. */
+  fireSuggestionAnswer: (answer: FireSuggestionAnswer): Promise<boolean> =>
+    request<boolean>(IpcChannel.fireSuggestionAnswer, answer),
+  onFireSuggest: (listener: (site: string | null) => void): (() => void) => {
+    const handler = (_event: IpcRendererEvent, site: string | null): void => {
+      listener(site)
+    }
+    ipcRenderer.on(IpcChannel.fireSuggest, handler)
+    return () => {
+      ipcRenderer.removeListener(IpcChannel.fireSuggest, handler)
+    }
+  },
   /**
    * Bookmarks. The star / Ctrl+D bookmarks the active tab's page (main reads
    * it); existing bookmarks are named by id.

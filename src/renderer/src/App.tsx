@@ -17,6 +17,9 @@ import { BookmarksPanel } from './components/BookmarksPanel'
 import { HiddenTabsPanel } from './components/HiddenTabsPanel'
 import { BOOKMARK_BAR_HEIGHT, type BookmarkEntry } from '@shared/bookmarks'
 import { PdfBasketPanel } from './components/PdfBasketPanel'
+import { FirePanel } from './components/FirePanel'
+import { fireNotice } from './lib/fire'
+import type { FireSuggestionAnswer } from '@shared/fire'
 import { SettingsPanel } from './components/SettingsPanel'
 import { StartPage } from './components/StartPage'
 import { AddressBar } from './components/AddressBar'
@@ -58,7 +61,8 @@ const NO_RECT: Rect = { x: 0, y: 0, width: 0, height: 0 }
 const PRIVATE_WINDOW = new URLSearchParams(window.location.search).get('private') === '1'
 
 /** Panels the UI draws over the page area, one at a time. */
-type Panel = 'settings' | 'downloads' | 'help' | 'pdf' | 'history' | 'bookmarks' | 'hiddenTabs'
+type Panel =
+  'settings' | 'downloads' | 'help' | 'pdf' | 'history' | 'bookmarks' | 'hiddenTabs' | 'fire'
 
 const EMPTY_LIST: TabList = {
   tabs: [],
@@ -161,6 +165,14 @@ export function App(): React.JSX.Element {
   const pdfOpen = panel === 'pdf'
   const historyOpen = panel === 'history'
   const bookmarksOpen = panel === 'bookmarks'
+  const fireOpen = panel === 'fire'
+  // After a login: "protect this site from the fire button?" (main names the site).
+  const [fireSuggestion, setFireSuggestion] = useState<string | null>(null)
+  useEffect(() => window.teneke.onFireSuggest(setFireSuggestion), [])
+  const answerFireSuggestion = (answer: FireSuggestionAnswer): void => {
+    setFireSuggestion(null)
+    run('fireSuggestionAnswer', window.teneke.fireSuggestionAnswer(answer))
+  }
   // Bookmarks: loaded once, then pushed by the main process on every change.
   const [bookmarks, setBookmarks] = useState<BookmarkEntry[]>([])
   useEffect(() => {
@@ -522,6 +534,59 @@ export function App(): React.JSX.Element {
           setPanel(downloadsOpen ? null : 'downloads')
         }}
       />
+      {fireSuggestion !== null && (
+        <div
+          role="group"
+          aria-label="Yangın koruması önerisi"
+          className="flex h-8 shrink-0 items-center gap-1 rounded-full bg-orange-500/15 pr-1 pl-3 text-sm whitespace-nowrap text-orange-100"
+        >
+          <span title="Yangın düğmesine basınca bu sitedeki oturumun kapanmasın mı?">
+            {fireSuggestion} oturumu yangından korunsun mu?
+          </span>
+          <button
+            type="button"
+            onClick={() => {
+              answerFireSuggestion('protect')
+            }}
+            className="rounded-full bg-orange-600 px-2.5 py-0.5 text-white hover:bg-orange-500 focus-visible:outline-2 focus-visible:outline-orange-300"
+          >
+            Koru
+          </button>
+          <button
+            type="button"
+            title="Bu site için bir daha sorma"
+            onClick={() => {
+              answerFireSuggestion('never')
+            }}
+            className="rounded-full px-2.5 py-0.5 hover:bg-neutral-700 focus-visible:outline-2 focus-visible:outline-sky-500"
+          >
+            Hayır
+          </button>
+          <button
+            type="button"
+            aria-label="Öneriyi kapat"
+            title="Şimdilik kapat"
+            onClick={() => {
+              answerFireSuggestion('dismiss')
+            }}
+            className="rounded-full px-1.5 text-neutral-400 hover:bg-neutral-700"
+          >
+            ✕
+          </button>
+        </div>
+      )}
+      {!PRIVATE_WINDOW && (
+        <NavButton
+          label="Yangın düğmesi"
+          title="Tarama verilerini sil (Ctrl+Shift+Del)"
+          pressed={fireOpen}
+          onClick={() => {
+            setPanel(fireOpen ? null : 'fire')
+          }}
+        >
+          <path d="M12 3c.5 3-2.5 4.5-2.5 7.5a2.5 2.5 0 0 0 5 0c0-1-.5-1.8-.5-1.8 2 1 3.5 3.3 3.5 5.8a5.5 5.5 0 0 1-11 0C6.5 9.5 11 8 12 3Z" />
+        </NavButton>
+      )}
       <NavButton
         label="Ayarlar"
         pressed={settingsOpen}
@@ -611,6 +676,17 @@ export function App(): React.JSX.Element {
       onSaved={(result) => {
         if (result.ok) setPanel(null)
         setNotice({ text: pdfNotice(result), saved: result.ok })
+      }}
+    />
+  ) : fireOpen && !PRIVATE_WINDOW ? (
+    <FirePanel
+      protectedSites={(settings ?? DEFAULT_SETTINGS).fireproofSites}
+      onClose={() => {
+        setPanel(null)
+      }}
+      onBurnt={(result) => {
+        setPanel(null)
+        setNotice({ text: fireNotice(result), saved: false })
       }}
     />
   ) : panel === 'hiddenTabs' ? (

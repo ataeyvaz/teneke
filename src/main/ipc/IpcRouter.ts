@@ -16,7 +16,7 @@ import { IpcChannel, type DownloadAction, type DownloadEntry } from '@shared/ipc
 import type { PermissionAnswer, SitePermissionEntry, SitePermissionKind } from '@shared/permissions'
 import type { Settings, SettingKey, WeatherPlace } from '@shared/settings'
 import type { BookmarkEntry } from '@shared/bookmarks'
-import type { FirePreview, FireRange, FireResult } from '@shared/fire'
+import type { FirePreview, FireRange, FireResult, FireSuggestionAnswer } from '@shared/fire'
 import type { ZoomAction } from '@shared/page-tools'
 import {
   HISTORY_PAGE_SIZE,
@@ -39,6 +39,7 @@ import {
   captureFinishArgs,
   findArgs,
   fireRangeArgs,
+  fireSuggestionArgs,
   zoomArgs,
   historyIdArgs,
   historyListArgs,
@@ -151,6 +152,8 @@ export interface WindowTargets {
   findBar(open: boolean): void
   /** Zooms the active tab. */
   zoom(action: ZoomAction): void
+  /** Answer to the "protect this site?" offer shown in this window; false when none is shown. */
+  answerFireSuggestion(answer: FireSuggestionAnswer): boolean
 }
 
 /** App-wide services the UI may use (settings are shared by all windows). */
@@ -377,6 +380,10 @@ export class IpcRouter {
     )
     this.handle(IpcChannel.fireBurn, fireRangeArgs, (_target, [range]) =>
       this.services.fire.burn(range)
+    )
+    // The site answered for is the one main offered to this window, never one from the UI.
+    this.handle(IpcChannel.fireSuggestionAnswer, fireSuggestionArgs, (_target, [answer], window) =>
+      window.answerFireSuggestion(answer)
     )
     // Bookmarks: the page bookmarked is the active tab's (read by main); the
     // UI names existing bookmarks by id only.

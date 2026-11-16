@@ -496,6 +496,43 @@ export function SettingsPanel({
         </Section>
 
         <Section
+          id="fireproof"
+          description="🔥 düğmesi (Ctrl+Shift+Del) seçtiğin sürenin geçmişini, çerezlerini ve site verilerini siler. Buradaki sitelerin çerezlerine ve verilerine dokunulmaz; oturumların açık kalır. Bir site eklemek için o sitede sağ tıkla → “Bu siteyi yangından koru”."
+        >
+          {settings.fireproofSites.length === 0 ? (
+            <p className="text-sm text-neutral-400">Korunan site yok.</p>
+          ) : (
+            <ul aria-label="Yangından korunan siteler" className="space-y-1">
+              {settings.fireproofSites.map((site) => (
+                <li
+                  key={site}
+                  className="flex items-center justify-between rounded-lg bg-neutral-800 px-3 py-1.5 text-sm"
+                >
+                  <span className="break-all">{site}</span>
+                  <button
+                    type="button"
+                    aria-label={`${site} korumasını kaldır`}
+                    title="Korumayı kaldır"
+                    className="rounded-full px-2 text-neutral-400 hover:bg-neutral-700 hover:text-neutral-100 focus-visible:outline-2 focus-visible:outline-sky-500"
+                    onClick={() => {
+                      run(
+                        'setSetting',
+                        window.teneke.setSetting(
+                          'fireproofSites',
+                          settings.fireproofSites.filter((s) => s !== site)
+                        )
+                      )
+                    }}
+                  >
+                    ✕
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Section>
+
+        <Section
           id="secure-dns"
           description="Ziyaret ettiğin sitelerin adları şifreli sorulur; internet sağlayıcın ya da aynı ağdaki biri bunları göremez ve değiştiremez."
         >

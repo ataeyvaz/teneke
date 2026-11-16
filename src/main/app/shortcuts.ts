@@ -27,6 +27,8 @@ export type ShortcutAction =
   | 'privateWindow'
   /** Ctrl+Shift+H: the hidden tabs list. */
   | 'hiddenTabs'
+  /** Ctrl+Shift+Delete: the fire button's dialog. */
+  | 'fire'
   /** Ctrl+F: find in page. */
   | 'find'
   /** Ctrl+P: print the page. */
@@ -66,6 +68,7 @@ export function shortcutOf(input: ShortcutInput): ShortcutAction | null {
       if (key === 'n') return 'privateWindow'
       if (key === 'h') return 'hiddenTabs'
       if (key === 'b') return 'bookmarkBar'
+      if (key === 'delete') return 'fire'
       return null
     }
     if (key === 'l') return 'focusAddress'

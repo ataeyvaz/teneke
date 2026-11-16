@@ -164,7 +164,7 @@ export interface TabManagerOptions {
   /** The user closed the last tab; the window should close (Chrome behaviour). */
   onLastTabClosed?: () => void
   /** Real input in a page: the event type and, for keys, the key ("Enter"). */
-  onPageInput?: (type: string, key: string | undefined) => void
+  onPageInput?: (type: string, key: string | undefined, contents: Electron.WebContents) => void
   /** The user agent a site gets (SessionManager.userAgentFor). */
   userAgentFor?: (url: string) => string
   /** HTTPS-only mode: failed upgrades offer "continue over HTTP". */
@@ -180,6 +180,10 @@ export interface TabManagerOptions {
    * blocker is off or the page is not a website.
    */
   siteAdBlock?: (pageUrl: string) => { blocked: boolean; setBlocked: (on: boolean) => void } | null
+  /** Fire button: whether this page's site is protected, with a switch (null: no menu item). */
+  siteFireproof?: (
+    pageUrl: string
+  ) => { protected: boolean; setProtected: (on: boolean) => void } | null
   /** Tab sleeping: hidden tabs are unloaded after this many ms (0 = never). */
   sleepAfterMs?: () => number
   /** The page in this tab (webContents id) was let use the camera or microphone. */
@@ -240,6 +244,7 @@ export class TabManager implements NavigationTarget, CaptureSource {
       httpsFallback: { fallbackFor: () => null, allowHttp: noop, forget: noop },
       safeBrowsing: { threatFor: () => null, allow: noop, forget: noop },
       siteAdBlock: () => null,
+      siteFireproof: () => null,
       sleepAfterMs: () => 0,
       holdsMedia: () => false,
       popupsAllowed: () => false,
@@ -417,7 +422,11 @@ export class TabManager implements NavigationTarget, CaptureSource {
       // Key events carry `key` at run time ("Enter", " "; measured 2026-11-14),
       // which the typings do not know: read defensively.
       const key = (input as unknown as Record<string, unknown>).key
-      this.options.onPageInput(input.type, typeof key === 'string' ? key : undefined)
+      this.options.onPageInput(
+        input.type,
+        typeof key === 'string' ? key : undefined,
+        view.webContents
+      )
       // Split view: clicking into a pane makes it the one the toolbar controls.
       if (input.type === 'mouseDown') this.focusPane(tab.id)
     })
@@ -590,6 +599,7 @@ export class TabManager implements NavigationTarget, CaptureSource {
       if (this.window.isDestroyed()) return
       const contents = view.webContents
       const adBlock = this.options.siteAdBlock(contents.getURL())
+      const fireproof = this.options.siteFireproof(contents.getURL())
       const menu = Menu.buildFromTemplate(
         buildContextMenu(params, {
           ...(adBlock && {
@@ -599,6 +609,14 @@ export class TabManager implements NavigationTarget, CaptureSource {
               toggle: () => {
                 adBlock.setBlocked(!adBlock.blocked)
                 if (!contents.isDestroyed()) contents.reload()
+              }
+            }
+          }),
+          ...(fireproof && {
+            siteFireproof: {
+              protected: fireproof.protected,
+              toggle: () => {
+                fireproof.setProtected(!fireproof.protected)
               }
             }
           }),
@@ -1040,6 +1058,7 @@ export class TabManager implements NavigationTarget, CaptureSource {
       case 'history':
       case 'bookmarks':
       case 'hiddenTabs':
+      case 'fire':
         this.options.onOpenPanel(action)
         break
       case 'bookmark':

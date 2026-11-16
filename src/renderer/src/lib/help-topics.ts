@@ -500,6 +500,17 @@ export const HELP_TOPICS: readonly HelpTopic[] = [
         note: 'Bir kampanya ya da indirim bağlantısı beklediğin gibi açılmazsa izleme etiketlerini silmeyi kapatıp yeniden dene.'
       },
       {
+        heading: 'Yangın düğmesi: tarama verilerini silmek',
+        steps: [
+          'Araç çubuğundaki alev simgesine bas ya da Ctrl+Shift+Del’e bas.',
+          'Süreyi seç: son 1 saat, bugün ya da tümü. Kaç sitenin verisinin silineceği altta yazar.',
+          '“Yak”a bas. Çerezler, site verileri, geçmiş, önbellek ve indirme listesi silinir; açık sekmeler kalır ve yeniden yüklenir.',
+          'Oturumunun açık kalmasını istediğin siteyi (ör. e-posta) önceden koru: o sitede sağ tıkla → “Bu siteyi yangından koru”. Korunan siteleri Ayarlar’daki “Yangın düğmesi” bölümünde görür, ✕ ile çıkarırsın.'
+        ],
+        setting: 'fireproof',
+        note: '“Son 1 saat” ya da “Bugün” seçince, o sürede girdiğin sitelerin daha eski verileri de silinir (tarayıcı veriyi süreye göre değil siteye göre siler). Gizli pencereler etkilenmez; onlar zaten kapanınca her şeyi siler.'
+      },
+      {
         heading: 'Güvenli DNS',
         steps: [
           'Ziyaret ettiğin sitelerin adları şifreli sorulur; internet sağlayıcın ya da aynı ağdaki biri bunları göremez.',
@@ -611,6 +622,7 @@ export const HELP_TOPICS: readonly HelpTopic[] = [
       ['Ctrl+H', 'Geçmiş'],
       ['Ctrl+Shift+N', 'Gizli pencere'],
       ['Ctrl+Shift+H', 'Gizli sekmeler'],
+      ['Ctrl+Shift+Del', 'Yangın düğmesi (tarama verilerini sil)'],
       ['Ctrl+D', 'Sayfayı yer imlerine ekle / çıkar'],
       ['Ctrl+Shift+O', 'Yer imleri'],
       ['Ctrl+Shift+B', 'Yer imi çubuğu: her zaman / yalnız yeni sekmede'],

@@ -18,6 +18,7 @@ import { HttpsUpgrader } from './sessions/https-upgrade'
 import { RequestPipeline } from './sessions/request-pipeline'
 import { trackingParamsRule } from './sessions/tracking-params'
 import { FireService } from './fire/FireService'
+import { isProtected, withFireproof } from './fire/fire-policy'
 import { hostResolverOptions, secureDnsTestTemplate } from './sessions/secure-dns'
 import { searchPlaces } from './weather/geocoding'
 import { SettingsStore } from './settings/SettingsStore'
@@ -335,6 +336,20 @@ if (!app.requestSingleInstanceLock()) {
         }
       }
 
+      // Right-click "protect this site from the fire button".
+      const siteFireproof = (
+        pageUrl: string
+      ): { protected: boolean; setProtected: (on: boolean) => void } | null => {
+        const host = hostnameOf(pageUrl)
+        if (host === null) return null
+        return {
+          protected: isProtected(host, settings.get().fireproofSites),
+          setProtected: (on) => {
+            settings.set('fireproofSites', withFireproof(settings.get().fireproofSites, host, on))
+          }
+        }
+      }
+
       // Automatic updates from the GitHub releases: the packaged app only (and
       // a stand-in for e2e tests of the toolbar mark).
       const updateTest = app.isPackaged ? undefined : process.env[UPDATE_TEST_ENV]
@@ -427,6 +442,7 @@ if (!app.requestSingleInstanceLock()) {
         httpsFallback: httpsUpgrader,
         safeBrowsing,
         siteAdBlock,
+        siteFireproof,
         bookmarks,
         pageTranslation,
         openPrivateWindow,

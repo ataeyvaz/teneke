@@ -128,6 +128,10 @@ export const IpcChannel = {
   firePreview: 'fire:preview',
   /** UI -> main: delete the browsing data of a time range (FireRange); returns FireResult. */
   fireBurn: 'fire:burn',
+  /** main -> UI: offer to protect a site after a login (site name), or null to hide the offer. */
+  fireSuggest: 'fire:suggest',
+  /** UI -> main: the answer to the offer shown (FireSuggestionAnswer); returns whether one was shown. */
+  fireSuggestionAnswer: 'fire:suggestion-answer',
   /** UI -> main: all bookmarks, in order (returns BookmarkEntry[]). */
   bookmarksList: 'bookmarks:list',
   /** UI -> main: bookmark the active tab's page, or remove its bookmark; returns whether it is bookmarked now. */
@@ -170,7 +174,7 @@ export const IpcChannel = {
 } as const
 
 /** Panels the main process may ask the UI to show (keyboard shortcuts). */
-export const UI_PANELS = ['help', 'history', 'bookmarks', 'find', 'hiddenTabs'] as const
+export const UI_PANELS = ['help', 'history', 'bookmarks', 'find', 'hiddenTabs', 'fire'] as const
 export type UiPanel = (typeof UI_PANELS)[number]
 
 /** Upper bound for anything typed into the address bar. */

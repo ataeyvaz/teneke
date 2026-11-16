@@ -31,6 +31,25 @@ export function isProtected(hostname: string, fireproof: readonly string[]): boo
 }
 
 /**
+ * The protected sites after protecting (`on`) or unprotecting the site of
+ * `hostname`: on adds "example.com" ("www." dropped); off removes every
+ * entry related to the host (so the menu item never says "protected" after
+ * it was turned off).
+ */
+export function withFireproof(
+  fireproof: readonly string[],
+  hostname: string,
+  on: boolean
+): string[] {
+  const host = siteKey(hostname)
+  const others = fireproof.filter((site) => !related(host, site))
+  if (!on) return others
+  // Already covered by a parent entry ("google.com" covers "mail.google.com").
+  if (fireproof.some((site) => isCoveredBy(host, [site]))) return [...fireproof]
+  return [...others, host]
+}
+
+/**
  * Host names (as visited) whose data goes: every visited host that is not
  * protected, without duplicates.
  */

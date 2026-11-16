@@ -8,7 +8,11 @@
 export const FIRE_RANGES = ['hour', 'today', 'all'] as const
 export type FireRange = (typeof FIRE_RANGES)[number]
 
-/** Upper bound for the protected sites list. */
+/** Answers to "protect this site?" after a login: yes / never for this site / not now. */
+export const FIRE_SUGGESTION_ANSWERS = ['protect', 'never', 'dismiss'] as const
+export type FireSuggestionAnswer = (typeof FIRE_SUGGESTION_ANSWERS)[number]
+
+/** Upper bound for the protected sites list (and for the "never ask" list). */
 export const MAX_FIREPROOF_SITES = 1000
 
 /** What the dialog shows before burning. */

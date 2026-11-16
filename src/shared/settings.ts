@@ -115,6 +115,8 @@ export interface Settings {
   globalPrivacyControl: boolean
   /** Fire button: sites ("example.com") whose cookies and site data are never burnt. */
   fireproofSites: string[]
+  /** Sites for which the user said "never ask" to the login suggestion. */
+  fireproofDeclined: string[]
   /**
    * Ad and tracker blocker; `allowedSites` are sites ("example.com", covers
    * subdomains) where the user turned it off.
@@ -184,6 +186,7 @@ export const DEFAULT_SETTINGS: Settings = {
   stripTrackingParams: true,
   globalPrivacyControl: true,
   fireproofSites: [],
+  fireproofDeclined: [],
   adBlocker: { enabled: true, allowedSites: [] },
   // The owner's computer has 7.9 GB of memory; 30 minutes like Chrome's saver.
   tabSleepMinutes: 30,

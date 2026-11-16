@@ -6,8 +6,12 @@ import {
   fireRangeStart,
   isProtected,
   originsOf,
-  siteCount
+  siteCount,
+  withFireproof
 } from '../../src/main/fire/fire-policy'
+import { shortcutOf } from '../../src/main/app/shortcuts'
+import { buildContextMenu } from '../../src/main/app/context-menu'
+import { fireNotice, previewText } from '../../src/renderer/src/lib/fire'
 import { FireService, type BurnableSession } from '../../src/main/fire/FireService'
 import { HistoryStore } from '../../src/main/history/HistoryStore'
 import { ClosedTabStack } from '../../src/main/tabs/tab-order'
@@ -247,5 +251,63 @@ describe('FireService', () => {
     const [a, b] = await Promise.all([service.burn('all'), service.burn('all')])
     expect(a).toBe(b)
     expect(fake.calls).toEqual(['cache', 'auth'])
+  })
+})
+
+describe('fire button UI pieces', () => {
+  it('Ctrl+Shift+Delete opens the fire dialog', () => {
+    const input = { type: 'keyDown' as const, control: true, alt: false, meta: false }
+    expect(shortcutOf({ ...input, key: 'Delete', shift: true })).toBe('fire')
+    expect(shortcutOf({ ...input, key: 'Delete', shift: false })).toBeNull()
+  })
+
+  it('the page menu protects / unprotects the site', () => {
+    let toggled = 0
+    const menu = (protectedNow: boolean): (string | undefined)[] =>
+      buildContextMenu(
+        {
+          isEditable: false,
+          selectionText: '',
+          linkURL: '',
+          srcURL: '',
+          mediaType: 'none',
+          editFlags: { canCut: false, canCopy: false, canPaste: false, canSelectAll: false }
+        },
+        {
+          canGoBack: false,
+          canGoForward: false,
+          goBack: () => undefined,
+          goForward: () => undefined,
+          reload: () => undefined,
+          copyText: () => undefined,
+          saveImage: () => undefined,
+          siteFireproof: {
+            protected: protectedNow,
+            toggle: () => {
+              toggled++
+            }
+          }
+        }
+      ).map((item) => item.label)
+    expect(menu(false)).toContain('Bu siteyi yangından koru')
+    expect(menu(true)).toContain('Bu sitenin yangın korumasını kaldır')
+    expect(toggled).toBe(0)
+  })
+
+  it('withFireproof adds the site once and removes every related entry', () => {
+    expect(withFireproof([], 'www.github.com', true)).toEqual(['github.com'])
+    expect(withFireproof(['github.com'], 'gist.github.com', true)).toEqual(['github.com'])
+    // A parent replaces its subdomains.
+    expect(withFireproof(['mail.google.com'], 'google.com', true)).toEqual(['google.com'])
+    expect(withFireproof(['google.com', 'a.io'], 'mail.google.com', false)).toEqual(['a.io'])
+  })
+
+  it('the dialog texts', () => {
+    expect(previewText(null)).toBe('')
+    expect(previewText({ range: 'all', sites: null, protectedSites: [] })).toContain('bütün')
+    expect(previewText({ range: 'hour', sites: 0, protectedSites: [] })).toContain('girilmemiş')
+    expect(previewText({ range: 'today', sites: 3, protectedSites: [] })).toContain('3 sitenin')
+    expect(fireNotice({ ok: true, sites: 2 })).toBe('🔥 2 sitenin verileri silindi')
+    expect(fireNotice({ ok: false, sites: null })).toContain('bazı adımlar tamamlanamadı')
   })
 })

@@ -19,6 +19,7 @@ export const SETTINGS_SECTIONS = [
   { id: 'safe-browsing', title: 'Sahte ve zararlı site uyarısı' },
   { id: 'https-only', title: 'Yalnızca HTTPS' },
   { id: 'privacy-shields', title: 'Gizlilik kalkanları' },
+  { id: 'fireproof', title: 'Yangın düğmesi' },
   { id: 'secure-dns', title: 'Güvenli DNS' }
 ] as const
 

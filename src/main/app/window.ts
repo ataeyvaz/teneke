@@ -51,6 +51,10 @@ import { attachShortcuts } from './shortcuts'
 import { guardUiNavigation } from './navigation-guard'
 import { uiWebPreferences } from './web-preferences'
 import type { FireTabs } from '../fire/FireService'
+import { LoginWatcher } from '../fire/LoginWatcher'
+import { shouldSuggest, startsLoginCheck } from '../fire/login-watch'
+import { withFireproof } from '../fire/fire-policy'
+import { MAX_FIREPROOF_SITES, type FireSuggestionAnswer } from '@shared/fire'
 import {
   MIN_WINDOW_HEIGHT,
   MIN_WINDOW_WIDTH,
@@ -83,6 +87,7 @@ export interface WindowDeps {
   httpsFallback: HttpsFallback
   safeBrowsing: TabManagerOptions['safeBrowsing']
   siteAdBlock: TabManagerOptions['siteAdBlock']
+  siteFireproof: TabManagerOptions['siteFireproof']
   bookmarks: BookmarkStore
   pageTranslation: TabManagerOptions['pageTranslation']
   /** Ctrl+Shift+N. */
@@ -118,6 +123,7 @@ export function createMainWindow(deps: WindowDeps, kind: WindowKind): BaseWindow
     httpsFallback,
     safeBrowsing,
     siteAdBlock,
+    siteFireproof,
     bookmarks,
     pageTranslation,
     openPrivateWindow
@@ -250,10 +256,46 @@ export function createMainWindow(deps: WindowDeps, kind: WindowKind): BaseWindow
   // a click / Enter in a page we watch for it and bring it forward.
   const helloDialog = process.platform === 'win32' ? new HelloDialogWatcher(win) : null
 
+  // Fire button: after a login, offer to protect the site (normal windows only;
+  // a private window keeps nothing). The offer names one site at a time.
+  let fireSuggestion: string | null = null
+  const sendFireSuggestion = (): void => {
+    if (!uiView.webContents.isDestroyed()) {
+      uiView.webContents.send(IpcChannel.fireSuggest, fireSuggestion)
+    }
+  }
+  const loginWatcher = session
+    ? new LoginWatcher({
+        shouldSuggest: (site) =>
+          shouldSuggest(site, settings.get().fireproofSites, settings.get().fireproofDeclined),
+        onSuggest: (site) => {
+          fireSuggestion = site
+          sendFireSuggestion()
+        }
+      })
+    : null
+  const answerFireSuggestion = (answer: FireSuggestionAnswer): boolean => {
+    const site = fireSuggestion
+    if (site === null) return false
+    fireSuggestion = null
+    sendFireSuggestion()
+    const current = settings.get()
+    if (answer === 'protect') {
+      settings.set('fireproofSites', withFireproof(current.fireproofSites, site, true))
+    } else if (answer === 'never' && !current.fireproofDeclined.includes(site)) {
+      settings.set(
+        'fireproofDeclined',
+        [...current.fireproofDeclined, site].slice(-MAX_FIREPROOF_SITES)
+      )
+    }
+    return true
+  }
+
   const tabs = new TabManager({
     window: win,
-    onPageInput: (type, key) => {
+    onPageInput: (type, key, contents) => {
       if (startsHelloWatch(type, key)) helloDialog?.noteActivation()
+      if (startsLoginCheck(type, key)) loginWatcher?.check(contents)
     },
     contentSession: privateSession ?? sessions.contentSession,
     homepage: () => settings.get().homepage,
@@ -294,6 +336,8 @@ export function createMainWindow(deps: WindowDeps, kind: WindowKind): BaseWindow
     httpsFallback,
     safeBrowsing,
     siteAdBlock,
+    // A private window keeps nothing: protecting a site from it means nothing.
+    siteFireproof: session ? siteFireproof : () => null,
     pageTranslation,
     translationTarget: () => settings.get().translationTarget,
     sleepAfterMs: () =>
@@ -457,7 +501,8 @@ export function createMainWindow(deps: WindowDeps, kind: WindowKind): BaseWindow
     },
     zoom: (action) => {
       tabs.zoom(action)
-    }
+    },
+    answerFireSuggestion
   })
 
   const layout = (): void => {
@@ -551,6 +596,7 @@ export function createMainWindow(deps: WindowDeps, kind: WindowKind): BaseWindow
     sendSiteStatus()
     uiView.webContents.send(IpcChannel.pdfChanged, pdfBasket.list())
     sendBookmarks()
+    if (fireSuggestion !== null) sendFireSuggestion()
   })
   uiView.webContents.on('render-process-gone', (_event, details) => {
     console.error('[window] UI renderer gone:', details.reason)
