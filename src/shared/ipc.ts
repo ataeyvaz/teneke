@@ -132,6 +132,8 @@ export const IpcChannel = {
   fireBurn: 'fire:burn',
   /** main -> UI: offer to protect a site after a login (site name), or null to hide the offer. */
   fireSuggest: 'fire:suggest',
+  /** main -> UI: the interface look to draw now ('dark' | 'light'; setting + Windows). */
+  uiTheme: 'ui:theme',
   /** UI -> main: the answer to the offer shown (FireSuggestionAnswer); returns whether one was shown. */
   fireSuggestionAnswer: 'fire:suggestion-answer',
   /** UI -> main: all bookmarks, in order (returns BookmarkEntry[]). */

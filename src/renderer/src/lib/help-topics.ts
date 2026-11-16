@@ -290,6 +290,15 @@ export const HELP_TOPICS: readonly HelpTopic[] = [
     summary: 'Adres çubuğunun ve sekmelerin yeri.',
     recipes: [
       {
+        heading: 'Açık ya da koyu tema',
+        steps: [
+          'Ayarlar’da “Görünüm” bölümünü aç.',
+          '“Tema” için Koyu, Açık ya da “Windows’a uy”u seç; hemen değişir.',
+          'Yalnız Teneke’nin kendi görünümü değişir; siteler koyu/açık seçimini Windows ayarından alır.'
+        ],
+        setting: 'layout'
+      },
+      {
         heading: 'Adres çubuğunu alta, sekmeleri sola almak',
         steps: [
           'Ayarlar’da “Görünüm” bölümünü aç.',

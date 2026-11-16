@@ -187,7 +187,24 @@ export function SettingsPanel({
           />
         </Section>
 
-        <Section id="layout" description="Adres çubuğunun ve sekmelerin yeri.">
+        <Section id="layout" description="Teneke'nin renkleri, adres çubuğunun ve sekmelerin yeri.">
+          <ChoiceGroup
+            label="Tema"
+            name="theme"
+            value={settings.theme}
+            choices={[
+              ['dark', 'Koyu'],
+              ['light', 'Açık'],
+              ['system', 'Windows’a uy']
+            ]}
+            onChange={(theme) => {
+              run('setSetting', window.teneke.setSetting('theme', theme))
+            }}
+          />
+          <p className="mt-1 mb-4 text-xs text-neutral-400">
+            Yalnız Teneke'nin kendi görünümü değişir; siteler koyu/açık seçimini Windows ayarından
+            alır.
+          </p>
           <div className="grid gap-4 sm:grid-cols-2">
             <ChoiceGroup
               label="Adres çubuğunun yeri"

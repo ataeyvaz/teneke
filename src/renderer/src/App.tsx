@@ -169,6 +169,14 @@ export function App(): React.JSX.Element {
 
   // Settings: loaded once, then kept up to date by the main process.
   const [settings, setSettings] = useState<Settings | null>(null)
+  // Interface colours: main decides from the setting and Windows ("system").
+  useEffect(
+    () =>
+      window.teneke.onTheme((theme) => {
+        document.documentElement.dataset.theme = theme
+      }),
+    []
+  )
   // The panel drawn over the page area (one at a time), or none.
   const [panel, setPanel] = useState<Panel | null>(null)
   const settingsOpen = panel === 'settings'

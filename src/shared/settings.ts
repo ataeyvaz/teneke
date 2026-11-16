@@ -82,6 +82,10 @@ export interface LayoutSettings {
   sidebarCollapsed: boolean
 }
 
+/** Teneke's interface colours: dark, light, or as Windows' app setting. */
+export const UI_THEMES = ['dark', 'light', 'system'] as const
+export type UiTheme = (typeof UI_THEMES)[number]
+
 export interface Settings {
   /** Engine for searches typed into the address bar. */
   searchEngine: SearchEngineId
@@ -137,6 +141,8 @@ export interface Settings {
   searchSuggestions: boolean
   /** Where the bookmark bar shows. */
   bookmarkBar: BookmarkBarMode
+  /** Colours of Teneke's own interface (websites keep following Windows). */
+  theme: UiTheme
   /** At startup, open the tabs that were open when the browser closed. */
   restoreSession: boolean
   /** Warn before deceptive (phishing) and malicious sites (lists checked on this computer). */
@@ -199,6 +205,8 @@ export const DEFAULT_SETTINGS: Settings = {
   searchSuggestions: true,
   // Owner decision 2026-11-15: on new tabs only (Ctrl+Shift+B: always).
   bookmarkBar: 'new-tab',
+  // 2026-11-16: the look Teneke always had; light and "follow Windows" are choices.
+  theme: 'dark',
   // Owner decision 2026-11-15: continue where you left off.
   restoreSession: true,
   safeBrowsing: true,

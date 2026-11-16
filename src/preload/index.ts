@@ -247,6 +247,16 @@ const api = {
   /** Answer to the "protect this site?" offer; main knows which site it offered. */
   fireSuggestionAnswer: (answer: FireSuggestionAnswer): Promise<boolean> =>
     request<boolean>(IpcChannel.fireSuggestionAnswer, answer),
+  /** The interface look ('dark' | 'light'), decided by main from the setting and Windows. */
+  onTheme: (listener: (theme: 'dark' | 'light') => void): (() => void) => {
+    const handler = (_event: IpcRendererEvent, theme: 'dark' | 'light'): void => {
+      listener(theme)
+    }
+    ipcRenderer.on(IpcChannel.uiTheme, handler)
+    return () => {
+      ipcRenderer.removeListener(IpcChannel.uiTheme, handler)
+    }
+  },
   onFireSuggest: (listener: (site: string | null) => void): (() => void) => {
     const handler = (_event: IpcRendererEvent, site: string | null): void => {
       listener(site)

@@ -1,7 +1,7 @@
 /// <reference types="electron-vite/node" />
 import { join } from 'node:path'
 import appIcon from '../../../resources/icon.png?asset'
-import { app, BaseWindow, Menu, screen, WebContentsView, type Session } from 'electron'
+import { app, BaseWindow, Menu, nativeTheme, screen, WebContentsView, type Session } from 'electron'
 import { PdfBasket } from '../capture/PdfBasket'
 import { pdfImageTools } from '../capture/pdf-image-tools'
 import { ScreenCapture } from '../capture/ScreenCapture'
@@ -39,6 +39,7 @@ import type { PageShield } from '../blocker/PageShield'
 import type { DownloadManager } from '../downloads/DownloadManager'
 import type { HttpsFallback, TabManagerOptions } from '../tabs/TabManager'
 import { taskbarProgress } from '../downloads/taskbar-progress'
+import { resolvedTheme, windowBackground } from './window-theme'
 import type { IpcRouter, PermissionControl } from '../ipc/IpcRouter'
 import type { SessionManager } from '../sessions/SessionManager'
 import type { SettingsStore } from '../settings/SettingsStore'
@@ -145,7 +146,11 @@ export function createMainWindow(deps: WindowDeps, kind: WindowKind): BaseWindow
     // The packaged exe carries icon.ico (electron-builder) and Windows uses
     // it; resources/ is not packaged, so the file is for dev runs only.
     ...(app.isPackaged ? {} : { icon: appIcon }),
-    backgroundColor: privateSession ? '#1a1325' : '#171717'
+    backgroundColor: windowBackground(
+      settings.get().theme,
+      privateSession !== null,
+      nativeTheme.shouldUseDarkColors
+    )
   })
 
   const uiView = new WebContentsView({
@@ -649,6 +654,7 @@ export function createMainWindow(deps: WindowDeps, kind: WindowKind): BaseWindow
     uiView.webContents.send(IpcChannel.pdfChanged, pdfBasket.list())
     sendBookmarks()
     if (fireSuggestion !== null) sendFireSuggestion()
+    applyTheme()
   })
   uiView.webContents.on('render-process-gone', (_event, details) => {
     console.error('[window] UI renderer gone:', details.reason)
@@ -656,6 +662,18 @@ export function createMainWindow(deps: WindowDeps, kind: WindowKind): BaseWindow
 
   // A setting changed (in this or another window): tell the UI, refresh what
   // shows it (dual search switch, weather in the title).
+  // The theme (setting, and Windows for "system"): the window's background
+  // and the interface's look, decided here and sent to the UI.
+  const applyTheme = (): void => {
+    if (win.isDestroyed()) return
+    const { theme } = settings.get()
+    const windowsDark = nativeTheme.shouldUseDarkColors
+    win.setBackgroundColor(windowBackground(theme, privateSession !== null, windowsDark))
+    if (!uiView.webContents.isDestroyed()) {
+      uiView.webContents.send(IpcChannel.uiTheme, resolvedTheme(theme, windowsDark))
+    }
+  }
+  nativeTheme.on('updated', applyTheme)
   const unsubscribeSettings = settings.subscribe((current) => {
     if (win.isDestroyed()) return
     if (!uiView.webContents.isDestroyed()) {
@@ -667,6 +685,7 @@ export function createMainWindow(deps: WindowDeps, kind: WindowKind): BaseWindow
     updateTitle()
     // The shield shows whether blocking is on.
     updatePrompt()
+    applyTheme()
   })
   // Downloads: the panel's list, and progress on the Windows taskbar icon.
   const unsubscribeDownloads = downloads.subscribe((list) => {
@@ -731,6 +750,7 @@ export function createMainWindow(deps: WindowDeps, kind: WindowKind): BaseWindow
     if (clockTimer !== null) clearTimeout(clockTimer)
     unsubscribeWeather()
     unsubscribeSettings()
+    nativeTheme.off('updated', applyTheme)
     unsubscribeDownloads()
     unsubscribePrompts()
     unsubscribeShield()

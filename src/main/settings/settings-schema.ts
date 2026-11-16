@@ -11,6 +11,7 @@ import {
   SECURE_DNS_PROVIDERS,
   TAB_SLEEP_MINUTES,
   RECORDING_LIMIT_MINUTES,
+  UI_THEMES,
   type Settings,
   type SettingKey
 } from '@shared/settings'
@@ -172,6 +173,7 @@ export const SETTING_SCHEMAS = {
   ),
   searchSuggestions: z.boolean(),
   bookmarkBar: z.enum(BOOKMARK_BAR_MODES),
+  theme: z.enum(UI_THEMES),
   restoreSession: z.boolean(),
   safeBrowsing: z.boolean(),
   parallelDownloads: z.boolean()
