@@ -32,7 +32,11 @@ test('the theme setting turns the interface light and back; "follow Windows" wor
   await expect(html).toHaveAttribute('data-theme', 'dark')
 
   await ui.getByRole('button', { name: 'Ayarlar' }).click()
-  await ui.getByRole('radio', { name: 'Açık' }).check()
+  // The radio is checked once main has stored the setting and sent it back
+  // (a round trip), so click and wait instead of check(), which wants it at once.
+  const light = ui.getByRole('radio', { name: 'Açık' })
+  await light.click()
+  await expect(light).toBeChecked()
   await expect(html).toHaveAttribute('data-theme', 'light')
   expect((await ui.evaluate(() => window.teneke.getSettings())).theme).toBe('light')
   await ui.getByRole('button', { name: 'Ayarları kapat' }).click()
