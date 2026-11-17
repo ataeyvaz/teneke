@@ -17,6 +17,7 @@ import {
   type SettingsSectionId
 } from '../lib/settings-sections'
 import { SitePermissionList } from './SitePermissionList'
+import { PasswordsSection } from './PasswordsSection'
 import { LICENSE_NAME, PROJECT_URL, type AboutInfo } from '@shared/about'
 
 interface SettingsPanelProps {
@@ -441,6 +442,13 @@ export function SettingsPanel({
               }}
             />
           </div>
+        </Section>
+
+        <Section
+          id="passwords"
+          description="Sitelere giriş şifrelerin bu bilgisayarda, senin ana şifrenle kilitli bir kasada saklanır. Giriş sayfalarında kendiliğinden doldurulur; panoya hiç kopyalanmaz. Kasa Teneke kapanınca ve Windows kilitlenince kilitlenir."
+        >
+          <PasswordsSection />
         </Section>
 
         <Section

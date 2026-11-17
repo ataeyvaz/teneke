@@ -61,5 +61,11 @@ export interface ImportResult {
   cancelled: boolean
 }
 
+/** An import and the list after it. */
+export interface ImportOutcome {
+  result: ImportResult
+  list: PasswordListResult
+}
+
 /** Typed to confirm "delete the vault with every password" (second confirmation). */
 export const RESET_CONFIRMATION = 'SIL'

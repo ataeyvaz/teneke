@@ -180,6 +180,8 @@ export interface TabManagerOptions {
   networkActivity?: Pick<NetworkActivity, 'lastActivity' | 'forget'>
   /** Real input in a page: the event type and, for keys, the key ("Enter"). */
   onPageInput?: (type: string, key: string | undefined, contents: Electron.WebContents) => void
+  /** A tab's page (web contents) was created, or replaced after sleep (password manager). */
+  onPageCreated?: (contents: Electron.WebContents) => void
   /** The user agent a site gets (SessionManager.userAgentFor). */
   userAgentFor?: (url: string) => string
   /** HTTPS-only mode: failed upgrades offer "continue over HTTP". */
@@ -261,6 +263,7 @@ export class TabManager implements NavigationTarget, CaptureSource {
       visitTitle: noop,
       onLastTabClosed: noop,
       onPageInput: noop,
+      onPageCreated: noop,
       userAgentFor: (): string => '',
       httpsFallback: { fallbackFor: () => null, allowHttp: noop, forget: noop },
       safeBrowsing: { threatFor: () => null, allow: noop, forget: noop },
@@ -440,6 +443,7 @@ export class TabManager implements NavigationTarget, CaptureSource {
    * at call time, and events of a replaced view are ignored.
    */
   private wireView(tab: Tab, view: WebContentsView): void {
+    this.options.onPageCreated(view.webContents)
     view.webContents.on('before-input-event', (_event, input) => {
       if (isTypingInput(input)) tab.typedInto = true
     })

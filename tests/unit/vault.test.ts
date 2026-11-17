@@ -46,7 +46,7 @@ describe('crypto building blocks', () => {
     expect(decrypt(randomKey(), blob, 'a')).toBeNull()
     expect(decrypt(key, blob, 'b')).toBeNull()
     const changed = Buffer.from(blob)
-    changed[changed.length - 1] ^= 1
+    changed.writeUInt8(changed.readUInt8(changed.length - 1) ^ 1, changed.length - 1)
     expect(decrypt(key, changed, 'a')).toBeNull()
     expect(decrypt(key, Buffer.alloc(5), 'a')).toBeNull()
   })

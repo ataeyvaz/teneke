@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { app, BaseWindow, dialog, Menu, screen, shell, webContents } from 'electron'
+import { app, BaseWindow, dialog, Menu, powerMonitor, screen, shell, webContents } from 'electron'
 import { UI_ORIGIN } from '@shared/constants'
 import { searchTemplateOf } from '@shared/settings'
 import {
@@ -20,6 +20,9 @@ import { RequestPipeline } from './sessions/request-pipeline'
 import { NetworkActivity } from './tabs/network-quiet'
 import { applySpellcheck } from './sessions/spellcheck'
 import { DarkPages, isDarkFor, webHostOf, withSiteDark } from './tabs/dark-pages'
+import { Vault } from './passwords/Vault'
+import { PasswordService } from './passwords/PasswordService'
+import { readImportFile } from './passwords/import-dialog'
 import { trackingParamsRule } from './sessions/tracking-params'
 import { FireService } from './fire/FireService'
 import { isProtected, withFireproof } from './fire/fire-policy'
@@ -426,8 +429,22 @@ if (!app.requestSingleInstanceLock()) {
             })
           : null
       updater?.start()
+      // Password vault (owner decisions 2026-11-17): opened with the master
+      // password when first needed; locked again when Teneke closes (the key
+      // lives only in memory) and when Windows locks or goes to sleep.
+      const vault = new Vault(db)
+      const passwords = new PasswordService(vault, {
+        readImportFile: (parent) => readImportFile(parent as BaseWindow)
+      })
+      powerMonitor.on('lock-screen', () => {
+        vault.lock()
+      })
+      powerMonitor.on('suspend', () => {
+        vault.lock()
+      })
       const ipc = new IpcRouter(ui.origin, {
         updates: updater,
+        passwords,
         searchTemplate: () => searchTemplateOf(settings.get().searchEngine),
         settings: () => settings.get(),
         setSetting: (key, value) => settings.set(key, value),
@@ -505,6 +522,8 @@ if (!app.requestSingleInstanceLock()) {
         siteAdBlock,
         siteFireproof,
         siteDarkMode,
+        vault,
+        passwords,
         shield,
         networkActivity,
         bookmarks,

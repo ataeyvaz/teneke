@@ -20,6 +20,8 @@ import type { ReadingEntry } from '@shared/reading-list'
 import type { FirePreview, FireRange, FireResult, FireSuggestionAnswer } from '@shared/fire'
 import type { ZoomAction } from '@shared/page-tools'
 import { aboutInfo } from '../app/about'
+import type { PasswordBar } from '../passwords/PasswordBar'
+import type { PasswordService } from '../passwords/PasswordService'
 import {
   HISTORY_PAGE_SIZE,
   type HistoryCursor,
@@ -45,6 +47,14 @@ import {
   findArgs,
   fireRangeArgs,
   fireSuggestionArgs,
+  passwordSaveArgs,
+  masterPasswordArgs,
+  credentialIdArgs,
+  changePasswordArgs,
+  recoverArgs,
+  vaultResetArgs,
+  passwordUpdateArgs,
+  neverOriginArgs,
   zoomArgs,
   historyIdArgs,
   historyListArgs,
@@ -165,6 +175,8 @@ export interface WindowTargets {
   answerFireSuggestion(answer: FireSuggestionAnswer): boolean
   /** Native privacy dashboard menu for the active tab's page; false if it shows no website. */
   showShieldMenu(): boolean
+  /** The password bar of this window (PasswordBar). */
+  passwordBar: Pick<PasswordBar, 'answerSave' | 'unlockAndFill' | 'choose' | 'dismiss'>
 }
 
 /** App-wide services the UI may use (settings are shared by all windows). */
@@ -185,6 +197,8 @@ export interface AppServices {
   clearDownloads(): void
   /** Automatic updates (Updater); null in development builds. */
   updates: { readyVersion(): string | null; installNow(): boolean } | null
+  /** The password vault for the settings panel (PasswordService). */
+  passwords: PasswordService
   /** The bookmarks (BookmarkStore). */
   bookmarks: {
     list(): BookmarkEntry[]
@@ -469,6 +483,69 @@ export class IpcRouter {
       noArgs,
       () => this.services.updates?.installNow() ?? false
     )
+    // Password manager. The bar acts on the page main remembers; the list's
+    // permission belongs to the window's UI (its targets object).
+    this.handle(IpcChannel.passwordSaveAnswer, passwordSaveArgs, (_t, [answer], window) =>
+      window.passwordBar.answerSave(answer)
+    )
+    this.handle(IpcChannel.passwordUnlockPage, masterPasswordArgs, (_t, [password], window) =>
+      window.passwordBar.unlockAndFill(password)
+    )
+    this.handle(IpcChannel.passwordChoose, credentialIdArgs, (_t, [id], window) =>
+      window.passwordBar.choose(id)
+    )
+    this.handle(IpcChannel.passwordDismiss, noArgs, (_t, _args, window) => {
+      window.passwordBar.dismiss()
+    })
+    const passwords = this.services.passwords
+    this.handle(IpcChannel.vaultGetState, noArgs, () => passwords.state())
+    this.handle(IpcChannel.vaultSetup, masterPasswordArgs, (_t, [password]) =>
+      passwords.setup(password)
+    )
+    this.handle(IpcChannel.vaultUnlock, masterPasswordArgs, (_t, [password]) =>
+      passwords.unlock(password)
+    )
+    this.handle(IpcChannel.vaultLock, noArgs, () => {
+      passwords.lock()
+    })
+    this.handle(IpcChannel.vaultRecover, recoverArgs, (_t, [code, password]) =>
+      passwords.recover(code, password)
+    )
+    this.handle(IpcChannel.vaultChangePassword, changePasswordArgs, (_t, [current, next]) =>
+      passwords.changePassword(current, next)
+    )
+    this.handle(IpcChannel.vaultReset, vaultResetArgs, () => {
+      passwords.reset()
+    })
+    this.handle(IpcChannel.passwordList, masterPasswordArgs, (_t, [password], window) =>
+      passwords.list(window, password)
+    )
+    this.handle(IpcChannel.passwordReveal, credentialIdArgs, (_t, [id], window) =>
+      passwords.reveal(window, id)
+    )
+    this.handle(
+      IpcChannel.passwordUpdate,
+      passwordUpdateArgs,
+      (_t, [id, username, password], window) =>
+        passwords.update(window, id, username, password)
+          ? passwords.refresh(window)
+          : { ok: false, retryInMs: 0 }
+    )
+    this.handle(IpcChannel.passwordRemove, credentialIdArgs, (_t, [id], window) =>
+      passwords.remove(window, id) ? passwords.refresh(window) : { ok: false, retryInMs: 0 }
+    )
+    this.handle(IpcChannel.passwordRemoveNever, neverOriginArgs, (_t, [origin], window) =>
+      passwords.removeNever(window, origin)
+        ? passwords.refresh(window)
+        : { ok: false, retryInMs: 0 }
+    )
+    this.handle(IpcChannel.passwordImport, noArgs, async (target, _args, window) => {
+      const result = await passwords.importFile(window, target.parentWindow())
+      return result === null ? null : { result, list: passwords.refresh(window) }
+    })
+    this.handle(IpcChannel.passwordEndView, noArgs, (_t, _args, window) => {
+      passwords.endView(window)
+    })
     this.handle(IpcChannel.suggest, suggestArgs, (_target, [text], window) => window.suggest(text))
     this.handle(IpcChannel.setOverlay, booleanArgs, (_target, [raised], window) => {
       window.overlay(raised)

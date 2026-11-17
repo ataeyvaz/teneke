@@ -1,6 +1,6 @@
 # Şifre yöneticisi — tasarım taslağı (istişare)
 
-Durum: **kararlar alındı (2026-11-17, bkz. §0), kod yok — uygulama planı (§7) onay bekliyor.** Karar (kullanıcı, 2026-11-17): kendi şifre yöneticimiz,
+Durum: **uygulandı (2026-11-17, v0.3.0; plan §7'nin beş parçası) — kullanıcı elle testi bekliyor.** Karar (kullanıcı, 2026-11-17): kendi şifre yöneticimiz,
 **kasa ana şifreyle kilitli** (seçenek 2), kurtarma koduyla. Windows Hello kullanılmaz
 (kullanıcı güvenmiyor). Aşağıdaki açık sorular kararlaşınca uygulamaya geçilir.
 

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { PasswordPromptBar } from './components/PasswordPromptBar'
 import type { DownloadEntry, Rect, TabList, TabState } from '@shared/ipc'
 import type { CaptureFrame, PdfBasketItem } from '@shared/capture'
 import { PERMISSION_BAR_HEIGHT } from '@shared/constants'
@@ -232,6 +233,9 @@ export function App(): React.JSX.Element {
         if (requested === 'find') {
           setFindOpen(true)
           setFindToken((token) => token + 1)
+        } else if (requested === 'passwords') {
+          setSettingsFocus('passwords')
+          setPanel('settings')
         } else setPanel(requested)
       }),
     []
@@ -578,6 +582,7 @@ export function App(): React.JSX.Element {
           setPanel(downloadsOpen ? null : 'downloads')
         }}
       />
+      <PasswordPromptBar />
       {fireSuggestion !== null && (
         <div
           role="group"

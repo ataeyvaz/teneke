@@ -640,6 +640,47 @@ export const HELP_TOPICS: readonly HelpTopic[] = [
     ]
   },
   {
+    id: 'passwords',
+    title: 'Şifreler',
+    summary: 'Giriş şifrelerini kaydetmek ve kendiliğinden doldurmak.',
+    recipes: [
+      {
+        heading: 'İlk kurulum: ana şifre',
+        steps: [
+          'Ayarlar’da “Şifreler” bölümünü aç; en az 12 karakterlik bir ana şifre seç ve iki kez yaz.',
+          'Ekrana gelen kurtarma kodunu kâğıda yaz, güvenli bir yerde sakla; bir daha gösterilmez.'
+        ],
+        note: 'Ana şifre hiçbir yere kaydedilmez. Ana şifreyi de kurtarma kodunu da kaybedersen şifreler geri getirilemez.',
+        setting: 'passwords'
+      },
+      {
+        heading: 'Şifre kaydetmek ve doldurmak',
+        steps: [
+          'Bir siteye giriş yapınca araç çubuğunda “şifresi kaydedilsin mi?” çıkar: Kaydet, ya da o site için Asla.',
+          'Sonraki girişte kullanıcı adı ve şifre kendiliğinden dolar; “Giriş” düğmesine sen basarsın.',
+          'Kasa kilitliyse araç çubuğunda ana şifren sorulur (Teneke’yi açtıktan sonra bir kez).'
+        ],
+        note: 'Yalnız kaydedildiği adreste doldurulur: sahte (benzer adlı) sitede şifren önerilmez. Şifreler panoya kopyalanmaz.'
+      },
+      {
+        heading: 'Kayıtlı şifreleri görmek, Google’dan aktarmak',
+        steps: [
+          'Ayarlar → “Şifreler” → “Kayıtlı şifreleri göster”: ana şifren her seferinde yeniden sorulur.',
+          'Google’dan almak için passwords.google.com → Ayarlar → “Şifreleri dışa aktar” ile .csv dosyasını indir, sonra listede “Google / Chrome’dan aktar…”.',
+          'Aktardıktan sonra o .csv dosyasını sil: içinde şifreler açık yazılı.'
+        ],
+        setting: 'passwords'
+      },
+      {
+        heading: 'Kasa ne zaman kilitlenir',
+        steps: [
+          'Teneke kapanınca, Windows kilitlenince (Win+L) ya da uykuya geçince; istersen Ayarlar → “Şifreler” → “Şimdi kilitle”.'
+        ],
+        setting: 'passwords'
+      }
+    ]
+  },
+  {
     id: 'passkeys',
     title: 'Passkey ve Windows Hello',
     summary: 'Parmak izi, yüz ya da PIN ile şifresiz giriş.',

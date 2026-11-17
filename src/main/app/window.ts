@@ -35,6 +35,9 @@ import {
 import { siteOf } from '../permissions/permission-policy'
 import { siteMenuTemplate } from '../permissions/site-menu'
 import { shieldMenuTemplate, type ShieldBlocking } from '../blocker/shield-menu'
+import { PasswordBar } from '../passwords/PasswordBar'
+import type { PasswordService } from '../passwords/PasswordService'
+import type { Vault } from '../passwords/Vault'
 import type { PageShield } from '../blocker/PageShield'
 import type { DownloadManager } from '../downloads/DownloadManager'
 import type { HttpsFallback, TabManagerOptions } from '../tabs/TabManager'
@@ -93,6 +96,9 @@ export interface WindowDeps {
   siteAdBlock: TabManagerOptions['siteAdBlock']
   siteFireproof: TabManagerOptions['siteFireproof']
   siteDarkMode: TabManagerOptions['siteDarkMode']
+  /** The password vault (pages: saving and filling) and its settings panel service. */
+  vault: Vault
+  passwords: PasswordService
   bookmarks: BookmarkStore
   readingList: ReadingListStore
   pageTranslation: TabManagerOptions['pageTranslation']
@@ -306,12 +312,40 @@ export function createMainWindow(deps: WindowDeps, kind: WindowKind): BaseWindow
     return true
   }
 
+  // Password manager: "save?" after a login (normal windows only), filling on
+  // login pages, the master password asked in the toolbar when locked.
+  const passwordBar = new PasswordBar({
+    vault: deps.vault,
+    canSave: session !== null,
+    send: (prompt) => {
+      if (!uiView.webContents.isDestroyed()) {
+        uiView.webContents.send(IpcChannel.passwordPrompt, prompt)
+      }
+    },
+    saveWithoutVault: (login) => {
+      deps.passwords.holdLogin(login)
+      openPanel('passwords')
+    }
+  })
+  const unsubscribeVault = deps.vault.onChange(() => {
+    passwordBar.vaultChanged()
+    if (!uiView.webContents.isDestroyed()) {
+      uiView.webContents.send(IpcChannel.vaultState, deps.vault.state())
+    }
+  })
+
   const tabs = new TabManager({
     window: win,
     networkActivity: deps.networkActivity,
     onPageInput: (type, key, contents) => {
       if (startsHelloWatch(type, key)) helloDialog?.noteActivation()
-      if (startsLoginCheck(type, key)) loginWatcher?.check(contents)
+      if (startsLoginCheck(type, key)) {
+        loginWatcher?.check(contents)
+        passwordBar.noteInput(contents)
+      }
+    },
+    onPageCreated: (contents) => {
+      passwordBar.attach(contents)
     },
     contentSession: privateSession ?? sessions.contentSession,
     homepage: () => settings.get().homepage,
@@ -539,6 +573,7 @@ export function createMainWindow(deps: WindowDeps, kind: WindowKind): BaseWindow
     },
     answerFireSuggestion,
     addToReadingList,
+    passwordBar,
     showShieldMenu: () => {
       const page = tabs.activePage()
       if (!page || win.isDestroyed()) return false
@@ -662,6 +697,8 @@ export function createMainWindow(deps: WindowDeps, kind: WindowKind): BaseWindow
     uiView.webContents.send(IpcChannel.pdfChanged, pdfBasket.list())
     sendBookmarks()
     if (fireSuggestion !== null) sendFireSuggestion()
+    uiView.webContents.send(IpcChannel.passwordPrompt, passwordBar.current())
+    uiView.webContents.send(IpcChannel.vaultState, deps.vault.state())
     applyTheme()
   })
   uiView.webContents.on('render-process-gone', (_event, details) => {
@@ -754,6 +791,7 @@ export function createMainWindow(deps: WindowDeps, kind: WindowKind): BaseWindow
   win.on('closed', () => {
     session?.recorder.closed(windowId)
     helloDialog?.dispose()
+    unsubscribeVault()
     recorder.abandon()
     if (clockTimer !== null) clearTimeout(clockTimer)
     unsubscribeWeather()

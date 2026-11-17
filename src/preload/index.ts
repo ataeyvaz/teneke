@@ -20,6 +20,16 @@ import type { ReadingEntry } from '@shared/reading-list'
 import type { FirePreview, FireRange, FireResult, FireSuggestionAnswer } from '@shared/fire'
 import type { FindResult, ZoomAction } from '@shared/page-tools'
 import type { AboutInfo } from '@shared/about'
+import type {
+  ChangePasswordResult,
+  ImportOutcome,
+  PasswordListResult,
+  PasswordPrompt,
+  RecoveryCodeResult,
+  SaveAnswer,
+  VaultAttempt,
+  VaultState
+} from '@shared/passwords'
 import type { HistoryCursor, HistoryPage, OpenDisposition, Suggestion } from '@shared/history'
 import type { TranslateAction } from '@shared/translation'
 import type {
@@ -257,6 +267,58 @@ const api = {
     ipcRenderer.on(IpcChannel.uiTheme, handler)
     return () => {
       ipcRenderer.removeListener(IpcChannel.uiTheme, handler)
+    }
+  },
+  /**
+   * Password manager. Master and site passwords go to main only when the
+   * user typed them; the list is opened with the master password every time.
+   */
+  passwordSaveAnswer: (answer: SaveAnswer): Promise<boolean> =>
+    request<boolean>(IpcChannel.passwordSaveAnswer, answer),
+  passwordUnlockPage: (password: string): Promise<VaultAttempt> =>
+    request<VaultAttempt>(IpcChannel.passwordUnlockPage, password),
+  passwordChoose: (id: number): Promise<boolean> => request<boolean>(IpcChannel.passwordChoose, id),
+  passwordDismiss: (): Promise<void> => invoke(IpcChannel.passwordDismiss),
+  vaultState: (): Promise<VaultState> => request<VaultState>(IpcChannel.vaultGetState),
+  vaultSetup: (password: string): Promise<RecoveryCodeResult> =>
+    request<RecoveryCodeResult>(IpcChannel.vaultSetup, password),
+  vaultUnlock: (password: string): Promise<VaultAttempt> =>
+    request<VaultAttempt>(IpcChannel.vaultUnlock, password),
+  vaultLock: (): Promise<void> => invoke(IpcChannel.vaultLock),
+  vaultRecover: (code: string, password: string): Promise<RecoveryCodeResult> =>
+    request<RecoveryCodeResult>(IpcChannel.vaultRecover, code, password),
+  vaultChangePassword: (current: string, next: string): Promise<ChangePasswordResult> =>
+    request<ChangePasswordResult>(IpcChannel.vaultChangePassword, current, next),
+  vaultReset: (confirmation: string): Promise<void> => invoke(IpcChannel.vaultReset, confirmation),
+  passwordList: (password: string): Promise<PasswordListResult> =>
+    request<PasswordListResult>(IpcChannel.passwordList, password),
+  passwordReveal: (id: number): Promise<string | null> =>
+    request<string | null>(IpcChannel.passwordReveal, id),
+  passwordUpdate: (id: number, username: string, password: string): Promise<PasswordListResult> =>
+    request<PasswordListResult>(IpcChannel.passwordUpdate, id, username, password),
+  passwordRemove: (id: number): Promise<PasswordListResult> =>
+    request<PasswordListResult>(IpcChannel.passwordRemove, id),
+  passwordRemoveNever: (origin: string): Promise<PasswordListResult> =>
+    request<PasswordListResult>(IpcChannel.passwordRemoveNever, origin),
+  passwordImport: (): Promise<ImportOutcome | null> =>
+    request<ImportOutcome | null>(IpcChannel.passwordImport),
+  passwordEndView: (): Promise<void> => invoke(IpcChannel.passwordEndView),
+  onPasswordPrompt: (listener: (prompt: PasswordPrompt | null) => void): (() => void) => {
+    const handler = (_event: IpcRendererEvent, prompt: PasswordPrompt | null): void => {
+      listener(prompt)
+    }
+    ipcRenderer.on(IpcChannel.passwordPrompt, handler)
+    return () => {
+      ipcRenderer.removeListener(IpcChannel.passwordPrompt, handler)
+    }
+  },
+  onVaultState: (listener: (state: VaultState) => void): (() => void) => {
+    const handler = (_event: IpcRendererEvent, state: VaultState): void => {
+      listener(state)
+    }
+    ipcRenderer.on(IpcChannel.vaultState, handler)
+    return () => {
+      ipcRenderer.removeListener(IpcChannel.vaultState, handler)
     }
   },
   onFireSuggest: (listener: (site: string | null) => void): (() => void) => {

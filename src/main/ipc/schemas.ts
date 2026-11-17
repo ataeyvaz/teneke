@@ -21,6 +21,14 @@ import {
   MAX_RECORDING_DURATION_MS
 } from '@shared/capture'
 import { SETTING_SCHEMAS } from '../settings/settings-schema'
+import { loginOrigin } from '../passwords/login-origin'
+import {
+  MAX_MASTER_PASSWORD_LENGTH,
+  MAX_SITE_PASSWORD_LENGTH,
+  MAX_USERNAME_LENGTH,
+  RESET_CONFIRMATION,
+  SAVE_ANSWERS
+} from '@shared/passwords'
 
 /**
  * Argument schemas for every IPC channel. Each schema validates the full
@@ -163,3 +171,26 @@ export const findArgs = z.tuple([
   z.boolean()
 ])
 export const zoomArgs = z.tuple([z.enum(ZOOM_ACTIONS)])
+
+// Password manager. Passwords are length-limited strings; ids are positive
+// integers looked up in the main process' own vault; origins are checked
+// with the same rule that saved them.
+const masterPassword = z.string().min(1).max(MAX_MASTER_PASSWORD_LENGTH)
+const credentialId = z.number().int().positive().max(Number.MAX_SAFE_INTEGER)
+export const passwordSaveArgs = z.tuple([z.enum(SAVE_ANSWERS)])
+export const masterPasswordArgs = z.tuple([masterPassword])
+export const credentialIdArgs = z.tuple([credentialId])
+export const changePasswordArgs = z.tuple([masterPassword, masterPassword])
+export const recoverArgs = z.tuple([z.string().min(1).max(100), masterPassword])
+export const vaultResetArgs = z.tuple([z.literal(RESET_CONFIRMATION)])
+export const passwordUpdateArgs = z.tuple([
+  credentialId,
+  z.string().max(MAX_USERNAME_LENGTH),
+  z.string().min(1).max(MAX_SITE_PASSWORD_LENGTH)
+])
+export const neverOriginArgs = z.tuple([
+  z
+    .string()
+    .max(300)
+    .refine((origin) => loginOrigin(origin) === origin, 'Must be a login origin')
+])

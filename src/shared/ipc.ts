@@ -138,6 +138,46 @@ export const IpcChannel = {
   uiTheme: 'ui:theme',
   /** UI -> main: the answer to the offer shown (FireSuggestionAnswer); returns whether one was shown. */
   fireSuggestionAnswer: 'fire:suggestion-answer',
+  /** main -> UI: the password bar of the active window (PasswordPrompt | null). */
+  passwordPrompt: 'passwords:prompt',
+  /** main -> UI: the vault opened, locked, was created or deleted (VaultState). */
+  vaultState: 'passwords:state-changed',
+  /** UI -> main: answer to "save the password?" (SaveAnswer); whether one was shown. */
+  passwordSaveAnswer: 'passwords:save-answer',
+  /** UI -> main: master password typed in the password bar; returns VaultAttempt. */
+  passwordUnlockPage: 'passwords:unlock-page',
+  /** UI -> main: the account (id) to fill from the password bar's choice. */
+  passwordChoose: 'passwords:choose',
+  /** UI -> main: close the password bar. */
+  passwordDismiss: 'passwords:dismiss',
+  /** UI -> main: the vault's state (VaultState). */
+  vaultGetState: 'passwords:state',
+  /** UI -> main: create the vault (master password); returns RecoveryCodeResult. */
+  vaultSetup: 'passwords:setup',
+  /** UI -> main: open the vault (master password); returns VaultAttempt. */
+  vaultUnlock: 'passwords:unlock',
+  /** UI -> main: lock the vault now. */
+  vaultLock: 'passwords:lock',
+  /** UI -> main: open with the recovery code + new master password; returns RecoveryCodeResult. */
+  vaultRecover: 'passwords:recover',
+  /** UI -> main: new master password (current, next); returns ChangePasswordResult. */
+  vaultChangePassword: 'passwords:change-password',
+  /** UI -> main: delete the vault and every login (RESET_CONFIRMATION). */
+  vaultReset: 'passwords:reset',
+  /** UI -> main: the saved logins list (master password asked again); returns PasswordListResult. */
+  passwordList: 'passwords:list',
+  /** UI -> main: one password of the open list (id); returns string | null. */
+  passwordReveal: 'passwords:reveal',
+  /** UI -> main: edit a login of the open list (id, user name, password). */
+  passwordUpdate: 'passwords:update',
+  /** UI -> main: delete a login of the open list (id). */
+  passwordRemove: 'passwords:remove',
+  /** UI -> main: take a site off the "never save" list (origin). */
+  passwordRemoveNever: 'passwords:remove-never',
+  /** UI -> main: import a Google / Chrome passwords file (main opens the dialog); returns ImportResult. */
+  passwordImport: 'passwords:import',
+  /** UI -> main: the list was closed: its permission ends. */
+  passwordEndView: 'passwords:end-view',
   /** UI -> main: all bookmarks, in order (returns BookmarkEntry[]). */
   bookmarksList: 'bookmarks:list',
   /** UI -> main: bookmark the active tab's page, or remove its bookmark; returns whether it is bookmarked now. */
@@ -203,7 +243,9 @@ export const UI_PANELS = [
   'find',
   'hiddenTabs',
   'fire',
-  'reading'
+  'reading',
+  /** Settings, at the passwords section ("save" before a vault exists). */
+  'passwords'
 ] as const
 export type UiPanel = (typeof UI_PANELS)[number]
 
