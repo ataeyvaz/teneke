@@ -166,3 +166,21 @@ describe('spelling suggestions', () => {
     expect(labels(misspelled)).not.toContain('evde')
   })
 })
+
+describe('dark mode for this site', () => {
+  it('offers to turn it on or off in the plain page menu', () => {
+    const toggle = vi.fn()
+    expect(labels({}, actions({ siteDarkMode: { dark: false, toggle } }))).toContain(
+      'Bu sitede karanlık modu aç'
+    )
+    const items = buildContextMenu(base, actions({ siteDarkMode: { dark: true, toggle } }))
+    const item = items.find((entry) => entry.label === 'Bu sitede karanlık modu kapat')
+    expect(item?.click).toBe(toggle)
+  })
+
+  it('is not offered on links or text boxes', () => {
+    const a = actions({ siteDarkMode: { dark: false, toggle: vi.fn() } })
+    expect(labels({ linkURL: 'https://a.com/' }, a)).not.toContain('Bu sitede karanlık modu aç')
+    expect(labels({ isEditable: true }, a)).not.toContain('Bu sitede karanlık modu aç')
+  })
+})

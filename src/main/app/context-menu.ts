@@ -28,6 +28,8 @@ export interface ContextMenuActions {
   siteAdBlock?: { blocked: boolean; toggle: () => void }
   /** Fire button: whether this page's site is protected, with a switch (normal windows only). */
   siteFireproof?: { protected: boolean; toggle: () => void }
+  /** Dark mode for websites: whether this site is shown dark, with a switch (normal windows only). */
+  siteDarkMode?: { dark: boolean; toggle: () => void }
   /** Spelling: replace the misspelled word with a suggestion. */
   replaceMisspelling?: (word: string) => void
   /** Spelling: never mark this word again (omitted where it cannot be kept: private windows). */
@@ -149,6 +151,13 @@ export function buildContextMenu(
     if (actions.print) tools.push({ label: 'Yazdır… (Ctrl+P)', click: actions.print })
     if (tools.length > 0) sections.push(tools)
     const siteItems: MenuItemConstructorOptions[] = []
+    const darkMode = actions.siteDarkMode
+    if (darkMode) {
+      siteItems.push({
+        label: darkMode.dark ? 'Bu sitede karanlık modu kapat' : 'Bu sitede karanlık modu aç',
+        click: darkMode.toggle
+      })
+    }
     const adBlock = actions.siteAdBlock
     if (adBlock) {
       siteItems.push({

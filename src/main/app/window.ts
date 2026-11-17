@@ -92,6 +92,7 @@ export interface WindowDeps {
   safeBrowsing: TabManagerOptions['safeBrowsing']
   siteAdBlock: TabManagerOptions['siteAdBlock']
   siteFireproof: TabManagerOptions['siteFireproof']
+  siteDarkMode: TabManagerOptions['siteDarkMode']
   bookmarks: BookmarkStore
   readingList: ReadingListStore
   pageTranslation: TabManagerOptions['pageTranslation']
@@ -133,6 +134,7 @@ export function createMainWindow(deps: WindowDeps, kind: WindowKind): BaseWindow
     safeBrowsing,
     siteAdBlock,
     siteFireproof,
+    siteDarkMode,
     bookmarks,
     pageTranslation,
     openPrivateWindow
@@ -352,6 +354,9 @@ export function createMainWindow(deps: WindowDeps, kind: WindowKind): BaseWindow
     siteAdBlock,
     // A private window keeps nothing: protecting a site from it means nothing.
     siteFireproof: session ? siteFireproof : () => null,
+    // A private window leaves no trace: no site names written to the settings
+    // (the general switch still applies there).
+    siteDarkMode: session ? siteDarkMode : () => null,
     pageTranslation,
     translationTarget: () => settings.get().translationTarget,
     sleepAfterMs: () =>

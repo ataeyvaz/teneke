@@ -222,8 +222,8 @@ export function SettingsPanel({
             }}
           />
           <p className="mt-1 mb-4 text-xs text-neutral-400">
-            Yalnız Teneke'nin kendi görünümü değişir; siteler koyu/açık seçimini Windows ayarından
-            alır.
+            Yalnız Teneke'nin kendi görünümü değişir; siteleri karanlık görmek için aşağıdaki
+            “Sitelerde karanlık mod”u aç.
           </p>
           <div className="grid gap-4 sm:grid-cols-2">
             <ChoiceGroup
@@ -254,6 +254,49 @@ export function SettingsPanel({
               }}
             />
           </div>
+        </Section>
+
+        <Section
+          id="dark-pages"
+          description="Beyaz sayfalar koyulaşır, resimler ve videolar kendi renginde kalır. Zaten karanlık olan siteler olduğu gibi kalır. Sayfaya yalnızca renk kuralı eklenir; hiçbir yere bir şey gönderilmez."
+        >
+          <Toggle
+            label="Bütün siteleri karanlık göster"
+            hint="Tek bir site için sayfada sağ tıklayıp “Bu sitede karanlık modu aç / kapat” diyebilirsin; o seçim bu ayardan önce gelir."
+            checked={settings.darkPages.enabled}
+            onChange={(enabled) => {
+              run(
+                'setSetting',
+                window.teneke.setSetting('darkPages', { ...settings.darkPages, enabled })
+              )
+            }}
+          />
+          <DarkSiteList
+            title="Hep karanlık gösterilen siteler"
+            sites={settings.darkPages.darkSites}
+            onRemove={(site) => {
+              run(
+                'setSetting',
+                window.teneke.setSetting('darkPages', {
+                  ...settings.darkPages,
+                  darkSites: settings.darkPages.darkSites.filter((s) => s !== site)
+                })
+              )
+            }}
+          />
+          <DarkSiteList
+            title="Hiç karanlık gösterilmeyen siteler"
+            sites={settings.darkPages.lightSites}
+            onRemove={(site) => {
+              run(
+                'setSetting',
+                window.teneke.setSetting('darkPages', {
+                  ...settings.darkPages,
+                  lightSites: settings.darkPages.lightSites.filter((s) => s !== site)
+                })
+              )
+            }}
+          />
         </Section>
 
         <Section id="downloads" description="İndirilen dosyaların kaydedileceği yer.">
@@ -737,6 +780,45 @@ function Button({
     >
       {children}
     </button>
+  )
+}
+
+/** A dark mode site list with ✕ buttons (the site follows the general switch again). */
+function DarkSiteList({
+  title,
+  sites,
+  onRemove
+}: {
+  title: string
+  sites: string[]
+  onRemove: (site: string) => void
+}): React.JSX.Element | null {
+  if (sites.length === 0) return null
+  return (
+    <div className="mt-4">
+      <h3 className="mb-2 text-sm font-medium text-neutral-300">{title}</h3>
+      <ul aria-label={title} className="space-y-1">
+        {sites.map((site) => (
+          <li
+            key={site}
+            className="flex items-center justify-between rounded-lg bg-neutral-800 px-3 py-1.5 text-sm"
+          >
+            <span className="break-all">{site}</span>
+            <button
+              type="button"
+              aria-label={`${site} genel ayara uysun`}
+              title="Bu site genel ayara uysun"
+              className="rounded-full px-2 text-neutral-400 hover:bg-neutral-700 hover:text-neutral-100 focus-visible:outline-2 focus-visible:outline-sky-500"
+              onClick={() => {
+                onRemove(site)
+              }}
+            >
+              ✕
+            </button>
+          </li>
+        ))}
+      </ul>
+    </div>
   )
 }
 

@@ -199,6 +199,11 @@ export interface TabManagerOptions {
   siteFireproof?: (
     pageUrl: string
   ) => { protected: boolean; setProtected: (on: boolean) => void } | null
+  /**
+   * Dark mode for websites: whether this page's site is shown dark, with a
+   * switch (right-click menu; applied without a reload). null: no menu item.
+   */
+  siteDarkMode?: (pageUrl: string) => { dark: boolean; setDark: (on: boolean) => void } | null
   /** Tab sleeping: hidden tabs are unloaded after this many ms (0 = never). */
   sleepAfterMs?: () => number
   /** The page in this tab (webContents id) was let use the camera or microphone. */
@@ -261,6 +266,7 @@ export class TabManager implements NavigationTarget, CaptureSource {
       safeBrowsing: { threatFor: () => null, allow: noop, forget: noop },
       siteAdBlock: () => null,
       siteFireproof: () => null,
+      siteDarkMode: () => null,
       sleepAfterMs: () => 0,
       holdsMedia: () => false,
       popupsAllowed: () => false,
@@ -666,6 +672,7 @@ export class TabManager implements NavigationTarget, CaptureSource {
       const contents = view.webContents
       const adBlock = this.options.siteAdBlock(contents.getURL())
       const fireproof = this.options.siteFireproof(contents.getURL())
+      const darkMode = this.options.siteDarkMode(contents.getURL())
       const menu = Menu.buildFromTemplate(
         buildContextMenu(params, {
           ...(adBlock && {
@@ -675,6 +682,14 @@ export class TabManager implements NavigationTarget, CaptureSource {
               toggle: () => {
                 adBlock.setBlocked(!adBlock.blocked)
                 if (!contents.isDestroyed()) contents.reload()
+              }
+            }
+          }),
+          ...(darkMode && {
+            siteDarkMode: {
+              dark: darkMode.dark,
+              toggle: () => {
+                darkMode.setDark(!darkMode.dark)
               }
             }
           }),

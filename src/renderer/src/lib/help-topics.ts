@@ -320,9 +320,19 @@ export const HELP_TOPICS: readonly HelpTopic[] = [
         steps: [
           'Ayarlar’da “Görünüm” bölümünü aç.',
           '“Tema” için Koyu, Açık ya da “Windows’a uy”u seç; hemen değişir.',
-          'Yalnız Teneke’nin kendi görünümü değişir; siteler koyu/açık seçimini Windows ayarından alır.'
+          'Yalnız Teneke’nin kendi görünümü değişir; siteleri karanlık görmek için “Sitelerde karanlık mod”u aç.'
         ],
         setting: 'layout'
+      },
+      {
+        heading: 'Siteleri karanlık görmek',
+        steps: [
+          'Ayarlar’da “Sitelerde karanlık mod”u aç: beyaz sayfalar koyulaşır, resimler ve videolar kendi renginde kalır.',
+          'Zaten karanlık olan siteler olduğu gibi kalır.',
+          'Tek bir site için sayfada boş bir yere sağ tıkla: “Bu sitede karanlık modu aç” ya da “kapat”. Hemen değişir.'
+        ],
+        note: 'Sayfaya yalnızca renk kuralı eklenir; hiçbir yere bir şey gönderilmez. Gizli pencerede genel ayar geçerlidir, siteye özel seçim yapılmaz.',
+        setting: 'dark-pages'
       },
       {
         heading: 'Adres çubuğunu alta, sekmeleri sola almak',

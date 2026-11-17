@@ -90,6 +90,21 @@ export type SpellcheckChoice = (typeof SPELLCHECK_CHOICES)[number]
 export const UI_THEMES = ['dark', 'light', 'system'] as const
 export type UiTheme = (typeof UI_THEMES)[number]
 
+/**
+ * Dark mode for websites: the general switch, and the user's choice for
+ * single sites (right-click menu), which wins over it.
+ */
+export interface DarkPagesSetting {
+  enabled: boolean
+  /** Sites ("example.com", covers subdomains) always made dark. */
+  darkSites: string[]
+  /** Sites never made dark ("never" wins when both cover a page). */
+  lightSites: string[]
+}
+
+/** Upper bound for each of the dark mode site lists. */
+export const MAX_DARK_PAGE_SITES = 1000
+
 export interface Settings {
   /** Engine for searches typed into the address bar. */
   searchEngine: SearchEngineId
@@ -149,6 +164,8 @@ export interface Settings {
   theme: UiTheme
   /** Red underline + right-click suggestions in websites' text boxes. */
   spellcheck: SpellcheckChoice
+  /** Websites shown dark (colours turned around; pictures and videos kept). */
+  darkPages: DarkPagesSetting
   /** At startup, open the tabs that were open when the browser closed. */
   restoreSession: boolean
   /** Warn before deceptive (phishing) and malicious sites (lists checked on this computer). */
@@ -215,6 +232,8 @@ export const DEFAULT_SETTINGS: Settings = {
   theme: 'dark',
   // 2026-11-17 (owner: "yazım önerilerini ekle"): Turkish, as before the setting.
   spellcheck: 'tr',
+  // 2026-11-17 (owner: "dark reader özelliğini ekleyelim"): off until switched on.
+  darkPages: { enabled: false, darkSites: [], lightSites: [] },
   // Owner decision 2026-11-15: continue where you left off.
   restoreSession: true,
   safeBrowsing: true,

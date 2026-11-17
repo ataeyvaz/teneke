@@ -40,6 +40,11 @@ export const TEST_ICON_PNG =
 const PAGES: Record<string, { title: string; body: string }> = {
   '/': { title: 'Teneke Test Page', body: '<h1>first</h1>' },
   '/second': { title: 'Second Page', body: '<h1>second</h1>' },
+  // Dark mode for websites: a site that is dark by itself.
+  '/dark-site': {
+    title: 'Dark Site',
+    body: '<style>body { background: #111; color: #eee }</style><h1>dark already</h1>'
+  },
   // Site icons in the tab strip.
   // Spelling: one text box with room for a word.
   '/spelling': {

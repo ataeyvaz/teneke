@@ -9,6 +9,7 @@ export const SETTINGS_SECTIONS = [
   { id: 'translation', title: 'Çeviri' },
   { id: 'spellcheck', title: 'Yazım denetimi' },
   { id: 'layout', title: 'Görünüm' },
+  { id: 'dark-pages', title: 'Sitelerde karanlık mod' },
   { id: 'downloads', title: 'İndirmeler' },
   { id: 'history', title: 'Geçmiş' },
   { id: 'bookmarks', title: 'Yer imleri' },

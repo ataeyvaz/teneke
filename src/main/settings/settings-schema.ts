@@ -7,6 +7,7 @@ import { isAbsolute } from 'node:path'
 import { z } from 'zod'
 import {
   MAX_ADBLOCK_EXCEPTIONS,
+  MAX_DARK_PAGE_SITES,
   SEARCH_ENGINES,
   SECURE_DNS_PROVIDERS,
   TAB_SLEEP_MINUTES,
@@ -99,6 +100,13 @@ const adBlocker = z.object({
 
 const unique = (values: readonly string[]): boolean => new Set(values).size === values.length
 
+const darkPageSites = z.array(siteName).max(MAX_DARK_PAGE_SITES).refine(unique, 'No duplicates')
+const darkPages = z.object({
+  enabled: z.boolean(),
+  darkSites: darkPageSites,
+  lightSites: darkPageSites
+})
+
 /** A start page category id (built-in or the user's own sites). */
 const categoryId = z.enum([CUSTOM_CATEGORY_ID, ...START_CATEGORIES.map((c) => c.id)] as [
   string,
@@ -176,6 +184,7 @@ export const SETTING_SCHEMAS = {
   bookmarkBar: z.enum(BOOKMARK_BAR_MODES),
   theme: z.enum(UI_THEMES),
   spellcheck: z.enum(SPELLCHECK_CHOICES),
+  darkPages,
   restoreSession: z.boolean(),
   safeBrowsing: z.boolean(),
   parallelDownloads: z.boolean()

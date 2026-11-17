@@ -19,6 +19,7 @@ import { HttpsUpgrader } from './sessions/https-upgrade'
 import { RequestPipeline } from './sessions/request-pipeline'
 import { NetworkActivity } from './tabs/network-quiet'
 import { applySpellcheck } from './sessions/spellcheck'
+import { DarkPages, isDarkFor, webHostOf, withSiteDark } from './tabs/dark-pages'
 import { trackingParamsRule } from './sessions/tracking-params'
 import { FireService } from './fire/FireService'
 import { isProtected, withFireproof } from './fire/fire-policy'
@@ -268,10 +269,22 @@ if (!app.requestSingleInstanceLock()) {
         }
       })
       void blocker.load()
+      // Dark mode for websites: a stylesheet per page, changed without a reload.
+      const darkPages = new DarkPages((pageUrl) => {
+        const host = webHostOf(pageUrl)
+        return host !== null && isDarkFor(settings.get().darkPages, host)
+      })
       app.on('web-contents-created', (_event, contents) => {
         if (sessions.isWebSession(contents.session)) {
           blocker.attach(contents)
           shield.track(contents)
+          darkPages.attach(contents)
+        }
+      })
+      settings.subscribe((_current, changed) => {
+        if (changed !== 'darkPages') return
+        for (const contents of webContents.getAllWebContents()) {
+          if (sessions.isWebSession(contents.session)) darkPages.update(contents)
         }
       })
       // Deceptive / malicious sites: checked first, against lists kept on this
@@ -382,6 +395,20 @@ if (!app.requestSingleInstanceLock()) {
         }
       }
 
+      // Right-click "dark mode on / off for this site".
+      const siteDarkMode = (
+        pageUrl: string
+      ): { dark: boolean; setDark: (on: boolean) => void } | null => {
+        const host = webHostOf(pageUrl)
+        if (host === null) return null
+        return {
+          dark: isDarkFor(settings.get().darkPages, host),
+          setDark: (on) => {
+            settings.set('darkPages', withSiteDark(settings.get().darkPages, host, on))
+          }
+        }
+      }
+
       // Automatic updates from the GitHub releases: the packaged app only (and
       // a stand-in for e2e tests of the toolbar mark).
       const updateTest = app.isPackaged ? undefined : process.env[UPDATE_TEST_ENV]
@@ -477,6 +504,7 @@ if (!app.requestSingleInstanceLock()) {
         safeBrowsing,
         siteAdBlock,
         siteFireproof,
+        siteDarkMode,
         shield,
         networkActivity,
         bookmarks,
