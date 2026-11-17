@@ -15,7 +15,8 @@ import asar from '@electron/asar'
 import { FuseState, FuseV1Options, getCurrentFuseWire } from '@electron/fuses'
 import { chromium } from '@playwright/test'
 
-const APP_DIR = join('release', 'win-unpacked')
+// TENEKE_APP_DIR: another unpacked build (e.g. release/0.3.0/win-unpacked).
+const APP_DIR = process.env.TENEKE_APP_DIR ?? join('release', 'win-unpacked')
 const EXE = join(APP_DIR, 'Teneke.exe')
 const ASAR = join(APP_DIR, 'resources', 'app.asar')
 
