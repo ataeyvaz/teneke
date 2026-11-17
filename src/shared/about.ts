@@ -16,3 +16,6 @@ export const LICENSE_NAME = 'MIT'
 
 /** Who makes Teneke (as in the LICENSE file). */
 export const AUTHOR_NAME = 'Ata EYVAZ'
+
+/** The maker's contact address (owner's choice 2026-11-17: name and e-mail only). */
+export const AUTHOR_EMAIL = 'ataeyvaz@gmail.com'

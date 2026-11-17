@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { AUTHOR_NAME, LICENSE_NAME, PROJECT_URL, type AboutInfo } from '@shared/about'
+import { AUTHOR_EMAIL, AUTHOR_NAME, LICENSE_NAME, PROJECT_URL, type AboutInfo } from '@shared/about'
 import { run } from '../lib/ipc'
 
 /**
@@ -17,6 +17,7 @@ export function AboutDetails(): React.JSX.Element {
     ? [
         ['Teneke sürümü', about.packaged ? about.version : `${about.version} (geliştirme)`],
         ['Geliştiren', AUTHOR_NAME],
+        ['E-posta', AUTHOR_EMAIL],
         ['Chromium', about.chromium],
         ['Electron', about.electron],
         ['Lisans', `${LICENSE_NAME} (açık kaynak)`]

@@ -40,5 +40,6 @@ test('help has an "Hakkında" page with the version and the maker', async () => 
   const page = help.getByRole('article', { name: 'Hakkında' })
   await expect(page).toContainText(version)
   await expect(page).toContainText('Ata EYVAZ')
+  await expect(page).toContainText('ataeyvaz@gmail.com')
   await expect(page).toContainText('MIT')
 })
