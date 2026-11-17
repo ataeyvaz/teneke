@@ -189,6 +189,7 @@ export const SETTING_SCHEMAS = {
   restoreSession: z.boolean(),
   safeBrowsing: z.boolean(),
   lookalikeGuard: z.boolean(),
+  cookieBanners: z.boolean(),
   lookalikeTrusted: z.array(siteName).max(MAX_LOOKALIKE_TRUSTED).refine(unique, 'No duplicates'),
   parallelDownloads: z.boolean()
 } satisfies { [K in SettingKey]: z.ZodType<Settings[K]> }

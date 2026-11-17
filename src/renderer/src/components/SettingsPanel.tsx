@@ -466,6 +466,16 @@ export function SettingsPanel({
               )
             }}
           />
+          <div className="mt-4">
+            <Toggle
+              label="Çerez pencerelerini kendiliğinden reddet"
+              hint="“Tümünü reddet” ya da “Yalnızca gerekli” düğmesine Teneke basar; “Kabul et”e asla basmaz. Yalnız kabul düğmesi olan pencereler (birçok KVKK penceresi) olduğu gibi kalır."
+              checked={settings.cookieBanners}
+              onChange={(enabled) => {
+                run('setSetting', window.teneke.setSetting('cookieBanners', enabled))
+              }}
+            />
+          </div>
           {settings.adBlocker.allowedSites.length > 0 && (
             <div className="mt-4">
               <h3 className="mb-2 text-sm font-medium text-neutral-300">

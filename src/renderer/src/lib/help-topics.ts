@@ -455,6 +455,15 @@ export const HELP_TOPICS: readonly HelpTopic[] = [
     summary: 'Reklamları ve seni siteden siteye izleyen takip kodlarını engeller.',
     recipes: [
       {
+        heading: 'Çerez pencereleri',
+        steps: [
+          '“Çerezleri kabul ediyor musunuz?” pencerelerinde Teneke “Tümünü reddet” ya da “Yalnızca gerekli” düğmesine kendisi basar.',
+          '“Kabul et”e asla basmaz: yalnız kabul düğmesi olan pencereler (birçok KVKK penceresi) olduğu gibi kalır.',
+          'Kapatmak için Ayarlar’daki “Reklam ve izleyici engelleyici” bölümü; reklam engelleyiciyi kapattığın sitelerde de çalışmaz.'
+        ],
+        setting: 'ad-blocker'
+      },
+      {
         heading: 'Bu sayfada neyin engellendiğini görmek (gizlilik kalkanı)',
         steps: [
           'Adres çubuğunun solundaki yeşil kalkana bak: yanındaki sayı, bu sayfada engellenen reklam ve izleyici sayısıdır.',

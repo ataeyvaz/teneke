@@ -40,6 +40,23 @@ export const TEST_ICON_PNG =
 const PAGES: Record<string, { title: string; body: string }> = {
   '/': { title: 'Teneke Test Page', body: '<h1>first</h1>' },
   '/second': { title: 'Second Page', body: '<h1>second</h1>' },
+  // Cookie banners: which button was pressed lands in body[data-choice].
+  '/cookie-known': {
+    title: 'Known CMP',
+    body: `<div id="onetrust-banner-sdk"><p>We use cookies.</p><button id="onetrust-accept-btn-handler" data-c="accept" onclick="document.body.dataset.choice=this.dataset.c">Accept</button><button id="onetrust-reject-all-handler" data-c="reject" onclick="document.body.dataset.choice=this.dataset.c">Reject All</button></div>`
+  },
+  '/cookie-late': {
+    title: 'Late banner',
+    body: `<script>setTimeout(() => { document.body.insertAdjacentHTML('beforeend', '<div class="kvkk-cerez-bildirimi"><p>Sitemizde çerezler kullanılır.</p><button data-c="accept" onclick="document.body.dataset.choice=this.dataset.c">Kabul et</button><button data-c="reject" onclick="document.body.dataset.choice=this.dataset.c">Tümünü reddet</button></div>') }, 800)</script>`
+  },
+  '/cookie-accept-only': {
+    title: 'Accept only',
+    body: `<div class="cookie-bar"><p>Bu site çerez kullanır.</p><button data-c="accept" onclick="document.body.dataset.choice=this.dataset.c">Kabul et</button></div>`
+  },
+  '/not-cookies': {
+    title: 'Friend request',
+    body: `<div role="dialog" class="privacy-box"><p>Ali seni arkadaş olarak eklemek istiyor.</p><button data-c="reject" onclick="document.body.dataset.choice=this.dataset.c">Reddet</button></div>`
+  },
   // Dark mode for websites: a site that is dark by itself.
   '/dark-site': {
     title: 'Dark Site',

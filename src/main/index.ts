@@ -24,6 +24,7 @@ import { Vault } from './passwords/Vault'
 import { PasswordService } from './passwords/PasswordService'
 import { readImportFile } from './passwords/import-dialog'
 import { KNOWN_SITES, lookalikeOf } from './safety/lookalike'
+import { CookieBanners } from './blocker/cookie-banners'
 import { loginSite } from './fire/login-watch'
 import { trackingParamsRule } from './sessions/tracking-params'
 import { FireService } from './fire/FireService'
@@ -280,9 +281,20 @@ if (!app.requestSingleInstanceLock()) {
         const host = webHostOf(pageUrl)
         return host !== null && isDarkFor(settings.get().darkPages, host)
       })
+      // Cookie banners answered "reject" (not where the user turned the
+      // ad blocker off: such a site needs to work as it is).
+      const cookieBanners = new CookieBanners((pageUrl) => {
+        const host = webHostOf(pageUrl)
+        return (
+          host !== null &&
+          settings.get().cookieBanners &&
+          !isCoveredBy(host, settings.get().adBlocker.allowedSites)
+        )
+      })
       app.on('web-contents-created', (_event, contents) => {
         if (sessions.isWebSession(contents.session)) {
           blocker.attach(contents)
+          cookieBanners.attach(contents)
           shield.track(contents)
           darkPages.attach(contents)
         }

@@ -170,6 +170,8 @@ export interface Settings {
   restoreSession: boolean
   /** Warn before deceptive (phishing) and malicious sites (lists checked on this computer). */
   safeBrowsing: boolean
+  /** Answer cookie banners with "reject" / "only necessary" (never "accept"). */
+  cookieBanners: boolean
   /** Warn when a page's address imitates a trusted site (saved password, bookmark, well-known). */
   lookalikeGuard: boolean
   /** Sites the user said they trust despite the look-alike warning ("example.com"). */
@@ -241,6 +243,8 @@ export const DEFAULT_SETTINGS: Settings = {
   // Owner decision 2026-11-15: continue where you left off.
   restoreSession: true,
   safeBrowsing: true,
+  // Owner request 2026-11-17 ("çerez pencerelerini kendiliğinden reddet"): on.
+  cookieBanners: true,
   // Owner request 2026-11-17 ("benzer site kalkanı"): on.
   lookalikeGuard: true,
   lookalikeTrusted: [],
