@@ -65,7 +65,9 @@ test('the star and Ctrl+D bookmark the page; the bar shows on new tabs and opens
 
   // A new tab shows both in the bar; a click opens one there.
   await ui.evaluate(() => window.teneke.newTab())
-  await expect(bar.getByRole('button')).toHaveCount(2)
+  // Two bookmarks and the "»" menu of everything.
+  await expect(bar.getByRole('button')).toHaveCount(3)
+  await expect(bar.getByRole('button', { name: 'Tüm yer imleri' })).toBeVisible()
   await bar.getByRole('button', { name: 'Second Page' }).click()
   await expect.poll(() => tabUrl(app)).toBe(`${site.origin}/second`)
 

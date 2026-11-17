@@ -36,7 +36,9 @@ const title = z.string().max(1000)
 
 export const backupContentSchema = z.object({
   createdAt: z.number().int().min(0),
-  bookmarks: z.array(z.object({ url: webUrl, title })).max(100_000),
+  bookmarks: z
+    .array(z.object({ url: webUrl, title, folder: z.array(title).max(64).optional() }))
+    .max(100_000),
   readingList: z.array(z.object({ url: webUrl, title, read: z.boolean() })).max(100_000),
   /** Raw values; each is checked with its own setting schema when restored. */
   settings: z.record(z.string().max(100), z.unknown()),

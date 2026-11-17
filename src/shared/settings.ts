@@ -178,6 +178,8 @@ export interface Settings {
   historyTextSearch: boolean
   /** Answer cookie banners with "reject" / "only necessary" (never "accept"). */
   cookieBanners: boolean
+  /** On startup, take bookmarks added in Chrome (its file on this computer) since last time. */
+  chromeBookmarksFollow: boolean
   /** Warn when a page's address imitates a trusted site (saved password, bookmark, well-known). */
   lookalikeGuard: boolean
   /** Sites the user said they trust despite the look-alike warning ("example.com"). */
@@ -253,6 +255,8 @@ export const DEFAULT_SETTINGS: Settings = {
   historyTextSearch: true,
   // Owner request 2026-11-17 ("çerez pencerelerini kendiliğinden reddet"): on.
   cookieBanners: true,
+  // Owner decision 2026-11-17 ("B olsun"): off until bookmarks are first taken from Chrome.
+  chromeBookmarksFollow: false,
   // Owner request 2026-11-17 ("benzer site kalkanı"): on.
   lookalikeGuard: true,
   lookalikeTrusted: [],

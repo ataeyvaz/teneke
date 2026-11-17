@@ -190,6 +190,7 @@ export const SETTING_SCHEMAS = {
   safeBrowsing: z.boolean(),
   lookalikeGuard: z.boolean(),
   cookieBanners: z.boolean(),
+  chromeBookmarksFollow: z.boolean(),
   historyTextSearch: z.boolean(),
   lookalikeTrusted: z.array(siteName).max(MAX_LOOKALIKE_TRUSTED).refine(unique, 'No duplicates'),
   parallelDownloads: z.boolean()

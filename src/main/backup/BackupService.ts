@@ -8,6 +8,7 @@
 import type { BackupCreateResult, BackupRestoreResult } from '@shared/backup'
 import { MIN_BACKUP_PASSWORD_LENGTH } from '@shared/backup'
 import type { BookmarkEntry } from '@shared/bookmarks'
+import type { BookmarkImport } from '../bookmarks/BookmarkStore'
 import type { ReadingEntry } from '@shared/reading-list'
 import type { SettingKey, Settings } from '@shared/settings'
 import type { PasswordEntry, VaultAttempt, VaultState } from '@shared/passwords'
@@ -21,7 +22,7 @@ const LOCAL_SETTINGS: readonly SettingKey[] = ['downloadDirectory']
 export interface BackupSources {
   bookmarks: {
     list(): BookmarkEntry[]
-    add(url: string, title: string): BookmarkEntry | null
+    importMany(items: readonly BookmarkImport[]): { added: number; skipped: number }
   }
   readingList: {
     list(): ReadingEntry[]
@@ -84,7 +85,9 @@ export class BackupService {
     }
     const content: BackupContent = {
       createdAt: (this.sources.now ?? Date.now)(),
-      bookmarks: this.sources.bookmarks.list().map(({ url, title }) => ({ url, title })),
+      bookmarks: this.sources.bookmarks
+        .list()
+        .map(({ url, title, folder }) => ({ url, title, folder })),
       readingList: this.sources.readingList
         .list()
         .map(({ url, title, read }) => ({ url, title, read })),
@@ -124,12 +127,9 @@ export class BackupService {
     if (!opened.ok) return opened
     const { content } = opened
 
-    let bookmarks = 0
-    const known = new Set(this.sources.bookmarks.list().map((entry) => entry.url))
-    for (const entry of content.bookmarks) {
-      if (known.has(entry.url)) continue
-      if (this.sources.bookmarks.add(entry.url, entry.title)) bookmarks++
-    }
+    const { added: bookmarks } = this.sources.bookmarks.importMany(
+      content.bookmarks.map((entry) => ({ ...entry, folder: entry.folder ?? [] }))
+    )
 
     let readingList = 0
     // Oldest first, so the newest ends up on top as it was.

@@ -15,7 +15,7 @@ import type {
   SiteStatus
 } from '@shared/permissions'
 import type { Settings, SettingKey, WeatherPlace } from '@shared/settings'
-import type { BookmarkEntry } from '@shared/bookmarks'
+import type { BookmarkEntry, BookmarkImportResult } from '@shared/bookmarks'
 import type { ReadingEntry } from '@shared/reading-list'
 import type { FirePreview, FireRange, FireResult, FireSuggestionAnswer } from '@shared/fire'
 import type { FindResult, ZoomAction } from '@shared/page-tools'
@@ -389,6 +389,12 @@ const api = {
     request<boolean>(IpcChannel.bookmarksRename, id, title),
   bookmarksMove: (id: number, toIndex: number): Promise<boolean> =>
     request<boolean>(IpcChannel.bookmarksMove, id, toIndex),
+  bookmarksFolderMenu: (folder: string[]): Promise<boolean> =>
+    request<boolean>(IpcChannel.bookmarksFolderMenu, folder),
+  bookmarksImportChrome: (): Promise<BookmarkImportResult> =>
+    request<BookmarkImportResult>(IpcChannel.bookmarksImportChrome),
+  bookmarksImportHtml: (): Promise<BookmarkImportResult> =>
+    request<BookmarkImportResult>(IpcChannel.bookmarksImportHtml),
   onBookmarks: (listener: (list: BookmarkEntry[]) => void): (() => void) => {
     const handler = (_event: IpcRendererEvent, list: BookmarkEntry[]): void => {
       listener(list)

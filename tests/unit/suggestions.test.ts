@@ -91,7 +91,7 @@ describe('combineSuggestions', () => {
   })
 
   it('puts bookmarks first and does not repeat their addresses as visits', () => {
-    const bookmark = { id: 7, url: 'https://e1.example/', title: 'Yer imi' }
+    const bookmark = { id: 7, url: 'https://e1.example/', title: 'Yer imi', folder: [] }
     expect(combineSuggestions('e', [bookmark], [visit(1), visit(2)], [])).toEqual([
       { kind: 'bookmark', id: 7, url: 'https://e1.example/', title: 'Yer imi' },
       { kind: 'history', id: 2, url: 'https://e2.example/', title: 'Sayfa 2' }

@@ -112,7 +112,16 @@ const MIGRATIONS: readonly string[] = [
    CREATE TRIGGER history_visit_gone AFTER DELETE ON history
    WHEN NOT EXISTS (SELECT 1 FROM history WHERE url = old.url) BEGIN
      DELETE FROM page_text WHERE url = old.url;
-   END`
+   END`,
+  // 10: bookmark folders (path segments joined by U+001F; '' = top level) and
+  // the items already taken from another browser (so a deleted one does not
+  // come back with the next import)
+  `ALTER TABLE bookmarks ADD COLUMN folder TEXT NOT NULL DEFAULT '';
+   CREATE TABLE bookmark_imports (
+     source TEXT NOT NULL,
+     key    TEXT NOT NULL,
+     PRIMARY KEY (source, key)
+   ) STRICT`
 ]
 
 /** Opens (or creates) the database file and brings its schema up to date. */

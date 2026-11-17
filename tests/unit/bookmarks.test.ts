@@ -24,9 +24,14 @@ describe('BookmarkStore', () => {
     expect(bookmarks.add('file:///C:/x.txt', 'dosya')).toBeNull()
     expect(bookmarks.add('about:blank', '')).toBeNull()
     expect(bookmarks.list()).toEqual([
-      { id: a?.id, url: 'https://a.example/', title: 'A sayfası' },
+      { id: a?.id, url: 'https://a.example/', title: 'A sayfası', folder: [] },
       // Without a title the address names it.
-      { id: expect.any(Number) as number, url: 'https://b.example/x', title: 'b.example/x' }
+      {
+        id: expect.any(Number) as number,
+        url: 'https://b.example/x',
+        title: 'b.example/x',
+        folder: []
+      }
     ])
   })
 

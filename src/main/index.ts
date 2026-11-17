@@ -49,6 +49,8 @@ import { PermissionManager } from './permissions/PermissionManager'
 import { PermissionPrompts } from './permissions/PermissionPrompts'
 import { HistoryStore } from './history/HistoryStore'
 import { BookmarkStore } from './bookmarks/BookmarkStore'
+import { BookmarkImporter } from './bookmarks/BookmarkImporter'
+import { chooseBookmarksHtmlPath } from './bookmarks/import-dialog'
 import { ReadingListStore } from './reading/ReadingListStore'
 import { autoUpdater } from 'electron-updater'
 import { testEngine, Updater, UPDATE_TEST_ENV } from './updater/Updater'
@@ -508,6 +510,17 @@ if (!app.requestSingleInstanceLock()) {
       settings.subscribe((current, changed) => {
         if (changed === 'historyTextSearch' && !current.historyTextSearch) history.clearPageText()
       })
+      // Bookmarks from Chrome (owner decision 2026-11-17): its file on this
+      // computer, read only; when following, checked again on every start.
+      const bookmarkImport = new BookmarkImporter({
+        store: bookmarks,
+        localAppData: process.env.LOCALAPPDATA ?? join(app.getPath('home'), 'AppData', 'Local'),
+        chooseHtmlFile: (parent) => chooseBookmarksHtmlPath(parent as BaseWindow),
+        following: () => settings.get().chromeBookmarksFollow
+      })
+      setTimeout(() => {
+        void bookmarkImport.followAtStartup()
+      }, 5000)
       const backup = new BackupService({
         bookmarks,
         readingList,
@@ -522,6 +535,7 @@ if (!app.requestSingleInstanceLock()) {
         updates: updater,
         passwords,
         backup,
+        bookmarkImport,
         searchTemplate: () => searchTemplateOf(settings.get().searchEngine),
         settings: () => settings.get(),
         setSetting: (key, value) => settings.set(key, value),

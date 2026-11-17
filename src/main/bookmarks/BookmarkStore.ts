@@ -1,4 +1,4 @@
-import { MAX_BOOKMARKS, type BookmarkEntry } from '@shared/bookmarks'
+import { MAX_BOOKMARKS, MAX_BOOKMARK_FOLDER_DEPTH, type BookmarkEntry } from '@shared/bookmarks'
 import type { Database } from '../storage/database'
 import { cleanTitle, isRecordable, likePattern, typedForm } from '../history/history-policy'
 
@@ -6,18 +6,40 @@ interface Row {
   id: unknown
   url: unknown
   title: unknown
+  folder: unknown
+}
+
+/** Joins folder path segments in the `folder` column (names never hold control characters). */
+const SEPARATOR = '\u001f'
+
+/** A clean folder path: names cleaned, empty ones dropped, depth limited. */
+export function cleanFolder(folder: readonly string[]): string[] {
+  return folder
+    .map((name) => cleanTitle(name))
+    .filter((name) => name !== '')
+    .slice(0, MAX_BOOKMARK_FOLDER_DEPTH)
 }
 
 function entryOf(row: Row): BookmarkEntry | null {
-  const { id, url, title } = row
+  const { id, url, title, folder } = row
   if (typeof id !== 'number' || typeof url !== 'string' || typeof title !== 'string') return null
-  return { id, url, title }
+  const path = typeof folder === 'string' && folder !== '' ? folder.split(SEPARATOR) : []
+  return { id, url, title, folder: path }
+}
+
+/** A bookmark to add in bulk (from another browser or a backup). */
+export interface BookmarkImport {
+  url: string
+  title: string
+  folder: readonly string[]
+  /** Identity in its source (Chrome's guid); a key already taken is skipped. */
+  key?: string
 }
 
 /**
- * The bookmarks (table `bookmarks`), one flat list in the user's order.
- * Websites only, like the history. Every change is announced to the
- * windows (bookmark bar, star, bookmarks page).
+ * The bookmarks (table `bookmarks`), one list in the user's order; each has a
+ * folder path ([] = top level). Websites only, like the history. Every change
+ * is announced to the windows (bookmark bar, star, bookmarks page).
  */
 export class BookmarkStore {
   private readonly listeners = new Set<(list: BookmarkEntry[]) => void>()
@@ -30,15 +52,16 @@ export class BookmarkStore {
   /** All bookmarks, in order. */
   list(): BookmarkEntry[] {
     const rows = this.db
-      .prepare('SELECT id, url, title FROM bookmarks ORDER BY position, id')
+      .prepare('SELECT id, url, title, folder FROM bookmarks ORDER BY position, id')
       .all() as unknown as Row[]
     return rows.map(entryOf).filter((entry) => entry !== null)
   }
 
   /** The bookmark of this exact address, or null. */
   find(url: string): BookmarkEntry | null {
-    const row = this.db.prepare('SELECT id, url, title FROM bookmarks WHERE url = ?').get(url) as
-      Row | undefined
+    const row = this.db
+      .prepare('SELECT id, url, title, folder FROM bookmarks WHERE url = ?')
+      .get(url) as Row | undefined
     return row ? entryOf(row) : null
   }
 
@@ -62,7 +85,68 @@ export class BookmarkStore {
       .prepare('INSERT INTO bookmarks (url, title, position, created_at) VALUES (?, ?, ?, ?)')
       .run(url, name, position, this.now())
     this.changed()
-    return { id: Number(result.lastInsertRowid), url, title: name }
+    return { id: Number(result.lastInsertRowid), url, title: name, folder: [] }
+  }
+
+  /**
+   * Adds many bookmarks at the end, in order, in one transaction with one
+   * announcement. Skipped: addresses already bookmarked, non-web addresses,
+   * keys of `source` taken before (deleted ones stay deleted), and everything
+   * past MAX_BOOKMARKS. Every key seen is remembered.
+   */
+  importMany(
+    items: readonly BookmarkImport[],
+    source: string | null = null
+  ): { added: number; skipped: number } {
+    const known = new Set(this.list().map((entry) => entry.url))
+    let count = known.size
+    const last = this.db.prepare('SELECT MAX(position) AS last FROM bookmarks').get() as
+      { last?: unknown } | undefined
+    let position = typeof last?.last === 'number' ? last.last + 1 : 0
+    const insert = this.db.prepare(
+      'INSERT INTO bookmarks (url, title, position, created_at, folder) VALUES (?, ?, ?, ?, ?)'
+    )
+    const seen = this.db.prepare(
+      'SELECT 1 AS hit FROM bookmark_imports WHERE source = ? AND key = ?'
+    )
+    const remember = this.db.prepare(
+      'INSERT OR IGNORE INTO bookmark_imports (source, key) VALUES (?, ?)'
+    )
+    let added = 0
+    let skipped = 0
+    const now = this.now()
+    this.db.exec('BEGIN')
+    try {
+      for (const item of items) {
+        // Full: nothing is remembered, so these come with a later import.
+        if (count >= MAX_BOOKMARKS) {
+          skipped++
+          continue
+        }
+        if (source !== null && item.key !== undefined) {
+          if (seen.get(source, item.key)) {
+            skipped++
+            continue
+          }
+          remember.run(source, item.key)
+        }
+        if (!isRecordable(item.url) || known.has(item.url)) {
+          skipped++
+          continue
+        }
+        const name = cleanTitle(item.title) || typedForm(item.url).replace(/\/$/, '')
+        insert.run(item.url, name, position++, now, cleanFolder(item.folder).join(SEPARATOR))
+        known.add(item.url)
+        count++
+        added++
+      }
+      this.db.exec('COMMIT')
+    } catch (error) {
+      this.db.exec('ROLLBACK')
+      throw error
+    }
+    if (added > 0) this.changed()
+    return { added, skipped }
   }
 
   /** Ctrl+D / the star: bookmarks the page, or removes its bookmark. Returns whether it is bookmarked now. */
@@ -121,7 +205,7 @@ export class BookmarkStore {
     if (typed === '') return []
     const rows = this.db
       .prepare(
-        `SELECT id, url, title FROM bookmarks
+        `SELECT id, url, title, folder FROM bookmarks
          WHERE url LIKE ? ESCAPE '\\' OR title LIKE ? ESCAPE '\\'
          ORDER BY position, id LIMIT 100`
       )

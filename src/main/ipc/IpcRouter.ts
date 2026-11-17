@@ -15,7 +15,7 @@ import type {
 import { IpcChannel, type DownloadAction, type DownloadEntry } from '@shared/ipc'
 import type { PermissionAnswer, SitePermissionEntry, SitePermissionKind } from '@shared/permissions'
 import type { Settings, SettingKey, WeatherPlace } from '@shared/settings'
-import type { BookmarkEntry } from '@shared/bookmarks'
+import type { BookmarkEntry, BookmarkImportResult } from '@shared/bookmarks'
 import type { ReadingEntry } from '@shared/reading-list'
 import type { FirePreview, FireRange, FireResult, FireSuggestionAnswer } from '@shared/fire'
 import type { ZoomAction } from '@shared/page-tools'
@@ -45,6 +45,7 @@ import {
   readingSetReadArgs,
   bookmarkMoveArgs,
   bookmarkOpenArgs,
+  bookmarkFolderArgs,
   bookmarkRenameArgs,
   captureFinishArgs,
   findArgs,
@@ -182,6 +183,8 @@ export interface WindowTargets {
   answerFireSuggestion(answer: FireSuggestionAnswer): boolean
   /** Native privacy dashboard menu for the active tab's page; false if it shows no website. */
   showShieldMenu(): boolean
+  /** Native menu of a bookmark bar folder (its bookmarks and folders); [] = all bookmarks ("»"). */
+  showBookmarkFolder(folder: string[]): boolean
   /** Answer to the look-alike warning shown in this window; false when none is shown. */
   answerLookalike(answer: LookalikeAnswer): boolean
   /** The password bar of this window (PasswordBar). */
@@ -210,6 +213,11 @@ export interface AppServices {
   passwords: PasswordService
   /** The moving / backup file (BackupService). */
   backup: Pick<BackupService, 'create' | 'restore'>
+  /** Taking bookmarks from Chrome or an HTML file (BookmarkImporter). */
+  bookmarkImport: {
+    fromChrome(): Promise<BookmarkImportResult>
+    fromHtmlFile(parent: unknown): Promise<BookmarkImportResult>
+  }
   /** The bookmarks (BookmarkStore). */
   bookmarks: {
     list(): BookmarkEntry[]
@@ -474,6 +482,15 @@ export class IpcRouter {
       this.services.readingList.remove(id)
     )
     this.handle(IpcChannel.readingClearRead, noArgs, () => this.services.readingList.clearRead())
+    this.handle(IpcChannel.bookmarksFolderMenu, bookmarkFolderArgs, (_target, [folder], window) =>
+      window.showBookmarkFolder(folder)
+    )
+    this.handle(IpcChannel.bookmarksImportChrome, noArgs, () =>
+      this.services.bookmarkImport.fromChrome()
+    )
+    this.handle(IpcChannel.bookmarksImportHtml, noArgs, (target) =>
+      this.services.bookmarkImport.fromHtmlFile(target.parentWindow())
+    )
     this.handle(IpcChannel.bookmarksRemove, bookmarkIdArgs, (_target, [id]) =>
       this.services.bookmarks.remove(id)
     )

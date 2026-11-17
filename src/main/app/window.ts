@@ -1,5 +1,7 @@
 /// <reference types="electron-vite/node" />
 import { join } from 'node:path'
+import { folderMenuTemplate } from '../bookmarks/folder-menu'
+import { classifyWebNavigation } from './url-policy'
 import appIcon from '../../../resources/icon.png?asset'
 import { app, BaseWindow, Menu, nativeTheme, screen, WebContentsView, type Session } from 'electron'
 import { PdfBasket } from '../capture/PdfBasket'
@@ -643,6 +645,18 @@ export function createMainWindow(deps: WindowDeps, kind: WindowKind): BaseWindow
     addToReadingList,
     passwordBar,
     answerLookalike,
+    showBookmarkFolder: (folder) => {
+      if (win.isDestroyed()) return false
+      Menu.buildFromTemplate(
+        folderMenuTemplate(bookmarks.list(), folder, (id) => {
+          const url = bookmarks.urlOf(id)
+          if (url !== null && classifyWebNavigation(url) === 'allow') {
+            tabs.navigateInput({ kind: 'url', url })
+          }
+        })
+      ).popup({ window: win })
+      return true
+    },
     showShieldMenu: () => {
       const page = tabs.activePage()
       if (!page || win.isDestroyed()) return false

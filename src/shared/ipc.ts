@@ -200,6 +200,12 @@ export const IpcChannel = {
   bookmarksRename: 'bookmarks:rename',
   /** UI -> main: move a bookmark (id, position). */
   bookmarksMove: 'bookmarks:move',
+  /** UI -> main: native menu of a bookmark bar folder (folder path); returns whether shown. */
+  bookmarksFolderMenu: 'bookmarks:folder-menu',
+  /** UI -> main: take bookmarks from Chrome's file on this computer; returns BookmarkImportResult. */
+  bookmarksImportChrome: 'bookmarks:import-chrome',
+  /** UI -> main: take bookmarks from an HTML file (main opens the dialog); returns BookmarkImportResult. */
+  bookmarksImportHtml: 'bookmarks:import-html',
   /** main -> UI: the bookmarks changed (BookmarkEntry[]). */
   bookmarksChanged: 'bookmarks:changed',
   /** UI -> main: the reading list, newest first (returns ReadingEntry[]). */

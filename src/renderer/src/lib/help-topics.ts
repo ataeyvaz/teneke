@@ -265,9 +265,19 @@ export const HELP_TOPICS: readonly HelpTopic[] = [
         heading: 'Yer imi çubuğu',
         steps: [
           'Yer imlerin adres çubuğunun altında ince bir şerit olarak dizilir; tıklayınca açılır, orta tuşla ya da Ctrl ile tıklayınca yeni sekmede açılır.',
-          'Çubuk normalde yalnız yeni sekmede görünür. Her sayfada görmek için Ctrl+Shift+B’ye bas ya da Ayarlar’daki “Yer imleri” bölümünden seç.'
+          'Çubuk normalde yalnız yeni sekmede görünür. Her sayfada görmek için Ctrl+Shift+B’ye bas ya da Ayarlar’daki “Yer imleri” bölümünden seç.',
+          '📁 ile başlayan düğmeler klasördür: tıklayınca içindekiler menü olarak açılır. Çubuğa sığmayanlar en sağdaki » düğmesindedir.'
         ],
         setting: 'bookmarks'
+      },
+      {
+        heading: 'Chrome’dan yer imlerini almak',
+        steps: [
+          'Ctrl+Shift+O ile Yer imleri sayfasını aç ve “Chrome’dan al”a bas. Chrome’daki yer imlerin klasörleriyle gelir; Chrome’un çubuğundakiler Teneke’nin çubuğuna gelir.',
+          'Bundan sonra Teneke her açıldığında Chrome’a (ve Google hesabına, örneğin telefondan) eklenen yeni yer imlerini de alır. İstemezsen aynı yerdeki kutunun işaretini kaldır.',
+          'Edge, Firefox ya da başka bir tarayıcıdan: o tarayıcıda yer imlerini HTML dosyası olarak dışa aktar, sonra “HTML dosyasından al…”a bas.'
+        ],
+        note: 'Teneke Chrome’un dosyasını yalnızca okur, Chrome’a bir şey yazmaz; Teneke’de eklediğin yer imi Chrome’a gitmez. Burada sildiğin bir yer imi Chrome’da dursa da geri gelmez. Google oturumu ya da şifre gerekmez.'
       },
       {
         heading: 'Yer imlerini düzenlemek',
