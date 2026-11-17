@@ -144,10 +144,10 @@ test('⚙ opens the settings panel over the page; choices are saved; Esc closes 
 
   const homepage = panel.getByLabel('Ana sayfa adresi')
   await homepage.fill('kedi mama')
-  await panel.getByRole('button', { name: 'Kaydet' }).click()
+  await panel.getByRole('button', { name: 'Kaydet', exact: true }).click()
   await expect(panel.getByRole('status')).toContainText('web adresi değil')
   await homepage.fill(`${new URL(site.origin).host}/second`)
-  await panel.getByRole('button', { name: 'Kaydet' }).click()
+  await panel.getByRole('button', { name: 'Kaydet', exact: true }).click()
   await expect(panel.getByRole('status')).toContainText('Kaydedildi')
   expect((await stored()).homepage).toBe(`${site.origin}/second`)
 

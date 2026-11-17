@@ -146,7 +146,8 @@ test('the privacy shield counts what was blocked on the page, says whose, and sw
     .poll(async () => (await ui.evaluate(() => window.teneke.getSettings())).adBlocker.allowedSites)
     .toEqual(['127.0.0.1'])
   const page = await contentPage(app)
-  await expect.poll(() => page.evaluate(() => window.trackerRan)).toBe(true)
+  // The page is reloading: asked while it is replaced, it has no answer yet.
+  await expect.poll(() => page.evaluate(() => window.trackerRan).catch(() => undefined)).toBe(true)
   await expect(shield).toHaveAttribute('title', /engelleme kapalı/)
   await expect(shield.getByTestId('shield-count')).toHaveCount(0)
 
