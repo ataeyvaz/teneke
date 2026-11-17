@@ -36,6 +36,12 @@ import { siteOf } from '../permissions/permission-policy'
 import { siteMenuTemplate } from '../permissions/site-menu'
 import { shieldMenuTemplate, type ShieldBlocking } from '../blocker/shield-menu'
 import { PasswordBar } from '../passwords/PasswordBar'
+import {
+  MAX_LOOKALIKE_TRUSTED,
+  type LookalikeAnswer,
+  type LookalikeWarning
+} from '@shared/lookalike'
+import { loginSite } from '../fire/login-watch'
 import type { PasswordService } from '../passwords/PasswordService'
 import type { Vault } from '../passwords/Vault'
 import type { PageShield } from '../blocker/PageShield'
@@ -99,6 +105,8 @@ export interface WindowDeps {
   /** The password vault (pages: saving and filling) and its settings panel service. */
   vault: Vault
   passwords: PasswordService
+  /** Look-alike guard: the warning for a page address, or null. */
+  lookalikeFor: (pageUrl: string) => LookalikeWarning | null
   bookmarks: BookmarkStore
   readingList: ReadingListStore
   pageTranslation: TabManagerOptions['pageTranslation']
@@ -218,6 +226,48 @@ export function createMainWindow(deps: WindowDeps, kind: WindowKind): BaseWindow
   }
   scheduleClock()
 
+  // Look-alike guard: the active page's warning (a closed one stays closed
+  // for that site until the window closes).
+  let lookalike: LookalikeWarning | null = null
+  let lookalikeUrl: string | null = null
+  const dismissedLookalikes = new Set<string>()
+  const sendLookalike = (): void => {
+    if (!uiView.webContents.isDestroyed()) {
+      uiView.webContents.send(IpcChannel.lookalikeWarning, lookalike)
+    }
+  }
+  const updateLookalike = (pageUrl: string | null): void => {
+    if (pageUrl === lookalikeUrl) return
+    lookalikeUrl = pageUrl
+    const found = pageUrl === null ? null : deps.lookalikeFor(pageUrl)
+    const next = found !== null && !dismissedLookalikes.has(found.site) ? found : null
+    if (JSON.stringify(next) === JSON.stringify(lookalike)) return
+    lookalike = next
+    sendLookalike()
+  }
+  const siteNameOf = (pageUrl: string): string | null => {
+    try {
+      return loginSite(new URL(pageUrl).hostname)
+    } catch {
+      return null
+    }
+  }
+  const answerLookalike = (answer: LookalikeAnswer): boolean => {
+    const shown = lookalike
+    if (shown === null || lookalikeUrl === null) return false
+    if (answer === 'trust') {
+      const site = siteNameOf(lookalikeUrl)
+      const trustedSites = settings.get().lookalikeTrusted
+      if (site !== null && !trustedSites.includes(site)) {
+        settings.set('lookalikeTrusted', [...trustedSites, site].slice(-MAX_LOOKALIKE_TRUSTED))
+      }
+    }
+    dismissedLookalikes.add(shown.site)
+    lookalike = null
+    sendLookalike()
+    return true
+  }
+
   const sendTabState = (state: TabState): void => {
     if (win.isDestroyed()) return
     if (pageTitle !== state.title) {
@@ -225,6 +275,7 @@ export function createMainWindow(deps: WindowDeps, kind: WindowKind): BaseWindow
       updateTitle()
     }
     if (!uiView.webContents.isDestroyed()) uiView.webContents.send(IpcChannel.tabState, state)
+    updateLookalike(state.startPage ? null : state.url)
   }
   // HTML fullscreen (video players, games): the page covers the whole screen
   // and the toolbar is hidden. Esc (handled by Chromium) leaves it again.
@@ -574,6 +625,7 @@ export function createMainWindow(deps: WindowDeps, kind: WindowKind): BaseWindow
     answerFireSuggestion,
     addToReadingList,
     passwordBar,
+    answerLookalike,
     showShieldMenu: () => {
       const page = tabs.activePage()
       if (!page || win.isDestroyed()) return false
@@ -698,6 +750,7 @@ export function createMainWindow(deps: WindowDeps, kind: WindowKind): BaseWindow
     sendBookmarks()
     if (fireSuggestion !== null) sendFireSuggestion()
     uiView.webContents.send(IpcChannel.passwordPrompt, passwordBar.current())
+    sendLookalike()
     uiView.webContents.send(IpcChannel.vaultState, deps.vault.state())
     applyTheme()
   })

@@ -21,6 +21,7 @@ import type { FirePreview, FireRange, FireResult, FireSuggestionAnswer } from '@
 import type { ZoomAction } from '@shared/page-tools'
 import { aboutInfo } from '../app/about'
 import type { PasswordBar } from '../passwords/PasswordBar'
+import type { LookalikeAnswer } from '@shared/lookalike'
 import type { PasswordService } from '../passwords/PasswordService'
 import {
   HISTORY_PAGE_SIZE,
@@ -48,6 +49,7 @@ import {
   fireRangeArgs,
   fireSuggestionArgs,
   passwordSaveArgs,
+  lookalikeAnswerArgs,
   masterPasswordArgs,
   credentialIdArgs,
   changePasswordArgs,
@@ -175,6 +177,8 @@ export interface WindowTargets {
   answerFireSuggestion(answer: FireSuggestionAnswer): boolean
   /** Native privacy dashboard menu for the active tab's page; false if it shows no website. */
   showShieldMenu(): boolean
+  /** Answer to the look-alike warning shown in this window; false when none is shown. */
+  answerLookalike(answer: LookalikeAnswer): boolean
   /** The password bar of this window (PasswordBar). */
   passwordBar: Pick<PasswordBar, 'answerSave' | 'unlockAndFill' | 'choose' | 'dismiss'>
 }
@@ -485,6 +489,9 @@ export class IpcRouter {
     )
     // Password manager. The bar acts on the page main remembers; the list's
     // permission belongs to the window's UI (its targets object).
+    this.handle(IpcChannel.lookalikeAnswer, lookalikeAnswerArgs, (_t, [answer], window) =>
+      window.answerLookalike(answer)
+    )
     this.handle(IpcChannel.passwordSaveAnswer, passwordSaveArgs, (_t, [answer], window) =>
       window.passwordBar.answerSave(answer)
     )

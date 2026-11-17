@@ -22,6 +22,7 @@ import {
 } from '@shared/capture'
 import { SETTING_SCHEMAS } from '../settings/settings-schema'
 import { loginOrigin } from '../passwords/login-origin'
+import { LOOKALIKE_ANSWERS } from '@shared/lookalike'
 import {
   MAX_MASTER_PASSWORD_LENGTH,
   MAX_SITE_PASSWORD_LENGTH,
@@ -194,3 +195,5 @@ export const neverOriginArgs = z.tuple([
     .max(300)
     .refine((origin) => loginOrigin(origin) === origin, 'Must be a login origin')
 ])
+
+export const lookalikeAnswerArgs = z.tuple([z.enum(LOOKALIKE_ANSWERS)])

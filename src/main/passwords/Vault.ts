@@ -265,6 +265,14 @@ export class Vault {
     )
   }
 
+  /** Origins with saved logins (works while locked: the look-alike guard trusts them). */
+  savedOrigins(): string[] {
+    const rows = this.db.prepare('SELECT DISTINCT origin FROM credentials').all() as {
+      origin: string
+    }[]
+    return rows.map((row) => row.origin)
+  }
+
   /** The saved logins of an origin, newest first; empty while locked. */
   accountsFor(origin: string): Account[] {
     const key = this.key

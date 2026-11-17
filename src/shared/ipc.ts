@@ -138,6 +138,10 @@ export const IpcChannel = {
   uiTheme: 'ui:theme',
   /** UI -> main: the answer to the offer shown (FireSuggestionAnswer); returns whether one was shown. */
   fireSuggestionAnswer: 'fire:suggestion-answer',
+  /** main -> UI: the active page imitates a trusted site (LookalikeWarning | null). */
+  lookalikeWarning: 'lookalike:warning',
+  /** UI -> main: "trust this site" or close the warning (LookalikeAnswer). */
+  lookalikeAnswer: 'lookalike:answer',
   /** main -> UI: the password bar of the active window (PasswordPrompt | null). */
   passwordPrompt: 'passwords:prompt',
   /** main -> UI: the vault opened, locked, was created or deleted (VaultState). */

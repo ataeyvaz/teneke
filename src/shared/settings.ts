@@ -170,6 +170,10 @@ export interface Settings {
   restoreSession: boolean
   /** Warn before deceptive (phishing) and malicious sites (lists checked on this computer). */
   safeBrowsing: boolean
+  /** Warn when a page's address imitates a trusted site (saved password, bookmark, well-known). */
+  lookalikeGuard: boolean
+  /** Sites the user said they trust despite the look-alike warning ("example.com"). */
+  lookalikeTrusted: string[]
   /** Download big files over several connections at once (applies after a restart). */
   parallelDownloads: boolean
 }
@@ -237,6 +241,9 @@ export const DEFAULT_SETTINGS: Settings = {
   // Owner decision 2026-11-15: continue where you left off.
   restoreSession: true,
   safeBrowsing: true,
+  // Owner request 2026-11-17 ("benzer site kalkanı"): on.
+  lookalikeGuard: true,
+  lookalikeTrusted: [],
   // Owner decision 2026-11-12: experimental, off by default.
   parallelDownloads: false
 }

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { PasswordPromptBar } from './components/PasswordPromptBar'
+import { LookalikeBar } from './components/LookalikeBar'
 import type { DownloadEntry, Rect, TabList, TabState } from '@shared/ipc'
 import type { CaptureFrame, PdfBasketItem } from '@shared/capture'
 import { PERMISSION_BAR_HEIGHT } from '@shared/constants'
@@ -582,6 +583,7 @@ export function App(): React.JSX.Element {
           setPanel(downloadsOpen ? null : 'downloads')
         }}
       />
+      <LookalikeBar />
       <PasswordPromptBar />
       {fireSuggestion !== null && (
         <div

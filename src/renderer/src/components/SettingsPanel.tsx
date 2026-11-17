@@ -545,6 +545,50 @@ export function SettingsPanel({
               run('setSetting', window.teneke.setSetting('safeBrowsing', enabled))
             }}
           />
+          <div className="mt-4">
+            <Toggle
+              label="Benzer adresli sitelerde uyar"
+              hint="Şifresini kaydettiğin, yer imine eklediğin ya da bilinen bir siteye (bankalar, e-Devlet, alışveriş) benzeyen adreslerde araç çubuğunda kırmızı uyarı çıkar: “garanti-giris.com”, “paypa1.com” gibi. Bilgisayarında karşılaştırılır."
+              checked={settings.lookalikeGuard}
+              onChange={(enabled) => {
+                run('setSetting', window.teneke.setSetting('lookalikeGuard', enabled))
+              }}
+            />
+          </div>
+          {settings.lookalikeTrusted.length > 0 && (
+            <div className="mt-4">
+              <h3 className="mb-2 text-sm font-medium text-neutral-300">
+                Benzer olsa da güvendiğin siteler
+              </h3>
+              <ul aria-label="Benzer olsa da güvendiğin siteler" className="space-y-1">
+                {settings.lookalikeTrusted.map((site) => (
+                  <li
+                    key={site}
+                    className="flex items-center justify-between rounded-lg bg-neutral-800 px-3 py-1.5 text-sm"
+                  >
+                    <span className="break-all">{site}</span>
+                    <button
+                      type="button"
+                      aria-label={`${site} için yeniden uyar`}
+                      title="Bu sitede yeniden uyar"
+                      className="rounded-full px-2 text-neutral-400 hover:bg-neutral-700 hover:text-neutral-100 focus-visible:outline-2 focus-visible:outline-sky-500"
+                      onClick={() => {
+                        run(
+                          'setSetting',
+                          window.teneke.setSetting(
+                            'lookalikeTrusted',
+                            settings.lookalikeTrusted.filter((s) => s !== site)
+                          )
+                        )
+                      }}
+                    >
+                      ✕
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
         </Section>
 
         <Section

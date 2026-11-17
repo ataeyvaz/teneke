@@ -23,6 +23,8 @@ import { DarkPages, isDarkFor, webHostOf, withSiteDark } from './tabs/dark-pages
 import { Vault } from './passwords/Vault'
 import { PasswordService } from './passwords/PasswordService'
 import { readImportFile } from './passwords/import-dialog'
+import { KNOWN_SITES, lookalikeOf } from './safety/lookalike'
+import { loginSite } from './fire/login-watch'
 import { trackingParamsRule } from './sessions/tracking-params'
 import { FireService } from './fire/FireService'
 import { isProtected, withFireproof } from './fire/fire-policy'
@@ -43,6 +45,7 @@ import { ReadingListStore } from './reading/ReadingListStore'
 import { autoUpdater } from 'electron-updater'
 import { testEngine, Updater, UPDATE_TEST_ENV } from './updater/Updater'
 import { IpcChannel } from '@shared/ipc'
+import type { LookalikeWarning } from '@shared/lookalike'
 import { SafeBrowsing, THREATS_TEST_ENV } from './safety/SafeBrowsing'
 import { SessionRecorder, SessionStore } from './session/SessionRecorder'
 import { WindowStateStore, windowPlacement } from './app/window-state'
@@ -442,6 +445,32 @@ if (!app.requestSingleInstanceLock()) {
       powerMonitor.on('suspend', () => {
         vault.lock()
       })
+      // Look-alike guard: sites the user trusts are those with a saved
+      // password or a bookmark, plus well-known ones (all on this computer).
+      const lookalikeFor = (pageUrl: string): LookalikeWarning | null => {
+        if (!settings.get().lookalikeGuard) return null
+        let hostname: string
+        try {
+          const url = new URL(pageUrl)
+          if (url.protocol !== 'https:' && url.protocol !== 'http:') return null
+          hostname = url.hostname
+        } catch {
+          return null
+        }
+        const sites = new Set<string>(KNOWN_SITES)
+        for (const address of [
+          ...vault.savedOrigins(),
+          ...bookmarks.list().map((entry) => entry.url)
+        ]) {
+          try {
+            const site = loginSite(new URL(address).hostname)
+            if (site !== null) sites.add(site)
+          } catch {
+            // Not an address: nothing to trust.
+          }
+        }
+        return lookalikeOf(hostname, [...sites], settings.get().lookalikeTrusted)
+      }
       const ipc = new IpcRouter(ui.origin, {
         updates: updater,
         passwords,
@@ -524,6 +553,7 @@ if (!app.requestSingleInstanceLock()) {
         siteDarkMode,
         vault,
         passwords,
+        lookalikeFor,
         shield,
         networkActivity,
         bookmarks,

@@ -537,6 +537,16 @@ export const HELP_TOPICS: readonly HelpTopic[] = [
     summary: 'Şifreli bağlantı, güvenli DNS, sertifika uyarıları ve adres çubuğundaki işaretler.',
     recipes: [
       {
+        heading: 'Benzer adresli sahte siteler',
+        steps: [
+          'Adres, güvendiğin bir siteye benziyorsa (garanti-giris.com, paypa1.com, turkiye.gov.com gibi) araç çubuğunda kırmızı “Dikkat: bu site … değil” uyarısı çıkar.',
+          'Uyarı çıktıysa o sayfaya şifre, kart ya da kimlik bilgisi girme; siteye kendin adresini yazarak git.',
+          'Siteyi tanıyorsan uyarıdaki “Güveniyorum” düğmesine bas; kapatmak için Ayarlar’daki “Sahte ve zararlı site uyarısı” bölümü.'
+        ],
+        note: 'Güvenilen siteler: şifresini kaydettiklerin, yer imlerin ve bilinen bankalar, e-Devlet, alışveriş ve kargo siteleri. Karşılaştırma bilgisayarında yapılır.',
+        setting: 'safe-browsing'
+      },
+      {
         heading: 'Adres çubuğundaki işaretler',
         steps: [
           'Yeşil kilit: bağlantı şifreli (HTTPS).',

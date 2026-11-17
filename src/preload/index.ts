@@ -20,6 +20,7 @@ import type { ReadingEntry } from '@shared/reading-list'
 import type { FirePreview, FireRange, FireResult, FireSuggestionAnswer } from '@shared/fire'
 import type { FindResult, ZoomAction } from '@shared/page-tools'
 import type { AboutInfo } from '@shared/about'
+import type { LookalikeAnswer, LookalikeWarning } from '@shared/lookalike'
 import type {
   ChangePasswordResult,
   ImportOutcome,
@@ -273,6 +274,18 @@ const api = {
    * Password manager. Master and site passwords go to main only when the
    * user typed them; the list is opened with the master password every time.
    */
+  /** Look-alike warning: trust the site or close the warning; main knows which site. */
+  lookalikeAnswer: (answer: LookalikeAnswer): Promise<boolean> =>
+    request<boolean>(IpcChannel.lookalikeAnswer, answer),
+  onLookalikeWarning: (listener: (warning: LookalikeWarning | null) => void): (() => void) => {
+    const handler = (_event: IpcRendererEvent, warning: LookalikeWarning | null): void => {
+      listener(warning)
+    }
+    ipcRenderer.on(IpcChannel.lookalikeWarning, handler)
+    return () => {
+      ipcRenderer.removeListener(IpcChannel.lookalikeWarning, handler)
+    }
+  },
   passwordSaveAnswer: (answer: SaveAnswer): Promise<boolean> =>
     request<boolean>(IpcChannel.passwordSaveAnswer, answer),
   passwordUnlockPage: (password: string): Promise<VaultAttempt> =>
