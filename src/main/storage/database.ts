@@ -64,7 +64,35 @@ const MIGRATIONS: readonly string[] = [
      added_at INTEGER NOT NULL,
      read_at  INTEGER
    ) STRICT;
-   CREATE INDEX reading_list_by_time ON reading_list (added_at)`
+   CREATE INDEX reading_list_by_time ON reading_list (added_at)`,
+  // 8: the password vault (src/main/passwords). Only the locks of the vault
+  // key and encrypted blobs; a credential's origin is plain so a locked vault
+  // can still tell "this page has a saved login" (like Chrome). `sealed`:
+  // added while locked, with the public key (moved under the vault key on unlock).
+  `CREATE TABLE vault (
+     id            INTEGER PRIMARY KEY CHECK (id = 1),
+     format        INTEGER NOT NULL,
+     kdf           TEXT NOT NULL,
+     password_salt BLOB NOT NULL,
+     password_lock BLOB NOT NULL,
+     recovery_salt BLOB NOT NULL,
+     recovery_lock BLOB NOT NULL,
+     public_key    BLOB NOT NULL,
+     private_lock  BLOB NOT NULL,
+     created_at    INTEGER NOT NULL
+   ) STRICT;
+   CREATE TABLE credentials (
+     id         INTEGER PRIMARY KEY,
+     origin     TEXT NOT NULL,
+     secret     BLOB NOT NULL,
+     sealed     INTEGER NOT NULL DEFAULT 0 CHECK (sealed IN (0, 1)),
+     created_at INTEGER NOT NULL,
+     updated_at INTEGER NOT NULL
+   ) STRICT;
+   CREATE INDEX credentials_by_origin ON credentials (origin);
+   CREATE TABLE password_never (
+     origin TEXT PRIMARY KEY
+   ) STRICT`
 ]
 
 /** Opens (or creates) the database file and brings its schema up to date. */

@@ -1,8 +1,27 @@
 # Şifre yöneticisi — tasarım taslağı (istişare)
 
-Durum: **taslak, kod yok — BEKLEMEDE (kullanıcı daha düşünecek, 2026-11-17; bkz. §8).** Karar (kullanıcı, 2026-11-17): kendi şifre yöneticimiz,
+Durum: **kararlar alındı (2026-11-17, bkz. §0), kod yok — uygulama planı (§7) onay bekliyor.** Karar (kullanıcı, 2026-11-17): kendi şifre yöneticimiz,
 **kasa ana şifreyle kilitli** (seçenek 2), kurtarma koduyla. Windows Hello kullanılmaz
 (kullanıcı güvenmiyor). Aşağıdaki açık sorular kararlaşınca uygulamaya geçilir.
+
+## 0. Kararlar (kullanıcı, 2026-11-17 — beklemeden çıkıldı)
+
+- Kullanıcı önce Google Şifre Yöneticisi'ni istedi; kullanılamıyor (Electron'da yok, Google 2021'de
+  Chrome eşitlemesini diğer tarayıcılara kapattı, dışarıya açık bir erişim yolu yok). Google'dan
+  geçiş: passwords.google.com → dışa aktar (CSV) → Teneke içe aktarır.
+- Kullanıcı şartları: (1) kayıtlı şifreler, kullanıcının belirlediği şifre girilmeden **görülemez**;
+  (2) giriş sayfasında **otomatik doldurulur**; (3) **panoya asla kopyalanmaz** (kopyala düğmesi yok);
+  (4) tuş kaydedici okuyamamalı → doldurma klavyesiz (değer doğrudan alana konur); kayıt anındaki
+  ilk yazış ve ana şifre yazımı tuş kaydediciye karşı korunamaz (kullanıcıya söylendi).
+- **Seçenek B seçildi:** kasa ana şifreyle **gerçekten şifreli** (DPAPI ile "hep açık" değil).
+  Ana şifre her açılışta değil, **gerektiği ilk anda** sorulur (kayıtlı şifresi olan giriş sayfası
+  ya da Ayarlar → Şifreler); Teneke kapanana kadar açık kalır. Kilitliyken de kaydedilebilir (İ1).
+  Kurtarma kodu var.
+- Kilitlenme: Teneke kapanınca **ve Windows kilitlenince / uykuya geçince** (kullanıcı kararı).
+- Varsayılanlar (itiraz gelmedi): ana şifre en az 12 karakter; gizli pencerede kayıt yok,
+  doldurma var; yangın düğmesi şifrelere dokunmaz.
+- Doldurma: yalnız tam aynı köken, yalnız HTTPS, yalnız görünen alanlar, yalnız ana çerçeve;
+  form kendiliğinden gönderilmez.
 
 ## 1. Nasıl çalışır (sade anlatım)
 
@@ -103,13 +122,36 @@ Durum: **taslak, kod yok — BEKLEMEDE (kullanıcı daha düşünecek, 2026-11-1
 4. Ana şifrenin en az uzunluğu: önerim **12 karakter** (ya da 4+ kelimelik cümle).
 5. Kurtarma kodu kaybolunca kasayı sıfırlama: tüm şifreler silinir — iki kez onaylı.
 
-## 7. Uygulama parçaları (karar sonrası)
+## 7. Uygulama planı (2026-11-17, onay bekliyor)
 
-1. Kasa çekirdeği (şifreleme, ana şifre, kurtarma kodu, kilit) + birim testleri 🔴
-2. Kaydetme önerisi (giriş algılama genişletmesi, ayrık dünya) 🔴
-3. Doldurma (anahtar simgesi, köken eşleşmesi, yalnız görünen alanlar) 🔴
-4. Ayarlar → Şifreler (liste, düzenle, göster, Chrome'dan aktar, yedek) 🔴
-5. Seçilen ekler (üretici, sızıntı denetimi …) + uçtan uca testler + güvenlik denetimi
+Her parça ayrı commit, kendi birim + uçtan uca testleriyle; 1–4 güvenlik denetimli.
+
+1. **Kasa çekirdeği** (`src/main/passwords/`, ekran yok): scrypt (ana şifre ve kurtarma kodu
+   → anahtar), rastgele kasa anahtarı iki kilitle saklı, AES-256-GCM kayıtlar, kilitliyken
+   ekleme için X25519 açık anahtar (kasa açılınca bekleyenler kasa anahtarına taşınır).
+   Veritabanı göçü 8 (`vault`, `credentials`). Açıkta duran: site adresi (kilitliyken "bu
+   sitede kayıtlı şifre var, sorayım" diyebilmek için — Chrome da böyle); kullanıcı adı ve
+   şifre şifreli. Testler: yanlış şifre, bozuk/değiştirilmiş kayıt, kurtarma, şifre değiştirme,
+   kilitli ekleme.
+2. **Kurulum ve kilit** — Ayarlar → Şifreler: ana şifre oluştur (en az 12, güç göstergesi),
+   kurtarma kodunu bir kez göster ("yazdım" onayı), kilit aç, şifre değiştir, kodla kurtar,
+   kasayı sıfırla (iki onay). Yanlış denemede artan bekleme. Kilit: Teneke kapanınca +
+   Windows kilitlenince/uykuda (`powerMonitor`). Ana şifre yalnız Teneke'nin kendi ekranında
+   sorulur, asla sayfanın içinde.
+3. **Kaydetme** — mevcut giriş algılayıcının (yangın düğmesi) üstüne: gerçek tık/Enter anında
+   ayrık dünyada kullanıcı adı + şifre okunur, sayfa ilerlerse adres çubuğunun altında
+   "Şifre kaydedilsin mi? Kaydet / Bu sitede asla" çıkar. Kilitliyken de kaydeder. Aynı
+   hesap varsa "güncellensin mi?". Gizli pencerede hiç.
+4. **Otomatik doldurma** — sayfa hazır olunca, yalnız tam aynı köken + HTTPS + ana çerçeve +
+   görünen alanlar; form gönderilmez. Kasa kilitliyse adres çubuğu altında ana şifre çubuğu
+   ("Bu sitede kayıtlı şifren var"). Birden çok hesapta seçim listesi. Klavye kullanılmaz.
+5. **Şifreler listesi** — her açılışta ana şifre yeniden sorulur (kasa açık olsa da): arama,
+   göster (yalnız tıklanan), düzenle, sil. **Kopyala yok.** Google/Chrome CSV içe aktarma
+   (sonra "dosyayı sil" uyarısı).
+
+Dürüst sınırlar: ilk girişte yazılan şifre ve ana şifre tuş kaydediciye karşı korunamaz; kasa
+açıkken doldurulmuş alan sayfanın kendi araçlarıyla görülebilir (Windows kilidi bunu daraltır);
+bilgisayar virüslüyse hiçbir tarayıcı tam koruyamaz.
 
 ## 8. Konuşulan fikirler (2026-11-17) — KONU BEKLEMEDE
 
