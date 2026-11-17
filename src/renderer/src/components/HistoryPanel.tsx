@@ -3,7 +3,8 @@ import {
   MAX_HISTORY_QUERY_LENGTH,
   type HistoryCursor,
   type HistoryEntry,
-  type OpenDisposition
+  type OpenDisposition,
+  HistoryTextMatch
 } from '@shared/history'
 import { groupByDay, hostLabel, timeLabel } from '../lib/history'
 import { run } from '../lib/ipc'
@@ -26,6 +27,8 @@ export function HistoryPanel({ onClose }: HistoryPanelProps): React.JSX.Element 
   const [entries, setEntries] = useState<HistoryEntry[] | null>(null)
   const [next, setNext] = useState<HistoryCursor | null>(null)
   const [confirmClear, setConfirmClear] = useState(false)
+  // Pages whose text has the searched words (kept on this computer).
+  const [textMatches, setTextMatches] = useState<HistoryTextMatch[]>([])
   // "Bugün" / "Dün" are counted from when the panel opened.
   const [now] = useState(() => Date.now())
 
@@ -45,6 +48,14 @@ export function HistoryPanel({ onClose }: HistoryPanelProps): React.JSX.Element 
           setNext(page.next)
         })
       )
+      if (query.trim() === '') setTextMatches([])
+      else
+        run(
+          'historySearchText',
+          window.teneke.historySearchText(query).then((found) => {
+            if (current) setTextMatches(found)
+          })
+        )
     }, SEARCH_DELAY_MS)
     return () => {
       current = false
@@ -152,6 +163,42 @@ export function HistoryPanel({ onClose }: HistoryPanelProps): React.JSX.Element 
           className="w-full rounded-lg bg-neutral-800 px-3 py-2 text-sm text-neutral-100 outline-none placeholder:text-neutral-500 focus-visible:outline-2 focus-visible:outline-sky-500"
         />
 
+        {textMatches.length > 0 && (
+          <section aria-label="Sayfa yazısında bulunanlar">
+            <h2 className="mb-1 text-sm font-semibold text-neutral-400">
+              Sayfa yazısında bulunanlar
+            </h2>
+            <ul className="divide-y divide-neutral-800 rounded-lg bg-neutral-800/50">
+              {textMatches.map((match) => (
+                <li key={match.url} className="px-3 py-2 text-sm">
+                  <button
+                    type="button"
+                    title={`${match.url}\nTıkla: aç · Ctrl+tıkla ya da orta tuş: yeni sekmede aç`}
+                    onClick={(event) => {
+                      run(
+                        'historyOpen',
+                        window.teneke.historyOpen(match.id, event.ctrlKey ? 'new-tab' : 'current')
+                      )
+                      if (!event.ctrlKey) onClose()
+                    }}
+                    onAuxClick={(event) => {
+                      if (event.button === 1) {
+                        run('historyOpen', window.teneke.historyOpen(match.id, 'new-tab'))
+                      }
+                    }}
+                    className="block w-full rounded text-left hover:underline focus-visible:outline-2 focus-visible:outline-sky-500"
+                  >
+                    <span className="block truncate text-neutral-100">
+                      {match.title === '' ? hostLabel(match.url) : match.title}
+                      <span className="ml-2 text-xs text-neutral-500">{hostLabel(match.url)}</span>
+                    </span>
+                    <span className="mt-0.5 block text-xs text-neutral-400">{match.snippet}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
         {entries === null ? (
           <p className="text-sm text-neutral-400">Yükleniyor…</p>
         ) : entries.length === 0 ? (

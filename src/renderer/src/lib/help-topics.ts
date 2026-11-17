@@ -197,6 +197,15 @@ export const HELP_TOPICS: readonly HelpTopic[] = [
     summary: 'Daha önce gittiğin sayfaları bulmak, açmak ve silmek.',
     recipes: [
       {
+        heading: 'Okuduğun bir yazıyı bulmak',
+        steps: [
+          '“Geçmiş” panelini aç (Ctrl+H) ve aklında kalan birkaç kelimeyi yaz; Türkçe harfleri yazmasan da olur (“bakim” = “bakım”).',
+          'Başlıklar yanında “Sayfa yazısında bulunanlar” bölümü çıkar: kelimenin geçtiği yerden bir parça gösterir.'
+        ],
+        note: 'Sayfa yazıları yalnız bu bilgisayarda tutulur ve geçmişle birlikte silinir. Giriş sayfaları, şifresi kayıtlı siteler, bankalar, e-posta ve devlet siteleri saklanmaz. Ayarlar’daki “Geçmiş” bölümünden kapatılır.',
+        setting: 'history'
+      },
+      {
         heading: 'Geçmişi açmak',
         steps: [
           'Ctrl+H’ye bas ya da Ayarlar’daki “Geçmiş” bölümünde “Geçmişi aç”a tıkla.',

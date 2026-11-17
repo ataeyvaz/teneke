@@ -31,7 +31,13 @@ import type {
   VaultAttempt,
   VaultState
 } from '@shared/passwords'
-import type { HistoryCursor, HistoryPage, OpenDisposition, Suggestion } from '@shared/history'
+import type {
+  HistoryCursor,
+  HistoryPage,
+  HistoryTextMatch,
+  OpenDisposition,
+  Suggestion
+} from '@shared/history'
 import type { TranslateAction } from '@shared/translation'
 import type {
   CaptureAction,
@@ -251,6 +257,8 @@ const api = {
   historyOpen: (id: number, disposition: OpenDisposition): Promise<boolean> =>
     request<boolean>(IpcChannel.historyOpen, id, disposition),
   historyRemove: (id: number): Promise<boolean> => request<boolean>(IpcChannel.historyRemove, id),
+  historySearchText: (query: string): Promise<HistoryTextMatch[]> =>
+    request<HistoryTextMatch[]>(IpcChannel.historySearchText, query),
   historyClear: (): Promise<void> => invoke(IpcChannel.historyClear),
   /** Fire button: only the time range is sent; main decides what is deleted. */
   firePreview: (range: FireRange): Promise<FirePreview> =>

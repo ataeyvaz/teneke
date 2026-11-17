@@ -1,4 +1,5 @@
-import type { HistoryCursor, HistoryEntry, HistoryPage } from '@shared/history'
+import type { HistoryCursor, HistoryEntry, HistoryPage, HistoryTextMatch } from '@shared/history'
+import { fold, ftsQuery, snippetOf } from './page-text'
 import type { Database } from '../storage/database'
 import { cleanTitle, isRecordable, likePattern, SAME_VISIT_MS, typedForm } from './history-policy'
 
@@ -119,7 +120,84 @@ export class HistoryStore {
   }
 
   clear(): void {
+    // The text first (one statement), so the history trigger finds nothing to do.
+    this.db.exec('DELETE FROM page_text')
     this.db.exec('DELETE FROM history')
+  }
+
+  /**
+   * Keeps the text of a visited page (replacing an older copy). Only for
+   * addresses in the history: the text leaves with their last visit.
+   */
+  savePageText(url: string, title: string, body: string): boolean {
+    if (
+      this.db.prepare('SELECT 1 AS found FROM history WHERE url = ? LIMIT 1').get(url) === undefined
+    ) {
+      return false
+    }
+    const clean = cleanTitle(title)
+    this.db.exec('BEGIN')
+    try {
+      this.db.prepare('DELETE FROM page_text WHERE url = ?').run(url)
+      const result = this.db
+        .prepare('INSERT INTO page_text (url, title, body, saved_at) VALUES (?, ?, ?, ?)')
+        .run(url, clean, body, this.now())
+      this.db
+        .prepare('INSERT INTO page_text_index (rowid, title, body) VALUES (?, ?, ?)')
+        .run(Number(result.lastInsertRowid), fold(clean), fold(body))
+      this.db.exec('COMMIT')
+    } catch (error) {
+      this.db.exec('ROLLBACK')
+      throw error
+    }
+    return true
+  }
+
+  /** Visited pages whose title or text has every word of `query`, best first. */
+  searchText(query: string, limit: number): HistoryTextMatch[] {
+    const match = ftsQuery(query)
+    if (match === null) return []
+    const rows = this.db
+      .prepare(
+        `SELECT p.url AS url, p.title AS title, p.body AS body,
+           (SELECT id FROM history h WHERE h.url = p.url ORDER BY visited_at DESC, id DESC LIMIT 1) AS id,
+           (SELECT MAX(visited_at) FROM history h WHERE h.url = p.url) AS visited_at
+         FROM page_text_index i JOIN page_text p ON p.id = i.rowid
+         WHERE page_text_index MATCH ?
+         ORDER BY rank LIMIT ?`
+      )
+      .all(match, limit) as {
+      url: unknown
+      title: unknown
+      body: unknown
+      id: unknown
+      visited_at: unknown
+    }[]
+    const matches: HistoryTextMatch[] = []
+    for (const row of rows) {
+      if (
+        typeof row.url !== 'string' ||
+        typeof row.title !== 'string' ||
+        typeof row.body !== 'string' ||
+        typeof row.id !== 'number' ||
+        typeof row.visited_at !== 'number'
+      ) {
+        continue
+      }
+      matches.push({
+        id: row.id,
+        url: row.url,
+        title: row.title,
+        snippet: snippetOf(row.body, query),
+        visitedAt: row.visited_at
+      })
+    }
+    return matches
+  }
+
+  /** Forgets every kept page text (the setting was turned off). */
+  clearPageText(): void {
+    this.db.exec('DELETE FROM page_text')
   }
 
   /** Origins ("https://example.com:8080") of the pages visited since `cutoff` (fire button). */

@@ -356,6 +356,16 @@ export function SettingsPanel({
               ))}
             </select>
           </label>
+          <div className="mt-4">
+            <Toggle
+              label="Gezdiğim sayfaların yazısında da ara"
+              hint="Geçmişte ararken sayfa başlığı yanında sayfanın yazısına da bakılır (“geçen hafta okuduğum kombi bakımı yazısı”). Yazılar yalnız bu bilgisayarda tutulur, geçmişle birlikte silinir. Giriş sayfaları, şifresi kayıtlı siteler, bankalar, e-posta ve devlet siteleri hiç saklanmaz. Kapatınca saklananlar silinir."
+              checked={settings.historyTextSearch}
+              onChange={(enabled) => {
+                run('setSetting', window.teneke.setSetting('historyTextSearch', enabled))
+              }}
+            />
+          </div>
           <div className="mt-3 flex flex-wrap gap-2">
             <Button onClick={onHistory}>Geçmişi aç (Ctrl+H)</Button>
           </div>

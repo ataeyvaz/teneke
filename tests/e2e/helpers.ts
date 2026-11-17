@@ -40,6 +40,15 @@ export const TEST_ICON_PNG =
 const PAGES: Record<string, { title: string; body: string }> = {
   '/': { title: 'Teneke Test Page', body: '<h1>first</h1>' },
   '/second': { title: 'Second Page', body: '<h1>second</h1>' },
+  // History text search: an article, and a login page with the same words.
+  '/article': {
+    title: 'Kombi rehberi',
+    body: '<h1>Kombi rehberi</h1><p>Kombinin yıllık bakımı nasıl yapılır? Petek temizliği ve basınç ayarı adım adım anlatılıyor.</p>'
+  },
+  '/login-article': {
+    title: 'Giriş',
+    body: '<p>Petek temizliği hesabınıza giriş yapın, basınç ayarı üyelere özeldir ve uzun bir açıklama.</p><input type="password">'
+  },
   // Cookie banners: which button was pressed lands in body[data-choice].
   '/cookie-known': {
     title: 'Known CMP',

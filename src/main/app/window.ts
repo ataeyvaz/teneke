@@ -36,6 +36,7 @@ import { siteOf } from '../permissions/permission-policy'
 import { siteMenuTemplate } from '../permissions/site-menu'
 import { shieldMenuTemplate, type ShieldBlocking } from '../blocker/shield-menu'
 import { PasswordBar } from '../passwords/PasswordBar'
+import { PageTextRecorder } from '../history/PageTextRecorder'
 import {
   MAX_LOOKALIKE_TRUSTED,
   type LookalikeAnswer,
@@ -105,6 +106,8 @@ export interface WindowDeps {
   /** The password vault (pages: saving and filling) and its settings panel service. */
   vault: Vault
   passwords: PasswordService
+  /** Whether a page's text may be kept for searching the history. */
+  pageTextAllowed: (pageUrl: string) => boolean
   /** Look-alike guard: the warning for a page address, or null. */
   lookalikeFor: (pageUrl: string) => LookalikeWarning | null
   bookmarks: BookmarkStore
@@ -378,6 +381,19 @@ export function createMainWindow(deps: WindowDeps, kind: WindowKind): BaseWindow
       openPanel('passwords')
     }
   })
+  // Searching the history by page text: normal windows only (they have a history).
+  const pageText = history
+    ? new PageTextRecorder({
+        allowed: deps.pageTextAllowed,
+        save: (pageUrl, title, text) => {
+          try {
+            history.savePageText(pageUrl, title, text)
+          } catch (error) {
+            console.warn('[history] Page text not kept:', error)
+          }
+        }
+      })
+    : null
   const unsubscribeVault = deps.vault.onChange(() => {
     passwordBar.vaultChanged()
     if (!uiView.webContents.isDestroyed()) {
@@ -397,6 +413,7 @@ export function createMainWindow(deps: WindowDeps, kind: WindowKind): BaseWindow
     },
     onPageCreated: (contents) => {
       passwordBar.attach(contents)
+      pageText?.attach(contents)
     },
     contentSession: privateSession ?? sessions.contentSession,
     homepage: () => settings.get().homepage,

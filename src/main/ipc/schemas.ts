@@ -197,3 +197,10 @@ export const neverOriginArgs = z.tuple([
 ])
 
 export const lookalikeAnswerArgs = z.tuple([z.enum(LOOKALIKE_ANSWERS)])
+
+export const historySearchTextArgs = z.tuple([
+  z
+    .string()
+    .max(MAX_HISTORY_QUERY_LENGTH)
+    .refine((value) => !/\p{Cc}/u.test(value), 'Control characters are not allowed')
+])

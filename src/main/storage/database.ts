@@ -92,7 +92,27 @@ const MIGRATIONS: readonly string[] = [
    CREATE INDEX credentials_by_origin ON credentials (origin);
    CREATE TABLE password_never (
      origin TEXT PRIMARY KEY
-   ) STRICT`
+   ) STRICT`,
+  // 9: text of visited pages for searching the history. `page_text` holds the
+  // page as written (snippets), `page_text_index` a folded copy for FTS5.
+  // When the last visit of an address leaves the history, its text goes too.
+  `CREATE TABLE page_text (
+     id       INTEGER PRIMARY KEY,
+     url      TEXT NOT NULL UNIQUE,
+     title    TEXT NOT NULL DEFAULT '',
+     body     TEXT NOT NULL,
+     saved_at INTEGER NOT NULL
+   ) STRICT;
+   CREATE VIRTUAL TABLE page_text_index USING fts5(
+     title, body, tokenize = 'unicode61 remove_diacritics 2'
+   );
+   CREATE TRIGGER page_text_gone AFTER DELETE ON page_text BEGIN
+     DELETE FROM page_text_index WHERE rowid = old.id;
+   END;
+   CREATE TRIGGER history_visit_gone AFTER DELETE ON history
+   WHEN NOT EXISTS (SELECT 1 FROM history WHERE url = old.url) BEGIN
+     DELETE FROM page_text WHERE url = old.url;
+   END`
 ]
 
 /** Opens (or creates) the database file and brings its schema up to date. */

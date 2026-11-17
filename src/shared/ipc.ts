@@ -124,6 +124,8 @@ export const IpcChannel = {
   historyList: 'history:list',
   /** UI -> main: open a visit (id, OpenDisposition); returns whether it was opened. */
   historyOpen: 'history:open',
+  /** UI -> main: visited pages whose text matches a search (query); returns HistoryTextMatch[]. */
+  historySearchText: 'history:search-text',
   /** UI -> main: delete one visit (id); returns whether it existed. */
   historyRemove: 'history:remove',
   /** UI -> main: delete the whole history. */

@@ -13,6 +13,16 @@ export interface HistoryEntry {
   visitedAt: number
 }
 
+/** A visited page whose text matches a search (newest visit's id opens it). */
+export interface HistoryTextMatch {
+  id: number
+  url: string
+  title: string
+  /** The words around the match, from the page as written. */
+  snippet: string
+  visitedAt: number
+}
+
 /** Where a page of the list starts: right after this visit. */
 export interface HistoryCursor {
   visitedAt: number

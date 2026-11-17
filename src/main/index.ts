@@ -483,6 +483,24 @@ if (!app.requestSingleInstanceLock()) {
         }
         return lookalikeOf(hostname, [...sites], settings.get().lookalikeTrusted)
       }
+      // Searching the history by page text: never login pages (checked in the
+      // page), sites with a saved password, banks / e-mail / well-known
+      // accounts, state sites (.gov.tr) — their pages hold private details.
+      const pageTextAllowed = (pageUrl: string): boolean => {
+        if (!settings.get().historyTextSearch) return false
+        let url: URL
+        try {
+          url = new URL(pageUrl)
+        } catch {
+          return false
+        }
+        const site = loginSite(url.hostname)
+        if (site === null || KNOWN_SITES.includes(site) || site.endsWith('.gov.tr')) return false
+        return !vault.savedOrigins().some((origin) => origin === url.origin)
+      }
+      settings.subscribe((current, changed) => {
+        if (changed === 'historyTextSearch' && !current.historyTextSearch) history.clearPageText()
+      })
       const ipc = new IpcRouter(ui.origin, {
         updates: updater,
         passwords,
@@ -566,6 +584,7 @@ if (!app.requestSingleInstanceLock()) {
         vault,
         passwords,
         lookalikeFor,
+        pageTextAllowed,
         shield,
         networkActivity,
         bookmarks,

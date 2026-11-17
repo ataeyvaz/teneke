@@ -27,7 +27,8 @@ import {
   HISTORY_PAGE_SIZE,
   type HistoryCursor,
   type HistoryPage,
-  type Suggestion
+  type Suggestion,
+  HistoryTextMatch
 } from '@shared/history'
 import {
   analyzeAddressBarInput,
@@ -60,6 +61,7 @@ import {
   zoomArgs,
   historyIdArgs,
   historyListArgs,
+  historySearchTextArgs,
   historyOpenArgs,
   downloadActionArgs,
   moveTabArgs,
@@ -222,6 +224,7 @@ export interface AppServices {
   /** The browsing history (HistoryStore). */
   history: {
     list(query: string, after: HistoryCursor | null, limit: number): HistoryPage
+    searchText(query: string, limit: number): HistoryTextMatch[]
     urlOf(id: number): string | null
     remove(id: number): boolean
     clear(): void
@@ -244,6 +247,9 @@ export interface AppServices {
  *  3. only then dispatched to that window's NavigationTarget (or the app services).
  * Rejected messages are logged and the renderer's promise rejects.
  */
+/** Text search results shown at most. */
+const HISTORY_TEXT_RESULTS = 20
+
 export class IpcRouter {
   private readonly targets = new Map<number, WindowTargets>()
 
@@ -401,6 +407,9 @@ export class IpcRouter {
     // History: the UI names visits by id; the address opened is main's own record.
     this.handle(IpcChannel.historyList, historyListArgs, (_target, [query, after]) =>
       this.services.history.list(query, after, HISTORY_PAGE_SIZE)
+    )
+    this.handle(IpcChannel.historySearchText, historySearchTextArgs, (_target, [query]) =>
+      this.services.history.searchText(query, HISTORY_TEXT_RESULTS)
     )
     this.handle(IpcChannel.historyOpen, historyOpenArgs, (target, [id, disposition]) => {
       const url = this.services.history.urlOf(id)

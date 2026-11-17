@@ -170,6 +170,12 @@ export interface Settings {
   restoreSession: boolean
   /** Warn before deceptive (phishing) and malicious sites (lists checked on this computer). */
   safeBrowsing: boolean
+  /**
+   * Keep the text of visited pages (on this computer) so the history can be
+   * searched by what a page said. Not for login pages, banks, e-mail, state
+   * sites or sites with a saved password.
+   */
+  historyTextSearch: boolean
   /** Answer cookie banners with "reject" / "only necessary" (never "accept"). */
   cookieBanners: boolean
   /** Warn when a page's address imitates a trusted site (saved password, bookmark, well-known). */
@@ -243,6 +249,8 @@ export const DEFAULT_SETTINGS: Settings = {
   // Owner decision 2026-11-15: continue where you left off.
   restoreSession: true,
   safeBrowsing: true,
+  // Owner request 2026-11-17 ("geçmişte metin araması"): on.
+  historyTextSearch: true,
   // Owner request 2026-11-17 ("çerez pencerelerini kendiliğinden reddet"): on.
   cookieBanners: true,
   // Owner request 2026-11-17 ("benzer site kalkanı"): on.
