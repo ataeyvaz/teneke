@@ -1,4 +1,5 @@
 import type { TabTranslation, TranslateAction, TranslationLanguage } from '@shared/translation'
+import { toggleReader } from '../reading/reader-mode'
 import {
   clipboard,
   dialog,
@@ -711,6 +712,9 @@ export class TabManager implements NavigationTarget, CaptureSource {
           print: () => {
             this.printContents(contents)
           },
+          readerMode: () => {
+            void toggleReader(contents)
+          },
           replaceMisspelling: (word) => {
             contents.replaceMisspelling(word)
           },
@@ -1210,6 +1214,11 @@ export class TabManager implements NavigationTarget, CaptureSource {
       case 'print':
         this.print()
         break
+      case 'reader': {
+        const contents = this.activeTab()?.view.webContents
+        if (contents) void toggleReader(contents)
+        break
+      }
       case 'zoomIn':
         this.zoom('in')
         break

@@ -286,6 +286,15 @@ export const HELP_TOPICS: readonly HelpTopic[] = [
     summary: 'Sayfada kelime aramak, yazıyı büyütmek ve sayfayı yazdırmak ya da PDF yapmak.',
     recipes: [
       {
+        heading: 'Okuma modu ve sesli okuma',
+        steps: [
+          'Bir haber ya da makale sayfasında F9’a bas (ya da sayfada boş bir yere sağ tıkla → “Okuma modu ve sesli okuma”).',
+          'Yazı reklamsız, büyük harflerle açılır; A− / A+ ile büyüt, “Tema” ile açık, sepya ya da koyu yap.',
+          '“▶ Sesli oku” yazıyı Windows’un sesiyle okur; “Hız” ile hızlandır. Kapatmak için Esc ya da F9.'
+        ],
+        note: 'Ses Windows’un kendi sesidir, bilgisayarında çalışır; yazı hiçbir yere gönderilmez. Yalnız Türkçe ses yüklüyse başka dillerdeki yazılar da Türkçe sesle okunur.'
+      },
+      {
         heading: 'Sayfada bul',
         steps: [
           'Ctrl+F’ye bas (ya da sayfada sağ tıkla: “Sayfada bul…”). Sayfanın üstünde bir arama şeridi açılır.',
@@ -763,6 +772,7 @@ export const HELP_TOPICS: readonly HelpTopic[] = [
     recipes: [],
     shortcuts: [
       ['F1', 'Yardım'],
+      ['F9', 'Okuma modu ve sesli okuma'],
       ['Ctrl+H', 'Geçmiş'],
       ['Ctrl+Shift+N', 'Gizli pencere'],
       ['Ctrl+Shift+H', 'Gizli sekmeler'],

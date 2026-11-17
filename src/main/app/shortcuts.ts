@@ -33,6 +33,8 @@ export type ShortcutAction =
   | 'find'
   /** Ctrl+P: print the page. */
   | 'print'
+  /** F9: reader mode (with reading aloud). */
+  | 'reader'
   /** Ctrl + / Ctrl - / Ctrl+0: zoom. */
   | 'zoomIn'
   | 'zoomOut'
@@ -90,6 +92,7 @@ export function shortcutOf(input: ShortcutInput): ShortcutAction | null {
   if (key === 'f5') return 'reload'
   if (key === 'f6') return 'focusAddress'
   if (key === 'f1') return 'help'
+  if (key === 'f9') return 'reader'
   if (key === 'escape') return 'stop'
   return null
 }

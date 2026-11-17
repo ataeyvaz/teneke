@@ -36,6 +36,8 @@ export interface ContextMenuActions {
   addToDictionary?: (word: string) => void
   /** "Sayfada bul" and "Yazdır" (web pages only). */
   findInPage?: () => void
+  /** Reader mode with reading aloud (web pages only). */
+  readerMode?: () => void
   print?: () => void
 }
 
@@ -149,6 +151,9 @@ export function buildContextMenu(
     if (actions.findInPage)
       tools.push({ label: 'Sayfada bul… (Ctrl+F)', click: actions.findInPage })
     if (actions.print) tools.push({ label: 'Yazdır… (Ctrl+P)', click: actions.print })
+    if (actions.readerMode) {
+      tools.push({ label: 'Okuma modu ve sesli okuma (F9)', click: actions.readerMode })
+    }
     if (tools.length > 0) sections.push(tools)
     const siteItems: MenuItemConstructorOptions[] = []
     const darkMode = actions.siteDarkMode
