@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { HELP_TOPICS, searchHelp, type HelpRecipe } from '../lib/help-topics'
 import { settingsSectionTitle, type SettingsSectionId } from '../lib/settings-sections'
+import { AboutDetails } from './AboutDetails'
 
 interface HelpPanelProps {
   onClose: () => void
@@ -103,6 +104,11 @@ export function HelpPanel({ onClose, onOpenSetting }: HelpPanelProps): React.JSX
             <>
               <h2 className="text-xl font-semibold text-neutral-50">{topic.title}</h2>
               <p className="mt-1 text-sm text-neutral-400">{topic.summary}</p>
+              {topic.about && (
+                <div className="mt-4">
+                  <AboutDetails />
+                </div>
+              )}
               <div className="mt-4 space-y-5">
                 {topic.recipes.map((recipe) => (
                   <Recipe key={recipe.heading} recipe={recipe} onOpenSetting={onOpenSetting} />

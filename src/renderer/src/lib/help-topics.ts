@@ -19,6 +19,8 @@ export interface HelpTopic {
   recipes: HelpRecipe[]
   /** Keyboard shortcut table: [keys, what it does]. */
   shortcuts?: [string, string][]
+  /** Shows Teneke's version, maker and licence above the recipes. */
+  about?: true
 }
 
 /**
@@ -747,6 +749,22 @@ export const HELP_TOPICS: readonly HelpTopic[] = [
       ['F5, Ctrl+R', 'Yenile'],
       ['Ctrl+Shift+R, Ctrl+F5', 'Önbelleksiz yenile'],
       ['Esc', 'Yüklemeyi durdur; açık paneli kapat']
+    ]
+  },
+  {
+    id: 'about',
+    title: 'Hakkında',
+    summary: 'Teneke’nin sürümü, geliştireni ve lisansı.',
+    about: true,
+    recipes: [
+      {
+        heading: 'Güncellemeler',
+        steps: [
+          'Teneke yeni sürümü kendisi indirir; araç çubuğunda “Güncelleme hazır” çıkınca tıkla ya da tarayıcıyı kapatıp aç.',
+          'Hangi sürümde olduğunu Ayarlar → “Hakkında” bölümünde de görürsün.'
+        ],
+        setting: 'about'
+      }
     ]
   }
 ]
