@@ -23,12 +23,12 @@ import { aboutInfo } from '../app/about'
 import type { PasswordBar } from '../passwords/PasswordBar'
 import type { LookalikeAnswer } from '@shared/lookalike'
 import type { PasswordService } from '../passwords/PasswordService'
+import type { HistoryTextMatch } from '@shared/history'
 import {
   HISTORY_PAGE_SIZE,
   type HistoryCursor,
   type HistoryPage,
-  type Suggestion,
-  HistoryTextMatch
+  type Suggestion
 } from '@shared/history'
 import {
   analyzeAddressBarInput,

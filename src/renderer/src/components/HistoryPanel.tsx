@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
+import type { HistoryTextMatch } from '@shared/history'
 import {
   MAX_HISTORY_QUERY_LENGTH,
   type HistoryCursor,
   type HistoryEntry,
-  type OpenDisposition,
-  HistoryTextMatch
+  type OpenDisposition
 } from '@shared/history'
 import { groupByDay, hostLabel, timeLabel } from '../lib/history'
 import { run } from '../lib/ipc'
