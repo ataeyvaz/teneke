@@ -188,6 +188,25 @@ export function SettingsPanel({
           />
         </Section>
 
+        <Section
+          id="spellcheck"
+          description="Sitelerdeki yazı kutularında yanlış yazılan kelimelerin altı kırmızı çizilir; sağ tıklayınca doğrusu önerilir. Türkçe, Windows’un kendi denetleyicisiyle bilgisayarında yapılır; İngilizce sözlük ilk kullanımda Google’dan bir kez indirilir. Yazdıkların hiçbir yere gönderilmez."
+        >
+          <ChoiceGroup
+            label="Yazım denetimi"
+            name="spellcheck"
+            value={settings.spellcheck}
+            choices={[
+              ['tr', 'Türkçe'],
+              ['tr-en', 'Türkçe ve İngilizce'],
+              ['off', 'Kapalı']
+            ]}
+            onChange={(choice) => {
+              run('setSetting', window.teneke.setSetting('spellcheck', choice))
+            }}
+          />
+        </Section>
+
         <Section id="layout" description="Teneke'nin renkleri, adres çubuğunun ve sekmelerin yeri.">
           <ChoiceGroup
             label="Tema"

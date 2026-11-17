@@ -82,6 +82,10 @@ export interface LayoutSettings {
   sidebarCollapsed: boolean
 }
 
+/** Spelling check in text boxes of websites: Turkish, Turkish + English, or off. */
+export const SPELLCHECK_CHOICES = ['tr', 'tr-en', 'off'] as const
+export type SpellcheckChoice = (typeof SPELLCHECK_CHOICES)[number]
+
 /** Teneke's interface colours: dark, light, or as Windows' app setting. */
 export const UI_THEMES = ['dark', 'light', 'system'] as const
 export type UiTheme = (typeof UI_THEMES)[number]
@@ -143,6 +147,8 @@ export interface Settings {
   bookmarkBar: BookmarkBarMode
   /** Colours of Teneke's own interface (websites keep following Windows). */
   theme: UiTheme
+  /** Red underline + right-click suggestions in websites' text boxes. */
+  spellcheck: SpellcheckChoice
   /** At startup, open the tabs that were open when the browser closed. */
   restoreSession: boolean
   /** Warn before deceptive (phishing) and malicious sites (lists checked on this computer). */
@@ -207,6 +213,8 @@ export const DEFAULT_SETTINGS: Settings = {
   bookmarkBar: 'new-tab',
   // 2026-11-16: the look Teneke always had; light and "follow Windows" are choices.
   theme: 'dark',
+  // 2026-11-17 (owner: "yazım önerilerini ekle"): Turkish, as before the setting.
+  spellcheck: 'tr',
   // Owner decision 2026-11-15: continue where you left off.
   restoreSession: true,
   safeBrowsing: true,

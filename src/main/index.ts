@@ -18,6 +18,7 @@ import { googleAiRule } from './sessions/google-ai'
 import { HttpsUpgrader } from './sessions/https-upgrade'
 import { RequestPipeline } from './sessions/request-pipeline'
 import { NetworkActivity } from './tabs/network-quiet'
+import { applySpellcheck } from './sessions/spellcheck'
 import { trackingParamsRule } from './sessions/tracking-params'
 import { FireService } from './fire/FireService'
 import { isProtected, withFireproof } from './fire/fire-policy'
@@ -245,6 +246,11 @@ if (!app.requestSingleInstanceLock()) {
       settings.subscribe((_current, changed) => {
         if (changed === 'secureDns') applySecureDns()
       })
+      // Spelling check in websites' text boxes (private windows apply it too).
+      applySpellcheck(sessions.contentSession, settings.get().spellcheck)
+      settings.subscribe((current, changed) => {
+        if (changed === 'spellcheck') applySpellcheck(sessions.contentSession, current.spellcheck)
+      })
       // Settings that act on every website request.
       // One pipeline: Electron allows a single webRequest listener per session.
       const requests = new RequestPipeline()
@@ -447,6 +453,7 @@ if (!app.requestSingleInstanceLock()) {
         const privatePrompts = new PermissionPrompts(privateSite, privateStore)
         const ses = sessions.createPrivateSession(privateSite)
         requests.install(ses)
+        applySpellcheck(ses, settings.get().spellcheck)
         downloads.watch(ses)
         const win = createMainWindow(windowDeps, {
           prompts: privatePrompts,

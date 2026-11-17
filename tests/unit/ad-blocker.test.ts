@@ -283,6 +283,8 @@ describe('right-click menu', () => {
     linkURL: '',
     srcURL: '',
     mediaType: 'none',
+    misspelledWord: '',
+    dictionarySuggestions: [],
     editFlags: { canCut: false, canCopy: false, canPaste: false, canSelectAll: false }
   }
   const actions = {

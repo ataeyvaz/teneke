@@ -12,6 +12,8 @@ const base: ContextMenuInput = {
   linkURL: '',
   srcURL: '',
   mediaType: 'none',
+  misspelledWord: '',
+  dictionarySuggestions: [],
   editFlags: { canCut: false, canCopy: false, canPaste: true, canSelectAll: true }
 }
 
@@ -113,5 +115,54 @@ describe('context menu', () => {
     const nav = buildContextMenu(base, a)
     ;(nav[2]?.click as () => void)()
     expect(a.reload).toHaveBeenCalled()
+  })
+})
+
+describe('spelling suggestions', () => {
+  const misspelled: Partial<ContextMenuInput> = {
+    isEditable: true,
+    misspelledWord: 'evdee',
+    dictionarySuggestions: ['evde', 'evden', 'evdeş', 'evdeşe', 'evle', 'evet']
+  }
+
+  it('come first, at most five, then "Sözlüğe ekle", then the edit items', () => {
+    const replace = vi.fn()
+    const add = vi.fn()
+    const items = buildContextMenu(
+      { ...base, ...misspelled },
+      actions({ replaceMisspelling: replace, addToDictionary: add })
+    )
+    const shown = items.map((item) => (item.type === 'separator' ? '---' : item.label))
+    expect(shown).toEqual([
+      'evde',
+      'evden',
+      'evdeş',
+      'evdeşe',
+      'evle',
+      'Sözlüğe ekle',
+      '---',
+      'Kes',
+      'Kopyala',
+      'Yapıştır',
+      'Tümünü seç'
+    ])
+    items[1]?.click?.(undefined as never, undefined, undefined as never)
+    expect(replace).toHaveBeenCalledWith('evden')
+    items[5]?.click?.(undefined as never, undefined, undefined as never)
+    expect(add).toHaveBeenCalledWith('evdee')
+  })
+
+  it('"Öneri yok" when the checker has none; no "Sözlüğe ekle" in a private window', () => {
+    expect(
+      labels(
+        { ...misspelled, dictionarySuggestions: [] },
+        actions({ replaceMisspelling: vi.fn() })
+      ).slice(0, 2)
+    ).toEqual(['Öneri yok', '---'])
+  })
+
+  it('nothing about spelling outside text boxes or without the action', () => {
+    expect(labels({ ...misspelled, isEditable: false })).not.toContain('evde')
+    expect(labels(misspelled)).not.toContain('evde')
   })
 })

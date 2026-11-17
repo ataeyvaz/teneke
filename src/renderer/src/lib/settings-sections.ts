@@ -7,6 +7,7 @@ export const SETTINGS_SECTIONS = [
   { id: 'search-engine', title: 'Arama motoru' },
   { id: 'new-tab', title: 'Yeni sekme ve ana sayfa' },
   { id: 'translation', title: 'Çeviri' },
+  { id: 'spellcheck', title: 'Yazım denetimi' },
   { id: 'layout', title: 'Görünüm' },
   { id: 'downloads', title: 'İndirmeler' },
   { id: 'history', title: 'Geçmiş' },

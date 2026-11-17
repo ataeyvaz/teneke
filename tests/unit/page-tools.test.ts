@@ -48,6 +48,8 @@ describe('page menu: find and print', () => {
     linkURL: '',
     srcURL: '',
     mediaType: 'none',
+    misspelledWord: '',
+    dictionarySuggestions: [],
     editFlags: { canCut: false, canCopy: false, canPaste: false, canSelectAll: false }
   }
   const base = {

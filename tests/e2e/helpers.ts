@@ -41,6 +41,11 @@ const PAGES: Record<string, { title: string; body: string }> = {
   '/': { title: 'Teneke Test Page', body: '<h1>first</h1>' },
   '/second': { title: 'Second Page', body: '<h1>second</h1>' },
   // Site icons in the tab strip.
+  // Spelling: one text box with room for a word.
+  '/spelling': {
+    title: 'Spelling',
+    body: '<input id="w" style="font-size:40px;width:300px" spellcheck="true">'
+  },
   // Load indicator: a web app that fetches its content after "loaded".
   '/web-app': {
     title: 'Web App',

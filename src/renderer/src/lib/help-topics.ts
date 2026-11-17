@@ -297,6 +297,16 @@ export const HELP_TOPICS: readonly HelpTopic[] = [
           'Yazıcını seç; PDF istiyorsan yazıcı olarak “Microsoft Print to PDF”i seç ve kaydet.'
         ],
         note: 'Bu PDF’te yazılar seçilebilir. Ekran görüntülerinden resim PDF’i yapmak için “Ekran görüntüsü ve video kaydı” konusuna bak.'
+      },
+      {
+        heading: 'Yazım denetimi',
+        steps: [
+          'Sitelerdeki yazı kutularında yanlış yazılan kelimenin altı kırmızı çizilir.',
+          'Kelimeye sağ tıkla: üstte doğru yazılışlar çıkar, birine tıklayınca düzelir. “Sözlüğe ekle” o kelimeyi bir daha işaretlemez.',
+          'Dili ya da kapatmayı Ayarlar’daki “Yazım denetimi” bölümünden seç.'
+        ],
+        note: 'Türkçe denetim Windows’un kendisiyle bilgisayarında yapılır; yazdıkların hiçbir yere gönderilmez. Gizli pencerede “Sözlüğe ekle” yoktur.',
+        setting: 'spellcheck'
       }
     ]
   },

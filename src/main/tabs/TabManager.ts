@@ -692,6 +692,15 @@ export class TabManager implements NavigationTarget, CaptureSource {
           print: () => {
             this.printContents(contents)
           },
+          replaceMisspelling: (word) => {
+            contents.replaceMisspelling(word)
+          },
+          // In-memory (private) sessions cannot keep added words (Electron).
+          ...(contents.session.isPersistent() && {
+            addToDictionary: (word: string) => {
+              contents.session.addWordToSpellCheckerDictionary(word)
+            }
+          }),
           canGoBack: contents.navigationHistory.canGoBack(),
           canGoForward: contents.navigationHistory.canGoForward(),
           goBack: () => {

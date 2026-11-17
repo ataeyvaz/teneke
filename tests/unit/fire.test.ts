@@ -271,6 +271,8 @@ describe('fire button UI pieces', () => {
           linkURL: '',
           srcURL: '',
           mediaType: 'none',
+          misspelledWord: '',
+          dictionarySuggestions: [],
           editFlags: { canCut: false, canCopy: false, canPaste: false, canSelectAll: false }
         },
         {

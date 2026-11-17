@@ -7,6 +7,10 @@ export interface ContextMenuInput {
   linkURL: string
   srcURL: string
   mediaType: string
+  /** The misspelled word under the click ('' when none). */
+  misspelledWord: string
+  /** The spell checker's suggestions for it. */
+  dictionarySuggestions: string[]
   editFlags: { canCut: boolean; canCopy: boolean; canPaste: boolean; canSelectAll: boolean }
 }
 
@@ -24,6 +28,10 @@ export interface ContextMenuActions {
   siteAdBlock?: { blocked: boolean; toggle: () => void }
   /** Fire button: whether this page's site is protected, with a switch (normal windows only). */
   siteFireproof?: { protected: boolean; toggle: () => void }
+  /** Spelling: replace the misspelled word with a suggestion. */
+  replaceMisspelling?: (word: string) => void
+  /** Spelling: never mark this word again (omitted where it cannot be kept: private windows). */
+  addToDictionary?: (word: string) => void
   /** "Sayfada bul" and "Yazdır" (web pages only). */
   findInPage?: () => void
   print?: () => void
@@ -40,6 +48,9 @@ export function isWebUrl(value: string): boolean {
 }
 
 const SEPARATOR: MenuItemConstructorOptions = { type: 'separator' }
+
+/** Spelling suggestions shown at most (like Chrome). */
+export const MAX_SUGGESTIONS = 5
 
 /**
  * Builds the right-click menu. Page content never defines menu items: the
@@ -87,6 +98,30 @@ export function buildContextMenu(
         }
       }
     ])
+  }
+
+  // Spelling: suggestions for the word under the click come first.
+  const replace = actions.replaceMisspelling
+  if (input.isEditable && input.misspelledWord !== '' && replace) {
+    const spelling: MenuItemConstructorOptions[] = input.dictionarySuggestions
+      .slice(0, MAX_SUGGESTIONS)
+      .map((suggestion) => ({
+        label: suggestion,
+        click: () => {
+          replace(suggestion)
+        }
+      }))
+    if (spelling.length === 0) spelling.push({ label: 'Öneri yok', enabled: false })
+    const addWord = actions.addToDictionary
+    if (addWord) {
+      spelling.push({
+        label: 'Sözlüğe ekle',
+        click: () => {
+          addWord(input.misspelledWord)
+        }
+      })
+    }
+    sections.push(spelling)
   }
 
   const flags = input.editFlags
