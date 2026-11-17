@@ -22,6 +22,7 @@ import type { ZoomAction } from '@shared/page-tools'
 import { aboutInfo } from '../app/about'
 import type { PasswordBar } from '../passwords/PasswordBar'
 import type { LookalikeAnswer } from '@shared/lookalike'
+import type { BackupService } from '../backup/BackupService'
 import type { PasswordService } from '../passwords/PasswordService'
 import type { HistoryTextMatch } from '@shared/history'
 import {
@@ -51,6 +52,8 @@ import {
   fireSuggestionArgs,
   passwordSaveArgs,
   lookalikeAnswerArgs,
+  backupCreateArgs,
+  backupRestoreArgs,
   masterPasswordArgs,
   credentialIdArgs,
   changePasswordArgs,
@@ -205,6 +208,8 @@ export interface AppServices {
   updates: { readyVersion(): string | null; installNow(): boolean } | null
   /** The password vault for the settings panel (PasswordService). */
   passwords: PasswordService
+  /** The moving / backup file (BackupService). */
+  backup: Pick<BackupService, 'create' | 'restore'>
   /** The bookmarks (BookmarkStore). */
   bookmarks: {
     list(): BookmarkEntry[]
@@ -498,6 +503,12 @@ export class IpcRouter {
     )
     // Password manager. The bar acts on the page main remembers; the list's
     // permission belongs to the window's UI (its targets object).
+    this.handle(IpcChannel.backupCreate, backupCreateArgs, (target, [password, master]) =>
+      this.services.backup.create(password, master, target.parentWindow())
+    )
+    this.handle(IpcChannel.backupRestore, backupRestoreArgs, (target, [password]) =>
+      this.services.backup.restore(password, target.parentWindow())
+    )
     this.handle(IpcChannel.lookalikeAnswer, lookalikeAnswerArgs, (_t, [answer], window) =>
       window.answerLookalike(answer)
     )

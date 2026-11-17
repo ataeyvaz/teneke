@@ -23,6 +23,7 @@ import {
 import { SETTING_SCHEMAS } from '../settings/settings-schema'
 import { loginOrigin } from '../passwords/login-origin'
 import { LOOKALIKE_ANSWERS } from '@shared/lookalike'
+import { MAX_BACKUP_PASSWORD_LENGTH } from '@shared/backup'
 import {
   MAX_MASTER_PASSWORD_LENGTH,
   MAX_SITE_PASSWORD_LENGTH,
@@ -204,3 +205,7 @@ export const historySearchTextArgs = z.tuple([
     .max(MAX_HISTORY_QUERY_LENGTH)
     .refine((value) => !/\p{Cc}/u.test(value), 'Control characters are not allowed')
 ])
+
+const backupPassword = z.string().min(1).max(MAX_BACKUP_PASSWORD_LENGTH)
+export const backupCreateArgs = z.tuple([backupPassword, masterPassword.nullable()])
+export const backupRestoreArgs = z.tuple([backupPassword])

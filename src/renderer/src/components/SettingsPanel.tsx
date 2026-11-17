@@ -18,6 +18,7 @@ import {
 } from '../lib/settings-sections'
 import { SitePermissionList } from './SitePermissionList'
 import { PasswordsSection } from './PasswordsSection'
+import { BackupSection } from './BackupSection'
 import { AboutDetails } from './AboutDetails'
 
 interface SettingsPanelProps {
@@ -459,6 +460,13 @@ export function SettingsPanel({
           description="Sitelere giriş şifrelerin bu bilgisayarda, senin ana şifrenle kilitli bir kasada saklanır. Giriş sayfalarında kendiliğinden doldurulur; panoya hiç kopyalanmaz. Kasa Teneke kapanınca ve Windows kilitlenince kilitlenir."
         >
           <PasswordsSection />
+        </Section>
+
+        <Section
+          id="backup"
+          description="Yeni bilgisayara geçerken ya da yedek almak için: her şey tek, şifreli bir dosyada. Dosyayı USB belleğe ya da başka bir diske koyabilirsin."
+        >
+          <BackupSection />
         </Section>
 
         <Section

@@ -140,6 +140,10 @@ export const IpcChannel = {
   uiTheme: 'ui:theme',
   /** UI -> main: the answer to the offer shown (FireSuggestionAnswer); returns whether one was shown. */
   fireSuggestionAnswer: 'fire:suggestion-answer',
+  /** UI -> main: make the backup file (password, master password | null); returns BackupCreateResult. */
+  backupCreate: 'backup:create',
+  /** UI -> main: restore a backup file (password; main opens the dialog); returns BackupRestoreResult. */
+  backupRestore: 'backup:restore',
   /** main -> UI: the active page imitates a trusted site (LookalikeWarning | null). */
   lookalikeWarning: 'lookalike:warning',
   /** UI -> main: "trust this site" or close the warning (LookalikeAnswer). */

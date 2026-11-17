@@ -675,6 +675,16 @@ export const HELP_TOPICS: readonly HelpTopic[] = [
     summary: 'Giriş şifrelerini kaydetmek ve kendiliğinden doldurmak.',
     recipes: [
       {
+        heading: 'Yeni bilgisayara taşınmak',
+        steps: [
+          'Eski bilgisayarda Ayarlar’daki “Yedekleme ve taşınma” bölümünde bir yedek şifresi seç; şifreleri de istiyorsan “Kayıtlı şifreleri de ekle” ve ana şifreni yaz.',
+          '“Yedek dosyasını kaydet…” ile dosyayı USB belleğe kaydet.',
+          'Yeni bilgisayarda önce “Şifreler” bölümünde kasayı kur, sonra “Yedekten geri yükle” ile dosyayı seç ve yedek şifresini yaz.'
+        ],
+        note: 'Dosya senin seçtiğin şifreyle kilitlidir; o şifre olmadan kimse açamaz, sen de. Geri yükleme hiçbir şeyi silmez, yalnız ekler. Geçmiş yedeğe konmaz.',
+        setting: 'backup'
+      },
+      {
         heading: 'İlk kurulum: ana şifre',
         steps: [
           'Ayarlar’da “Şifreler” bölümünü aç; en az 12 karakterlik bir ana şifre seç ve iki kez yaz.',

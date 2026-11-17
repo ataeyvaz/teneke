@@ -16,6 +16,7 @@ export const SETTINGS_SECTIONS = [
   { id: 'weather', title: 'Hava durumu' },
   { id: 'search', title: 'Arama' },
   { id: 'passwords', title: 'Şifreler' },
+  { id: 'backup', title: 'Yedekleme ve taşınma' },
   { id: 'ad-blocker', title: 'Reklam ve izleyici engelleyici' },
   { id: 'site-permissions', title: 'Site izinleri' },
   { id: 'tab-sleep', title: 'Sekme uyutma' },

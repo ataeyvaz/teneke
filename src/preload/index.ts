@@ -21,6 +21,7 @@ import type { FirePreview, FireRange, FireResult, FireSuggestionAnswer } from '@
 import type { FindResult, ZoomAction } from '@shared/page-tools'
 import type { AboutInfo } from '@shared/about'
 import type { LookalikeAnswer, LookalikeWarning } from '@shared/lookalike'
+import type { BackupCreateResult, BackupRestoreResult } from '@shared/backup'
 import type {
   ChangePasswordResult,
   ImportOutcome,
@@ -282,6 +283,11 @@ const api = {
    * Password manager. Master and site passwords go to main only when the
    * user typed them; the list is opened with the master password every time.
    */
+  /** The moving / backup file: main opens the file dialogs itself; only passwords are sent. */
+  backupCreate: (password: string, masterPassword: string | null): Promise<BackupCreateResult> =>
+    request<BackupCreateResult>(IpcChannel.backupCreate, password, masterPassword),
+  backupRestore: (password: string): Promise<BackupRestoreResult> =>
+    request<BackupRestoreResult>(IpcChannel.backupRestore, password),
   /** Look-alike warning: trust the site or close the warning; main knows which site. */
   lookalikeAnswer: (answer: LookalikeAnswer): Promise<boolean> =>
     request<boolean>(IpcChannel.lookalikeAnswer, answer),

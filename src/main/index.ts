@@ -25,6 +25,13 @@ import { PasswordService } from './passwords/PasswordService'
 import { readImportFile } from './passwords/import-dialog'
 import { KNOWN_SITES, lookalikeOf } from './safety/lookalike'
 import { CookieBanners } from './blocker/cookie-banners'
+import { BackupService } from './backup/BackupService'
+import {
+  chooseBackupOpenPath,
+  chooseBackupSavePath,
+  readBackupFile,
+  writeBackupFile
+} from './backup/backup-dialogs'
 import { loginSite } from './fire/login-watch'
 import { trackingParamsRule } from './sessions/tracking-params'
 import { FireService } from './fire/FireService'
@@ -501,9 +508,20 @@ if (!app.requestSingleInstanceLock()) {
       settings.subscribe((current, changed) => {
         if (changed === 'historyTextSearch' && !current.historyTextSearch) history.clearPageText()
       })
+      const backup = new BackupService({
+        bookmarks,
+        readingList,
+        settings,
+        vault,
+        chooseSavePath: (parent) => chooseBackupSavePath(parent as BaseWindow, new Date()),
+        chooseOpenPath: (parent) => chooseBackupOpenPath(parent as BaseWindow),
+        writeFile: writeBackupFile,
+        readFile: readBackupFile
+      })
       const ipc = new IpcRouter(ui.origin, {
         updates: updater,
         passwords,
+        backup,
         searchTemplate: () => searchTemplateOf(settings.get().searchEngine),
         settings: () => settings.get(),
         setSetting: (key, value) => settings.set(key, value),
